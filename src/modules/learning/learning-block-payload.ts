@@ -50,8 +50,14 @@ export function stripMarkup(value: string): string {
   return value.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '').replace(/<[^>]+>/g, '');
 }
 
+/**
+ * Lesson text is source Markdown, not rendered HTML. Preserve it byte-for-byte
+ * (within the input schema's 64k limit); the client renders a safe typed AST.
+ * Stripping angle-bracket text here corrupts Rust generics and example markup,
+ * and trimming makes save/readback verification disagree with authored content.
+ */
 export function sanitizeTextBody(body: string): string {
-  return stripMarkup(body).trim();
+  return body;
 }
 
 export function normalizeBlockPayload(type: LearningBlockType, payload: unknown) {
