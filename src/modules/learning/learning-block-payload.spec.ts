@@ -21,6 +21,19 @@ describe('normalizeBlockPayload', () => {
     expect(normalizeBlockPayload('text', { body: example })).toEqual({ body: example });
   });
 
+  it('preserves callout Markdown and validates the supported tones and shape', () => {
+    const body = 'Remember **Option<T>** and the lifetime of `&str`.';
+    expect(normalizeBlockPayload(learningBlockType.Callout, {
+      tone: 'warning', title: 'Important', body,
+    })).toEqual({ tone: 'warning', title: 'Important', body });
+    expect(() => normalizeBlockPayload(learningBlockType.Callout, {
+      tone: 'danger', title: 'Invalid', body,
+    })).toThrow();
+    expect(() => normalizeBlockPayload(learningBlockType.Callout, {
+      tone: 'note', title: 'Original', body, unexpected: true,
+    })).toThrow();
+  });
+
   it('normalizes problem payload from author URL', () => {
     const normalized = normalizeBlockPayload(learningBlockType.Problem, {
       url: 'https://leetcode.com/problems/two-sum/',
