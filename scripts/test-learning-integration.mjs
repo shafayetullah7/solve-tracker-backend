@@ -264,19 +264,46 @@ try {
     .set('Cookie', userA.cookie)
     .expect(200);
   const nodeRow = treeForContent.body.nodes.find((n) => n.id === childId);
+  const contentSaveOp = randomUUID();
+  const contentSaveBody = {
+    expectedContentRevision: nodeRow.contentRevision,
+    operationId: contentSaveOp,
+    blocks: [
+      { type: 'text', payload: { body: 'Hello <script>x</script>' } },
+      { type: 'code', payload: { language: 'ts', body: 'const x = 1;' } },
+    ],
+  };
   const putContent = await request(server)
     .put(`/learning/guides/${guideId}/nodes/${childId}/content`)
     .set(headers)
     .set('Cookie', userA.cookie)
+    .send(contentSaveBody);
+  check(putContent.status === 200, 'Replace node content');
+
+  const contentReplay = await request(server)
+    .put(`/learning/guides/${guideId}/nodes/${childId}/content`)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send(contentSaveBody);
+  check(
+    contentReplay.status === 200 && contentReplay.body.replayed === true,
+    'Content save with identical operation and body can be safely replayed after response loss',
+  );
+  const contentChangedReplay = await request(server)
+    .put(`/learning/guides/${guideId}/nodes/${childId}/content`)
+    .set(headers)
+    .set('Cookie', userA.cookie)
     .send({
-      expectedContentRevision: nodeRow.contentRevision,
-      operationId: randomUUID(),
+      ...contentSaveBody,
       blocks: [
-        { type: 'text', payload: { body: 'Hello <script>x</script>' } },
-        { type: 'code', payload: { language: 'ts', body: 'const x = 1;' } },
+        { type: 'text', payload: { body: 'DIFFERENT CONTENT' } },
+        contentSaveBody.blocks[1],
       ],
     });
-  check(putContent.status === 200, 'Replace node content');
+  check(
+    contentChangedReplay.status === 409 && contentChangedReplay.body.code === 'LEARNING_OPERATION_CONFLICT',
+    'Content save rejects reusing operationId with different body but the same block count',
+  );
 
   const content = await request(server)
     .get(`/learning/guides/${guideId}/nodes/${childId}/content`)
