@@ -19,7 +19,35 @@ import { userFollows } from './follows/user-follows.table.js';
 import { discoverReports } from './discover-safety/discover-reports.table.js';
 import { userBlocks } from './discover-safety/user-blocks.table.js';
 
+import { learningGuides } from './learning/learning-guides.table.js';
+import { learningNodes } from './learning/learning-nodes.table.js';
+import { learningEnrollments } from './learning/learning-enrollments.table.js';
+
+import { learningOperations } from './learning/learning-operations.table.js';
+import { learningBlocks } from './learning/learning-blocks.table.js';
+import { learningNodeProgress } from './learning/learning-node-progress.table.js';
+import { learningAssessments } from './learning/learning-assessments.table.js';
+import { learningAssessmentRevisions } from './learning/learning-assessment-revisions.table.js';
+import { learningQuestions } from './learning/learning-questions.table.js';
+import { learningAttempts } from './learning/learning-attempts.table.js';
+import { learningAnswers } from './learning/learning-answers.table.js';
+import { learningAssessmentLinks } from './learning/learning-assessment-links.table.js';
+import { learningProblemLinks } from './learning/learning-problem-links.table.js';
+
 const tables = {
+  learningOperations,
+  learningBlocks,
+  learningNodeProgress,
+  learningGuides,
+  learningNodes,
+  learningEnrollments,
+  learningAssessments,
+  learningAssessmentRevisions,
+  learningQuestions,
+  learningAttempts,
+  learningAnswers,
+  learningAssessmentLinks,
+  learningProblemLinks,
   platforms,
   users,
   authSessions,
