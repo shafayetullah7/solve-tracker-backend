@@ -11387,7 +11387,8 @@
                               "checklist",
                               "link",
                               "assessment",
-                              "problem"
+                              "problem",
+                              "callout"
                             ]
                           },
                           "payload": {
@@ -11559,6 +11560,49 @@
                                 }
                               },
                               "required": [
+                                "body"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "payload"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "callout"
+                              ]
+                            },
+                            "payload": {
+                              "type": "object",
+                              "properties": {
+                                "tone": {
+                                  "type": "string",
+                                  "enum": [
+                                    "note",
+                                    "tip",
+                                    "warning"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string",
+                                  "maxLength": 160
+                                },
+                                "body": {
+                                  "type": "string",
+                                  "maxLength": 64000
+                                }
+                              },
+                              "required": [
+                                "tone",
+                                "title",
                                 "body"
                               ],
                               "additionalProperties": false
