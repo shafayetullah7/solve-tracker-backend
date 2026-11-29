@@ -63,14 +63,14 @@ export const addQuestionSchema = z.discriminatedUnion('kind', [
 
 export type AddQuestionInput = z.infer<typeof addQuestionSchema>;
 
-// A strict intersection with { operationId } rejects valid requests because
- // each strict object sees the other object's fields as unknown. Extend every
- // discriminated variant instead, preserving strictness and question defaults.
+// Two strict-object schemas cannot be intersected: each rejects the other's
+// fields. Keep operationId first to preserve the existing OpenAPI property
+// order while validating the request as one strict discriminated union.
 export const addQuestionRequestSchema = z.discriminatedUnion('kind', [
-  addQuestionSchema.options[0].safeExtend({ operationId: z.uuid() }),
-  addQuestionSchema.options[1].safeExtend({ operationId: z.uuid() }),
-  addQuestionSchema.options[2].safeExtend({ operationId: z.uuid() }),
-  addQuestionSchema.options[3].safeExtend({ operationId: z.uuid() }),
+  z.strictObject({ operationId: z.uuid(), ...addQuestionSchema.options[0].shape }),
+  z.strictObject({ operationId: z.uuid(), ...addQuestionSchema.options[1].shape }),
+  z.strictObject({ operationId: z.uuid(), ...addQuestionSchema.options[2].shape }),
+  z.strictObject({ operationId: z.uuid(), ...addQuestionSchema.options[3].shape }),
 ]);
 
 export type AddQuestionRequest = z.infer<typeof addQuestionRequestSchema>;
