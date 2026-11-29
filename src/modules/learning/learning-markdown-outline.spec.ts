@@ -61,6 +61,15 @@ describe('parseMarkdownOutline', () => {
     });
   });
 
+  it('handles standard backtick fences without treating code as headings', () => {
+    const ticks = String.fromCharCode(96).repeat(3);
+    const parsed = parseMarkdownOutline(['# Overview', ticks + 'typescript', '## Code only', 'const a = 1;', ticks, '## Real section'].join('\n'));
+    expect(parsed.nodes.map((node) => node.title)).toEqual(['Overview', 'Real section']);
+    expect(parsed.nodes[0]?.blocks).toEqual([{
+      type: 'code',
+      payload: { language: 'typescript', body: '## Code only\nconst a = 1;' },
+    }]);
+  });
   it('requires the matching closing marker with sufficient fence length', () => {
     const parsed = parseMarkdownOutline([
       '# Example',
