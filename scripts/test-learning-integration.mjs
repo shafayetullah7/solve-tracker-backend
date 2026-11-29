@@ -1627,11 +1627,12 @@ try {
     })
     .expect(201);
   check(lessonPreview.body.guidePreview.nodeCount === 2, 'Markdown preview ignores code headings');
+  const lessonImportOperation = randomUUID();
   const importedLesson = await request(server)
     .post('/learning/imports/' + lessonPreview.body.importId + '/commit')
     .set(headers)
     .set('Cookie', userA.cookie)
-    .send({ operationId: randomUUID() })
+    .send({ operationId: lessonImportOperation })
     .expect(201);
   const importedTree = await request(server)
     .get('/learning/guides/' + importedLesson.body.resourceId + '/tree')
@@ -1665,6 +1666,26 @@ try {
   check(
     importedChildContent.body.blocks[0]?.payload.body === 'Practice reading borrowed references.',
     'Markdown import retains nested lesson content',
+  );
+
+  const changedLessonPreview = await request(server)
+    .post('/learning/imports/preview')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({
+      format: 'markdown',
+      content: '# Rust foundations\\nA different body\\n## Borrowing\\nChanged exercises.',
+    })
+    .expect(201);
+  const changedLessonReplay = await request(server)
+    .post('/learning/imports/' + changedLessonPreview.body.importId + '/commit')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({ operationId: lessonImportOperation });
+  check(
+    changedLessonReplay.status === 409 &&
+    changedLessonReplay.body.code === 'LEARNING_OPERATION_CONFLICT',
+    'Import rejects operationId reuse with changed content but identical title and node count',
   );
 
   let importRateLimited = false;
