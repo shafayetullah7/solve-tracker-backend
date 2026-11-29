@@ -18,6 +18,14 @@ const portableBlockSchema = z.discriminatedUnion('type', [
     payload: z.strictObject({ language: z.string().max(64).optional(), body: z.string().max(64_000) }),
   }),
   z.strictObject({
+    type: z.literal(learningBlockType.Callout),
+    payload: z.strictObject({
+      tone: z.enum(['note', 'tip', 'warning']),
+      title: z.string().max(160),
+      body: z.string().max(64_000),
+    }),
+  }),
+  z.strictObject({
     type: z.literal(learningBlockType.Checklist),
     payload: z.strictObject({
       items: z.array(z.strictObject({ id: z.string().max(64), label: z.string().max(500) })).max(100),
