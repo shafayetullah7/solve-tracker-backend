@@ -4,9 +4,8 @@ import { AccessGuard, type AuthenticatedRequest } from '../auth/access.guard.js'
 import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
 import { learningErrorSchema } from '../learning/schemas/learning-guides.schema.js';
 import { AssessmentsService } from './assessments.service.js';
-import { addQuestionSchema } from './schemas/assessment-question.schema.js';
+import { addQuestionRequestSchema, type AddQuestionRequest, type AddQuestionInput } from './schemas/assessment-question.schema.js';
 import {
-  addQuestionOperationSchema,
   assessmentListSchema,
   assessmentResponseSchema,
   createAssessmentSchema,
@@ -16,10 +15,6 @@ import {
   type PatchAssessmentInput,
   type PublishAssessmentInput,
 } from './schemas/assessment.schema.js';
-import type { AddQuestionInput } from './schemas/assessment-question.schema.js';
-import { z } from 'zod';
-
-const addQuestionBodySchema = addQuestionSchema.and(addQuestionOperationSchema);
 
 @ApiTags('Learning assessments (author)')
 @ApiResponse({ status: '4XX', standardSchema: learningErrorSchema })
@@ -81,7 +76,7 @@ export class AssessmentsController {
     @Req() req: AuthenticatedRequest,
     @Param('guideId') guideId: string,
     @Param('assessmentId') assessmentId: string,
-    @Body({ schema: addQuestionBodySchema }) body: AddQuestionInput & z.infer<typeof addQuestionOperationSchema>,
+    @Body({ schema: addQuestionRequestSchema }) body: AddQuestionRequest,
   ) {
     const { operationId, ...question } = body;
     return this.assessments.addQuestion(
