@@ -723,6 +723,39 @@ try {
     createConflict.status === 409 && createConflict.body.code === 'LEARNING_OPERATION_CONFLICT',
     'Assessment create rejects operationId reuse with different payload',
   );
+  const addQuestionUrl = `/learning/guides/${guideId}/assessments/${assessmentId}/questions`;
+  const questionBody = {
+    kind: 'single_choice',
+    prompt: {
+      stem: 'Validation check',
+      options: [
+        { id: correctOptionId, label: 'Right' },
+        { id: wrongOptionId, label: 'Wrong' },
+      ],
+    },
+    gradingConfig: { correctOptionId },
+    points: 1,
+    operationId: randomUUID(),
+  };
+  const missingQuestionOperation = await request(server)
+    .post(addQuestionUrl)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({ ...questionBody, operationId: undefined });
+  check(missingQuestionOperation.status === 400, 'Question creation requires operationId');
+  const unexpectedQuestionField = await request(server)
+    .post(addQuestionUrl)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({ ...questionBody, unintended: 'must reject' });
+  check(unexpectedQuestionField.status === 400, 'Question creation rejects unknown input fields');
+  const foreignQuestionAuthor = await request(server)
+    .post(addQuestionUrl)
+    .set(headers)
+    .set('Cookie', userB.cookie)
+    .send(questionBody);
+  check(foreignQuestionAuthor.status === 404, 'Foreign user cannot author guide assessment questions');
+
   await request(server)
     .post(`/learning/guides/${guideId}/assessments/${assessmentId}/questions`)
     .set(headers)
