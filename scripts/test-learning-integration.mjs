@@ -883,6 +883,32 @@ try {
     })
     .expect(200);
 
+  const unsupportedJson = await request(server)
+    .get(`/learning/guides/${guideId}/export?format=json`)
+    .set(headers)
+    .set('Cookie', userA.cookie);
+  check(
+    unsupportedJson.status === 409 && unsupportedJson.body.code === 'LEARNING_PORTABILITY_UNSUPPORTED',
+    'Export with assessment reference fails explicitly rather than returning 500',
+  );
+  const unsupportedMarkdown = await request(server)
+    .get(`/learning/guides/${guideId}/export?format=markdown`)
+    .set(headers)
+    .set('Cookie', userA.cookie);
+  check(
+    unsupportedMarkdown.status === 409 && unsupportedMarkdown.body.code === 'LEARNING_PORTABILITY_UNSUPPORTED',
+    'Lossy Markdown export cannot silently drop assessment references',
+  );
+  const unsupportedDuplicate = await request(server)
+    .post(`/learning/guides/${guideId}/copies`)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({ operationId: randomUUID() });
+  check(
+    unsupportedDuplicate.status === 409 && unsupportedDuplicate.body.code === 'LEARNING_PORTABILITY_UNSUPPORTED',
+    'Guide duplication cannot retain invalid assessment references',
+  );
+
   const treeBeforePass = await request(server)
     .get(`/learning/guides/${guideId}/tree`)
     .set(headers)
