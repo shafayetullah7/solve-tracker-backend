@@ -11,6 +11,12 @@ export const textPayloadSchema = z.strictObject({
   body: z.string().max(bodyLimit),
 });
 
+export const calloutPayloadSchema = z.strictObject({
+  tone: z.enum(['note', 'tip', 'warning']),
+  title: z.string().max(160),
+  body: z.string().max(bodyLimit),
+});
+
 export const codePayloadSchema = z.strictObject({
   language: z.string().max(64).optional(),
   body: z.string().max(bodyLimit),
@@ -64,6 +70,9 @@ export function normalizeBlockPayload(type: LearningBlockType, payload: unknown)
   if (type === learningBlockType.Text) {
     const parsed = textPayloadSchema.parse(payload);
     return { body: sanitizeTextBody(parsed.body) };
+  }
+  if (type === learningBlockType.Callout) {
+    return calloutPayloadSchema.parse(payload);
   }
   if (type === learningBlockType.Code) {
     const parsed = codePayloadSchema.parse(payload);
