@@ -63,6 +63,18 @@ export const addQuestionSchema = z.discriminatedUnion('kind', [
 
 export type AddQuestionInput = z.infer<typeof addQuestionSchema>;
 
+// A strict intersection with { operationId } rejects valid requests because
+ // each strict object sees the other object's fields as unknown. Extend every
+ // discriminated variant instead, preserving strictness and question defaults.
+export const addQuestionRequestSchema = z.discriminatedUnion('kind', [
+  addQuestionSchema.options[0].safeExtend({ operationId: z.uuid() }),
+  addQuestionSchema.options[1].safeExtend({ operationId: z.uuid() }),
+  addQuestionSchema.options[2].safeExtend({ operationId: z.uuid() }),
+  addQuestionSchema.options[3].safeExtend({ operationId: z.uuid() }),
+]);
+
+export type AddQuestionRequest = z.infer<typeof addQuestionRequestSchema>;
+
 export const ownerQuestionSchema = z.strictObject({
   id: z.uuid(),
   position: z.number().int().nonnegative(),
