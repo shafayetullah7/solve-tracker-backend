@@ -1671,6 +1671,68 @@ try {
     'Markdown import retains nested lesson content',
   );
 
+  const calloutSource = {
+    tone: 'warning',
+    title: 'Rust ownership reminder',
+    body: 'Protect `Option<T>` and **never** create dangling references.',
+  };
+  const saveCallout = await request(server)
+    .put('/learning/guides/' + importedLesson.body.resourceId + '/nodes/' + importedRoot.id + '/content')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: importedRootContent.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: [
+        { type: 'text', payload: { body: importedRootContent.body.blocks[0].payload.body } },
+        { type: 'code', payload: { ...importedRootContent.body.blocks[1].payload } },
+        { type: 'callout', payload: calloutSource },
+      ],
+    });
+  check(saveCallout.status === 200, 'Native callout saves beside existing reading and code');
+  const readCallout = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/nodes/' + importedRoot.id + '/content')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(200);
+  check(
+    readCallout.body.blocks.length === 3 &&
+    readCallout.body.blocks[2].type === 'callout' &&
+    JSON.stringify(readCallout.body.blocks[2].payload) === JSON.stringify(calloutSource),
+    'Callout survives PostgreSQL write and API readback without altering its Markdown',
+  );
+  const invalidCallout = await request(server)
+    .put('/learning/guides/' + importedLesson.body.resourceId + '/nodes/' + importedRoot.id + '/content')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: readCallout.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: [{ type: 'callout', payload: { ...calloutSource, tone: 'critical' } }],
+    });
+  check(invalidCallout.status === 400, 'Invalid callout tones cannot be stored');
+  const portableWithCallout = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/export?format=json')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(200);
+  const exportedCalloutNode = portableWithCallout.body.nodes.find((n) => n.title === 'Rust foundations');
+  check(
+    exportedCalloutNode?.blocks?.[2]?.type === 'callout' &&
+    JSON.stringify(exportedCalloutNode.blocks[2].payload) === JSON.stringify(calloutSource),
+    'Portable JSON export retains the typed callout and its source exactly',
+  );
+  const markdownWithCallout = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/export?format=markdown')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(200);
+  check(
+    markdownWithCallout.text.includes('> [!WARNING] Rust ownership reminder') &&
+    markdownWithCallout.text.includes('> Protect `Option<T>` and **never** create dangling references.'),
+    'Lossy Markdown export retains a readable admonition instead of dropping callout content',
+  );
+
   // This regression exercises the mutation repository directly because
   // the public import endpoint intentionally rate-limits both previews and commits.
   const { LearningGuideMutationsRepository } = await import(
