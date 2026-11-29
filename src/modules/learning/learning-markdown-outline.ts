@@ -1,11 +1,17 @@
+import { learningBlockType } from '../../database/schema/learning/learning-block-type.enum.js';
 import { learningNodeCompletionMode } from '../../database/schema/learning/learning-node-completion-mode.enum.js';
 import { MAX_DEPTH } from './learning-hierarchy.js';
+
+export type MarkdownContentBlock =
+  | { type: typeof learningBlockType.Text; payload: { body: string } }
+  | { type: typeof learningBlockType.Code; payload: { body: string; language?: string } };
 
 export type OutlineNode = {
   localKey: string;
   parentLocalKey: string | null;
   title: string;
   depth: number;
+  blocks: MarkdownContentBlock[];
 };
 
 export type MarkdownParseResult = {
@@ -14,31 +20,111 @@ export type MarkdownParseResult = {
 };
 
 const heading = /^(#{1,32})\s+(.+?)\s*$/;
+const openingFence = /^ {0,3}((?:\x60{3,}|~{3,}))(.*)$/;
+const closingFence = /^ {0,3}((?:\x60+|~+))[ \t]*$/;
 
+function appendText(lines: string[], blocks: MarkdownContentBlock[]): void {
+  // Remove boundary-only blank lines without damaging indentation inside content.
+  while (lines.length && !lines[0]?.trim()) lines.shift();
+  while (lines.length && !lines[lines.length - 1]?.trim()) lines.pop();
+  if (lines.length) {
+    blocks.push({ type: learningBlockType.Text, payload: { body: lines.join('\n') } });
+  }
+  lines.length = 0;
+}
+
+/**
+ * Treat headings as structural only when outside fenced code. Preserve the
+ * supported Markdown body as text/code blocks instead of silently dropping it.
+ * The portable schema validates block count and payload sizes before import.
+ */
 export function parseMarkdownOutline(source: string): MarkdownParseResult {
   const warnings: string[] = [];
   const nodes: OutlineNode[] = [];
   const stack: { depth: number; localKey: string }[] = [];
+  const preamble: string[] = [];
+  const textLines: string[] = [];
+  let current: OutlineNode | undefined;
+  let fence: { delimiter: string; language?: string; lines: string[] } | undefined;
   let index = 0;
+
   for (const line of source.split(/\r?\n/)) {
+    if (fence) {
+      const closingDelimiter = closingFence.exec(line)?.[1];
+      if (closingDelimiter && closingDelimiter[0] === fence.delimiter[0] && closingDelimiter.length >= fence.delimiter.length) {
+        if (current) {
+          current.blocks.push({
+            type: learningBlockType.Code,
+            payload: {
+              body: fence.lines.join('\n'),
+              ...(fence.language ? { language: fence.language } : {}),
+            },
+          });
+        } else {
+          preamble.push(line);
+        }
+        fence = undefined;
+      } else {
+        fence.lines.push(line);
+        if (!current) preamble.push(line);
+      }
+      continue;
+    }
+
+    const opening = openingFence.exec(line);
+    if (opening) {
+      if (current) appendText(textLines, current.blocks);
+      else preamble.push(line);
+      fence = {
+        delimiter: opening[1]!,
+        language: opening[2]?.trim().split(/\s+/)[0] || undefined,
+        lines: [],
+      };
+      continue;
+    }
+
     const match = heading.exec(line.trimEnd());
-    if (!match) continue;
+    if (!match) {
+      if (current) textLines.push(line);
+      else preamble.push(line);
+      continue;
+    }
+
     const depth = match[1]?.length ?? 0;
     const title = (match[2] ?? '').trim();
-    if (!title) {
-      warnings.push('Skipped empty heading.');
+    if (!title || depth > MAX_DEPTH) {
+      warnings.push(!title ? 'Skipped empty heading.' : 'Heading exceeds max depth; preserved as body text.');
+      if (current) textLines.push(line);
+      else preamble.push(line);
       continue;
     }
-    if (depth > MAX_DEPTH) {
-      warnings.push(`Skipped heading beyond max depth: ${title}`);
-      continue;
-    }
+
+    if (current) appendText(textLines, current.blocks);
     while (stack.length && stack[stack.length - 1]!.depth >= depth) stack.pop();
     const parentLocalKey = stack.length ? stack[stack.length - 1]!.localKey : null;
-    const localKey = `n${index += 1}`;
-    nodes.push({ localKey, parentLocalKey, title, depth });
+    const localKey = 'n' + (index += 1);
+    const node: OutlineNode = { localKey, parentLocalKey, title, depth, blocks: [] };
+    nodes.push(node);
     stack.push({ depth, localKey });
+    current = node;
+
+    if (nodes.length === 1 && preamble.some((text) => text.trim())) {
+      warnings.push('Content before the first heading was preserved in the first step.');
+      appendText(preamble, current.blocks);
+    }
   }
+
+  if (fence && current) {
+    warnings.push('Unclosed code fence; preserved code content.');
+    current.blocks.push({
+      type: learningBlockType.Code,
+      payload: {
+        body: fence.lines.join('\n'),
+        ...(fence.language ? { language: fence.language } : {}),
+      },
+    });
+  }
+  if (current) appendText(textLines, current.blocks);
   if (!nodes.length) warnings.push('No headings found; import needs at least one line like "# Title".');
   return { nodes, warnings };
 }
@@ -54,7 +140,7 @@ export function outlineToPortable(title: string, nodes: OutlineNode[]) {
       title: node.title,
       required: true,
       completionMode: learningNodeCompletionMode.Structural,
-      blocks: [] as [],
+      blocks: node.blocks,
     })),
     mediaManifest: [],
   };
