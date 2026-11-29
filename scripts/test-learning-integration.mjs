@@ -305,6 +305,20 @@ try {
     'Content save rejects reusing operationId with different body but the same block count',
   );
 
+  const staleContentSave = await request(server)
+    .put(`/learning/guides/${guideId}/nodes/${childId}/content`)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: nodeRow.contentRevision,
+      operationId: randomUUID(),
+      blocks: [{ type: 'text', payload: { body: 'Stale browser tab must not win' } }],
+    });
+  check(
+    staleContentSave.status === 409 && staleContentSave.body.code === 'LEARNING_REVISION_CONFLICT',
+    'Concurrent editing with stale contentRevision cannot overwrite saved blocks',
+  );
+
   const content = await request(server)
     .get(`/learning/guides/${guideId}/nodes/${childId}/content`)
     .set(headers)
