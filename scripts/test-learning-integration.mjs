@@ -1507,6 +1507,66 @@ try {
     .send({ operationId: randomUUID() });
   check(crossImportCommit.status === 404, 'Other user cannot commit foreign import preview');
 
+  const lessonPreview = await request(server)
+    .post('/learning/imports/preview')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({
+      format: 'markdown',
+      content: [
+        '# Rust foundations',
+        'Understand ownership.',
+        '',
+        '~~~rust',
+        '# not a curriculum heading',
+        'fn main() {}',
+        '~~~',
+        '## Borrowing',
+        'Practice reading borrowed references.',
+      ].join('\n'),
+    })
+    .expect(201);
+  check(lessonPreview.body.guidePreview.nodeCount === 2, 'Markdown preview ignores code headings');
+  const importedLesson = await request(server)
+    .post('/learning/imports/' + lessonPreview.body.importId + '/commit')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({ operationId: randomUUID() })
+    .expect(201);
+  const importedTree = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/tree')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(200);
+  check(importedTree.body.nodes.length === 2, 'Markdown import creates only real heading steps');
+  const importedRoot = importedTree.body.nodes.find((node) => node.title === 'Rust foundations');
+  const importedChild = importedTree.body.nodes.find((node) => node.title === 'Borrowing');
+  check(Boolean(importedRoot && importedChild), 'Markdown import preserves heading titles');
+  const importedRootContent = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/nodes/' + importedRoot.id + '/content')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(200);
+  check(importedRootContent.body.blocks.length === 2, 'Markdown import keeps lesson text and code');
+  check(
+    importedRootContent.body.blocks[0].payload.body === 'Understand ownership.',
+    'Markdown import stores reading content',
+  );
+  check(
+    importedRootContent.body.blocks[1].type === 'code' &&
+      importedRootContent.body.blocks[1].payload.body === '# not a curriculum heading\nfn main() {}',
+    'Markdown import stores fenced code without altering the hierarchy',
+  );
+  const importedChildContent = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/nodes/' + importedChild.id + '/content')
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(200);
+  check(
+    importedChildContent.body.blocks[0]?.payload.body === 'Practice reading borrowed references.',
+    'Markdown import retains nested lesson content',
+  );
+
   let importRateLimited = false;
   for (let i = 0; i < 5; i++) {
     const previewRes = await request(server)
