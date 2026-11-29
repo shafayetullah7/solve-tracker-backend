@@ -3,11 +3,118 @@ import { outlineToPortable, parseMarkdownOutline } from './learning-markdown-out
 import { portableGuideSchema } from './schemas/learning-portable.schema.js';
 
 describe('parseMarkdownOutline', () => {
-  it('parses nested headings', () => {
+  it('parses nested headings and produces a valid portable guide', () => {
     const result = parseMarkdownOutline('# Guide\n## Section\n### Step');
     expect(result.nodes).toHaveLength(3);
     expect(result.nodes[1]?.parentLocalKey).toBe(result.nodes[0]?.localKey);
     const portable = portableGuideSchema.parse(outlineToPortable('Guide', result.nodes));
     expect(portable.nodes).toHaveLength(3);
+  });
+
+  it('retains lesson text and code in their original order', () => {
+    const source = [
+      '# Rust foundations',
+      'Learn ownership before borrowing.',
+      '',
+      '~~~rust',
+      'fn main() {',
+      '    println!("hello");',
+      '}',
+      '~~~',
+      '',
+      'After running the example, explain each line.',
+      '## Practice',
+      'Solve a short exercise.',
+    ].join('\n');
+
+    const parsed = parseMarkdownOutline(source);
+    expect(parsed.warnings).toEqual([]);
+    expect(parsed.nodes).toHaveLength(2);
+    const portable = portableGuideSchema.parse(outlineToPortable('Rust foundations', parsed.nodes));
+    expect(portable.nodes[0]?.blocks).toEqual([
+      { type: 'text', payload: { body: 'Learn ownership before borrowing.' } },
+      { type: 'code', payload: { body: 'fn main() {\n    println!("hello");\n}', language: 'rust' } },
+      { type: 'text', payload: { body: 'After running the example, explain each line.' } },
+    ]);
+    expect(portable.nodes[1]?.blocks).toEqual([
+      { type: 'text', payload: { body: 'Solve a short exercise.' } },
+    ]);
+  });
+
+  it('does not turn code-fence headings into curriculum steps', () => {
+    const source = [
+      '# Study',
+      '~~~md',
+      '# Not a heading',
+      '## Still code',
+      '~~~',
+      '## Actual step',
+      'Its content remains intact.',
+    ].join('\n');
+    const parsed = parseMarkdownOutline(source);
+    expect(parsed.nodes.map((node) => node.title)).toEqual(['Study', 'Actual step']);
+    expect(parsed.nodes[0]?.blocks).toEqual([
+      { type: 'code', payload: { body: '# Not a heading\n## Still code', language: 'md' } },
+    ]);
+    expect(parsed.nodes[1]?.blocks[0]).toEqual({
+      type: 'text', payload: { body: 'Its content remains intact.' },
+    });
+  });
+
+  it('handles standard backtick fences without treating code as headings', () => {
+    const ticks = String.fromCharCode(96).repeat(3);
+    const parsed = parseMarkdownOutline(['# Overview', ticks + 'typescript', '## Code only', 'const a = 1;', ticks, '## Real section'].join('\n'));
+    expect(parsed.nodes.map((node) => node.title)).toEqual(['Overview', 'Real section']);
+    expect(parsed.nodes[0]?.blocks).toEqual([{
+      type: 'code',
+      payload: { language: 'typescript', body: '## Code only\nconst a = 1;' },
+    }]);
+  });
+  it('requires the matching closing marker with sufficient fence length', () => {
+    const parsed = parseMarkdownOutline([
+      '# Example',
+      '~~~~rust',
+      '### Inside code',
+      '~~~',
+      '## Also inside code',
+      '~~~~',
+      '## Outside code',
+    ].join('\n'));
+    expect(parsed.nodes.map((node) => node.title)).toEqual(['Example', 'Outside code']);
+    expect(parsed.nodes[0]?.blocks).toEqual([{
+      type: 'code',
+      payload: { body: '### Inside code\n~~~\n## Also inside code', language: 'rust' },
+    }]);
+  });
+
+  it('preserves a pre-heading introduction and warns about its placement', () => {
+    const parsed = parseMarkdownOutline('A short introduction.\n\n# First step\nMain lesson.');
+    expect(parsed.nodes).toHaveLength(1);
+    expect(parsed.warnings).toContain('Content before the first heading was preserved in the first step.');
+    expect(parsed.nodes[0]?.blocks).toEqual([
+      { type: 'text', payload: { body: 'A short introduction.' } },
+      { type: 'text', payload: { body: 'Main lesson.' } },
+    ]);
+  });
+
+  it('preserves unterminated code fences and reports the condition', () => {
+    const parsed = parseMarkdownOutline('# Example\n~~~rust\n# Not a heading\nfn main() {}');
+    expect(parsed.nodes).toHaveLength(1);
+    expect(parsed.nodes[0]?.blocks).toEqual([{
+      type: 'code', payload: { body: '# Not a heading\nfn main() {}', language: 'rust' },
+    }]);
+    expect(parsed.warnings).toContain('Unclosed code fence; preserved code content.');
+  });
+
+  it('rejects content beyond the portable block size instead of silently truncating it', () => {
+    const parsed = parseMarkdownOutline('# Large section\n' + 'x'.repeat(64_001));
+    expect(parsed.nodes[0]?.blocks[0]?.payload.body).toHaveLength(64_001);
+    expect(portableGuideSchema.safeParse(outlineToPortable('Large section', parsed.nodes)).success).toBe(false);
+  });
+
+  it('does not create headings from code fences before the first real heading', () => {
+    const parsed = parseMarkdownOutline('~~~markdown\n# Not a step\n~~~\n# Actual step');
+    expect(parsed.nodes.map((node) => node.title)).toEqual(['Actual step']);
+    expect(parsed.nodes[0]?.blocks[0]?.type).toBe('text');
   });
 });
