@@ -57,6 +57,16 @@ export class LearningPortabilityService {
           payload: row.payload,
           schemaVersion: row.schemaVersion,
         });
+        if (response.type === learningBlockType.Assessment) {
+          // Assessment references point to a guide-scoped assessment. Portable v1
+          // contains no assessment definitions or stable remapping, so exporting
+          // or duplicating this guide would otherwise lose or break the quiz.
+          throw learningError(
+            409,
+            'LEARNING_PORTABILITY_UNSUPPORTED',
+            'This guide contains assessment references. Export and duplication are unavailable until assessment portability is supported.',
+          );
+        }
         if (response.type === learningBlockType.Problem) {
           const payload = response.payload as { url?: string; label?: string };
           return {
