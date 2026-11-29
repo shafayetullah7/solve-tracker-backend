@@ -165,14 +165,22 @@ export function portableToMarkdown(guide: {
     }
     return depth;
   };
-  const lines = [`# ${guide.title}`, ''];
+  // A separate guide-title heading would be parsed as an extra curriculum
+  // step on reimport. Markdown remains lossy for guide metadata, but the
+  // exported hierarchy must not silently gain a root node.
+  const lines: string[] = guide.nodes.length ? [] : [`# ${guide.title}`, ''];
   for (const node of guide.nodes) {
     lines.push(`${'#'.repeat(Math.min(32, depthOf(node.localKey)))} ${node.title}`);
     for (const block of node.blocks) {
       if (block.type === 'text' && typeof block.payload.body === 'string') lines.push(block.payload.body, '');
       if (block.type === 'code' && typeof block.payload.body === 'string') {
         const lang = typeof block.payload.language === 'string' ? block.payload.language : '';
-        lines.push('```' + lang, block.payload.body, '```', '');
+        // A code body may itself contain triple-backtick fences (e.g. a
+        // Markdown lesson). Use a longer delimiter to avoid closing early.
+        const runs = block.payload.body.match(/`+/g) ?? [];
+        const fence = '`'.repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
+        const safeLang = /^[a-zA-Z0-9_+.-]{1,64}$/.test(lang) ? lang : '';
+        lines.push(fence + safeLang, block.payload.body, fence, '');
       }
     }
   }
