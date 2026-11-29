@@ -8,6 +8,7 @@ export const learningBlockType = {
   Link: 'link',
   Assessment: 'assessment',
   Problem: 'problem',
+  Callout: 'callout',
 } as const;
 
 export const LEARNING_BLOCK_TYPES = [
@@ -17,6 +18,7 @@ export const LEARNING_BLOCK_TYPES = [
   learningBlockType.Link,
   learningBlockType.Assessment,
   learningBlockType.Problem,
+  learningBlockType.Callout,
 ] as const;
 
 export type LearningBlockType = (typeof LEARNING_BLOCK_TYPES)[number];
