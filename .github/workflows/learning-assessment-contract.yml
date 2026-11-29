@@ -1,4 +1,4 @@
-name: Learning assessment contract (Phase 1A)
+name: Learning experience backend QA
 
 on:
   push:
@@ -76,5 +76,10 @@ jobs:
           pnpm db:check
       - name: Verify assessment authoring through PostgreSQL and HTTP
         run: node scripts/test-learning-integration.mjs
+      - name: Verify learning operations, data rights and privacy
+        run: |
+          node scripts/test-learning-ops-integration.mjs
+          node scripts/test-learning-data-rights-integration.mjs
+          node scripts/test-learning-privacy-integration.mjs
       - name: Verify generated API contract
         run: pnpm api:check
