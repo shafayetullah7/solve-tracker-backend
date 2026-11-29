@@ -74,6 +74,7 @@ jobs:
           pnpm test
           pnpm test:e2e
           pnpm db:check
-          pnpm api:check
       - name: Verify assessment authoring through PostgreSQL and HTTP
         run: node scripts/test-learning-integration.mjs
+      - name: Verify generated API contract
+        run: pnpm api:check
