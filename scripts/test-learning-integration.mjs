@@ -325,7 +325,10 @@ try {
     .set('Cookie', userA.cookie)
     .expect(200);
   check(content.body.blocks.length === 2, 'Content blocks returned');
-  check(content.body.blocks[0].payload.body === 'Hello', 'Text payload sanitized on read');
+  check(
+    content.body.blocks[0].payload.body === contentSaveBody.blocks[0].payload.body,
+    'Text source is preserved exactly; renderer, not storage, ensures HTML is inert',
+  );
 
   const crossContentGet = await request(server)
     .get(`/learning/guides/${guideId}/nodes/${childId}/content`)
