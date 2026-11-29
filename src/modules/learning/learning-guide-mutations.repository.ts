@@ -496,7 +496,7 @@ export class LearningGuideMutationsRepository {
     input: ReplaceNodeContentInput,
   ): Promise<Receipt> {
     return this.execute(ownerId, input.operationId, [
-      'node.content', guideId, nodeId, input.expectedContentRevision, input.blocks.length,
+      'node.content', guideId, nodeId, input.expectedContentRevision, input.blocks,
     ], async (tx, now) => {
       const guide = await this.lockGuide(tx, ownerId, guideId);
       if (guide.deletedAt) throw learningError(404, 'NOT_FOUND', 'Guide was not found.');
