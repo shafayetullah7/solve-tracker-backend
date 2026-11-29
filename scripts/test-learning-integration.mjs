@@ -1598,7 +1598,7 @@ try {
     .post('/learning/imports/preview')
     .set(headers)
     .set('Cookie', userA.cookie)
-    .send({ format: 'markdown', content: '# Cross commit\n' })
+    .send({ format: 'markdown', content: '# Rust foundations\nA different body\n## Borrowing\nChanged exercises.' })
     .expect(201);
   const crossImportCommit = await request(server)
     .post(`/learning/imports/${previewForCross.body.importId}/commit`)
@@ -1668,17 +1668,8 @@ try {
     'Markdown import retains nested lesson content',
   );
 
-  const changedLessonPreview = await request(server)
-    .post('/learning/imports/preview')
-    .set(headers)
-    .set('Cookie', userA.cookie)
-    .send({
-      format: 'markdown',
-      content: '# Rust foundations\nA different body\n## Borrowing\nChanged exercises.',
-    })
-    .expect(201);
   const changedLessonReplay = await request(server)
-    .post('/learning/imports/' + changedLessonPreview.body.importId + '/commit')
+    .post('/learning/imports/' + previewForCross.body.importId + '/commit')
     .set(headers)
     .set('Cookie', userA.cookie)
     .send({ operationId: lessonImportOperation });
