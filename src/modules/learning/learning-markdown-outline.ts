@@ -173,6 +173,17 @@ export function portableToMarkdown(guide: {
     lines.push(`${'#'.repeat(Math.min(32, depthOf(node.localKey)))} ${node.title}`);
     for (const block of node.blocks) {
       if (block.type === 'text' && typeof block.payload.body === 'string') lines.push(block.payload.body, '');
+      if (block.type === learningBlockType.Callout &&
+          typeof block.payload.body === 'string' &&
+          typeof block.payload.title === 'string' &&
+          typeof block.payload.tone === 'string') {
+        // Markdown is lossy for typed callouts. Export a readable
+        // GitHub-style admonition; portable JSON retains the actual block type.
+        const label = block.payload.tone.toUpperCase();
+        lines.push(`> [!${label}] ${block.payload.title}`);
+        for (const line of block.payload.body.split('\\n')) lines.push(`> ${line}`);
+        lines.push('');
+      }
       if (block.type === 'code' && typeof block.payload.body === 'string') {
         const lang = typeof block.payload.language === 'string' ? block.payload.language : '';
         // A code body may itself contain triple-backtick fences (e.g. a
