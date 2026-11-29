@@ -1668,14 +1668,37 @@ try {
     'Markdown import retains nested lesson content',
   );
 
-  const changedLessonReplay = await request(server)
-    .post('/learning/imports/' + previewForCross.body.importId + '/commit')
-    .set(headers)
-    .set('Cookie', userA.cookie)
-    .send({ operationId: lessonImportOperation });
+  // This regression exercises the mutation repository directly because
+  // the public import endpoint intentionally rate-limits both previews and commits.
+  const { LearningGuideMutationsRepository } = await import(
+    '../dist/modules/learning/learning-guide-mutations.repository.js'
+  );
+  const { parseMarkdownOutline, outlineToPortable } = await import(
+    '../dist/modules/learning/learning-markdown-outline.js'
+  );
+  const ownerRow = await pool.query(
+    'select owner_id from learning_guides where id = $1::uuid',
+    [importedLesson.body.resourceId],
+  );
+  const ownerId = ownerRow.rows[0]?.owner_id;
+  check(Boolean(ownerId), 'Imported guide owner exists for conflict test');
+  const changedMarkdown = '# Rust foundations\\nA different body\\n## Borrowing\\nChanged exercises.';
+  const changedNodes = parseMarkdownOutline(changedMarkdown).nodes;
+  check(changedNodes.length === 2, 'Changed import fixture retains the original title and node count');
+  const changedGuide = outlineToPortable('Rust foundations', changedNodes);
+  let differentImportRejected = false;
+  try {
+    await app.get(LearningGuideMutationsRepository).importPortableGuide(
+      ownerId, lessonImportOperation, changedGuide,
+    );
+  } catch (cause) {
+    const body = typeof cause?.getResponse === 'function' ? cause.getResponse() : undefined;
+    differentImportRejected =
+      (typeof cause?.getStatus === 'function' && cause.getStatus() === 409) &&
+      body?.code === 'LEARNING_OPERATION_CONFLICT';
+  }
   check(
-    changedLessonReplay.status === 409 &&
-    changedLessonReplay.body.code === 'LEARNING_OPERATION_CONFLICT',
+    differentImportRejected,
     'Import rejects operationId reuse with changed content but identical title and node count',
   );
 
