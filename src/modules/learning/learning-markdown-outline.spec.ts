@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { outlineToPortable, parseMarkdownOutline } from './learning-markdown-outline.js';
+import { outlineToPortable, parseMarkdownOutline, portableToMarkdown } from './learning-markdown-outline.js';
 import { portableGuideSchema } from './schemas/learning-portable.schema.js';
 
 describe('parseMarkdownOutline', () => {
@@ -41,6 +41,43 @@ describe('parseMarkdownOutline', () => {
     ]);
   });
 
+  it('exports only curriculum headings, without inventing a metadata root step', () => {
+    const markdown = portableToMarkdown({
+      title: 'Different guide title',
+      nodes: [
+        {
+          localKey: 'a', parentLocalKey: null, title: 'First root',
+          blocks: [{ type: 'text', payload: { body: 'Read this lesson.' } }],
+        },
+        {
+          localKey: 'b', parentLocalKey: 'a', title: 'A nested step',
+          blocks: [{ type: 'code', payload: { body: 'fn main() {}', language: 'rust' } }],
+        },
+      ],
+    });
+    const parsed = parseMarkdownOutline(markdown);
+    expect(parsed.nodes.map((node) => node.title)).toEqual(['First root', 'A nested step']);
+    expect(parsed.nodes[1]?.parentLocalKey).toBe(parsed.nodes[0]?.localKey);
+    expect(parsed.nodes[0]?.blocks[0]?.payload.body).toBe('Read this lesson.');
+    expect(parsed.nodes[1]?.blocks[0]?.payload.body).toBe('fn main() {}');
+    expect(parsed.nodes[1]?.blocks[0]?.type).toBe('code');
+  });
+
+  it('keeps nested Markdown fences and headings within a code block on export/reimport', () => {
+    const triple = String.fromCharCode(96).repeat(3);
+    const code = [triple + 'rust', '## Inside code', triple].join('\n');
+    const markdown = portableToMarkdown({
+      title: 'Guide',
+      nodes: [{
+        localKey: 'a', parentLocalKey: null, title: 'Real step',
+        blocks: [{ type: 'code', payload: { body: code, language: 'markdown' } }],
+      }],
+    });
+    expect(markdown).toContain(String.fromCharCode(96).repeat(4) + 'markdown');
+    const parsed = parseMarkdownOutline(markdown);
+    expect(parsed.nodes).toHaveLength(1);
+    expect(parsed.nodes[0]?.blocks).toEqual([{ type: 'code', payload: { language: 'markdown', body: code } }]);
+  });
   it('does not turn code-fence headings into curriculum steps', () => {
     const source = [
       '# Study',
