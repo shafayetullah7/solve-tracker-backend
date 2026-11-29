@@ -50,8 +50,8 @@ export function parseMarkdownOutline(source: string): MarkdownParseResult {
 
   for (const line of source.split(/\r?\n/)) {
     if (fence) {
-      const closing = closingFence.exec(line);
-      if (closing?.[1]?.[0] === fence.delimiter[0] && closing[1].length >= fence.delimiter.length) {
+      const closingDelimiter = closingFence.exec(line)?.[1];
+      if (closingDelimiter && closingDelimiter[0] === fence.delimiter[0] && closingDelimiter.length >= fence.delimiter.length) {
         if (current) {
           current.blocks.push({
             type: learningBlockType.Code,
