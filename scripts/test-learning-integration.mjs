@@ -1682,7 +1682,7 @@ try {
   );
   const ownerId = ownerRow.rows[0]?.owner_id;
   check(Boolean(ownerId), 'Imported guide owner exists for conflict test');
-  const changedMarkdown = '# Rust foundations\\nA different body\\n## Borrowing\\nChanged exercises.';
+  const changedMarkdown = '# Rust foundations\nA different body\n## Borrowing\nChanged exercises.';
   const changedNodes = parseMarkdownOutline(changedMarkdown).nodes;
   check(changedNodes.length === 2, 'Changed import fixture retains the original title and node count');
   const changedGuide = outlineToPortable('Rust foundations', changedNodes);
