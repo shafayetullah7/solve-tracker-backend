@@ -588,7 +588,7 @@ export class LearningGuideMutationsRepository {
   }
 
   async importPortableGuide(ownerId: string, operationId: string, guide: PortableGuide): Promise<Receipt> {
-    return this.execute(ownerId, operationId, ['import', guide.title, guide.nodes.length], async (tx, now) => {
+    return this.execute(ownerId, operationId, ['import', guide], async (tx, now) => {
       const [usage] = await tx.select({ total: count() }).from(learningGuides)
         .where(eq(learningGuides.ownerId, ownerId));
       if ((usage?.total ?? 0) >= MAX_GUIDES)
