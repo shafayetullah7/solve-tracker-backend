@@ -1674,7 +1674,7 @@ try {
     .set('Cookie', userA.cookie)
     .send({
       format: 'markdown',
-      content: '# Rust foundations\\nA different body\\n## Borrowing\\nChanged exercises.',
+      content: '# Rust foundations\nA different body\n## Borrowing\nChanged exercises.',
     })
     .expect(201);
   const changedLessonReplay = await request(server)
