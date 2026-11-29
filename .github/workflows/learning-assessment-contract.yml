@@ -2,7 +2,7 @@ name: Learning assessment contract (Phase 1A)
 
 on:
   push:
-    branches: [feature/learning-assessment-input-contract]
+    branches: [feature/learning-experience]
   workflow_dispatch:
 
 permissions:
