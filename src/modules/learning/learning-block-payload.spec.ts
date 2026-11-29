@@ -3,14 +3,22 @@ import { learningBlockType } from '../../database/schema/learning/learning-block
 import { normalizeBlockPayload, sanitizeTextBody } from './learning-block-payload.js';
 
 describe('sanitizeTextBody', () => {
-  it('strips script tags and markup', () => {
-    expect(sanitizeTextBody('<p>Hello</p><script>alert(1)</script>')).toBe('Hello');
+  it('preserves literal angle-bracket expressions and whitespace in Markdown source', () => {
+    const source = '  Rust Option<T> and <T>\n\n<example>safe literal</example>  ';
+    expect(sanitizeTextBody(source)).toBe(source);
+  });
+
+  it('retains raw HTML-like source for rendering as inert text downstream', () => {
+    const source = '<script>alert(1)</script><p>Literal example</p>';
+    expect(sanitizeTextBody(source)).toBe(source);
   });
 });
 
 describe('normalizeBlockPayload', () => {
-  it('normalizes text payload', () => {
-    expect(normalizeBlockPayload('text', { body: '  hi  ' })).toEqual({ body: 'hi' });
+  it('preserves valid text payload exactly, including whitespace', () => {
+    expect(normalizeBlockPayload('text', { body: '  hi  ' })).toEqual({ body: '  hi  ' });
+    const example = '## Generics\nUse `Option<T>` and `Vec<&str>`';
+    expect(normalizeBlockPayload('text', { body: example })).toEqual({ body: example });
   });
 
   it('normalizes problem payload from author URL', () => {
