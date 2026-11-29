@@ -181,7 +181,7 @@ export function portableToMarkdown(guide: {
         // GitHub-style admonition; portable JSON retains the actual block type.
         const label = block.payload.tone.toUpperCase();
         lines.push(`> [!${label}] ${block.payload.title}`);
-        for (const line of block.payload.body.split('\\n')) lines.push(`> ${line}`);
+        for (const line of block.payload.body.split('\n')) lines.push(`> ${line}`);
         lines.push('');
       }
       if (block.type === 'code' && typeof block.payload.body === 'string') {
