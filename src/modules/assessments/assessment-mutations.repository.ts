@@ -248,12 +248,13 @@ export class AssessmentMutationsRepository {
     passingBasisPoints: number,
     feedbackPolicy: LearningAssessmentFeedbackPolicy,
     operationId: string,
+    expectedFingerprint?: string,
   ): Promise<AssessmentMutationReceipt> {
     return this.execute(
       ownerId,
       guideId,
       operationId,
-      ['publish', guideId, assessmentId, passingBasisPoints, feedbackPolicy],
+      ['publish', guideId, assessmentId, passingBasisPoints, feedbackPolicy, expectedFingerprint],
       async (tx) => {
         await this.lockOwnedAssessment(tx, ownerId, guideId, assessmentId);
         const [assessment] = await tx
@@ -278,6 +279,15 @@ export class AssessmentMutationsRepository {
           .where(eq(learningQuestions.revisionId, draft.id))
           .orderBy(asc(learningQuestions.position));
         if (draftQuestions.length === 0) throw new Error('NO_QUESTIONS');
+        if (expectedFingerprint !== undefined) {
+          const actual = createHash('sha256').update(JSON.stringify(draftQuestions.map(q => ({
+            id: q.id, position: q.position, kind: q.kind, prompt: q.prompt,
+            gradingConfig: q.gradingConfig, points: q.points,
+          })))).digest('hex');
+          if (actual !== expectedFingerprint)
+            throw learningError(409, 'ASSESSMENT_DRAFT_CONFLICT',
+              'The draft changed since you last saved. Reload before publishing.');
+        }
 
         const [maxRow] = await tx
           .select({
