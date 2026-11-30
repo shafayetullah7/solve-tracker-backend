@@ -45,6 +45,24 @@ describe('normalizeBlockPayload', () => {
     })).toThrow();
   });
 
+  it('preserves validated diagram nodes, IDs and edges without executable markup', () => {
+    const graph = {
+      title: 'Request flow',
+      nodes: [
+        { id: 'start', label: 'Begin', shape: 'terminal', x: 250, y: 100 },
+        { id: 'check', label: 'Authorized?', shape: 'decision', x: 500, y: 450 },
+      ],
+      edges: [{ from: 'start', to: 'check', label: 'Next' }],
+    };
+    expect(normalizeBlockPayload(learningBlockType.Diagram, graph)).toEqual(graph);
+    expect(() => normalizeBlockPayload(learningBlockType.Diagram, {
+      ...graph, html: '<script>bad</script>',
+    })).toThrow();
+    expect(() => normalizeBlockPayload(learningBlockType.Diagram, {
+      ...graph, edges: [{ from: 'start', to: 'missing' }],
+    })).toThrow();
+  });
+
   it('normalizes problem payload from author URL', () => {
     const normalized = normalizeBlockPayload(learningBlockType.Problem, {
       url: 'https://leetcode.com/problems/two-sum/',
