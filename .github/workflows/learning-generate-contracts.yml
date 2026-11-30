@@ -9,6 +9,8 @@ on:
       - "src/modules/learning/**"
       - "src/modules/media/**"
       - "src/modules/auth/**"
+      - "drizzle/**"
+      - "scripts/audit-learning-media-transition.mjs"
   workflow_dispatch:
 
 permissions:
