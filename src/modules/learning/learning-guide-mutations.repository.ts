@@ -12,6 +12,7 @@ import {
   learningProblemLinks,
   learningNodeProgress,
   learningActivityResponses,
+  learningImageAssets,
   type LearningGuide,
 } from '../../database/schema/index.js';
 import { learningError } from './learning.errors.js';
@@ -299,6 +300,24 @@ export class LearningGuideMutationsRepository {
           schemaVersion: block.schemaVersion,
         };
       });
+      // Copied nodes stay in the same guide, so image references remain
+      // guide-owned. Reject dangling references rather than propagating them.
+      const copiedImageIds = [...new Set(copiedBlocks.flatMap(block =>
+        block.type === learningBlockType.Image &&
+          block.payload && typeof block.payload === 'object' &&
+          'assetId' in block.payload && typeof block.payload.assetId === 'string'
+            ? [block.payload.assetId] : [],
+      ))];
+      if (copiedImageIds.length) {
+        const found = await tx.select({ id: learningImageAssets.id })
+          .from(learningImageAssets).where(and(
+            eq(learningImageAssets.guideId, guideId),
+            inArray(learningImageAssets.id, copiedImageIds),
+          ));
+        if (found.length !== copiedImageIds.length)
+          throw learningError(409, 'LEARNING_IMAGE_NOT_FOUND',
+            'Copied subtree refers to unavailable image assets.');
+      }
       if (copiedBlocks.length) {
         const insertedBlocks = await tx.insert(learningBlocks).values(copiedBlocks)
           .returning({ id: learningBlocks.id, type: learningBlocks.type, payload: learningBlocks.payload });
@@ -575,6 +594,19 @@ export class LearningGuideMutationsRepository {
           )).limit(1);
         if (response) throw learningError(409, 'LEARNING_ACTIVITY_RESPONSE_EXISTS',
           'This activity has saved learner work. Delete the private response before removing or replacing the activity.');
+      }
+      const imageAssets = [...new Set(input.blocks.flatMap(block =>
+        block.type === learningBlockType.Image ? [block.payload.assetId] : [],
+      ))];
+      if (imageAssets.length) {
+        const verified = await tx.select({ id: learningImageAssets.id })
+          .from(learningImageAssets).where(and(
+            eq(learningImageAssets.guideId, guideId),
+            inArray(learningImageAssets.id, imageAssets),
+          ));
+        if (verified.length !== imageAssets.length)
+          throw learningError(409, 'LEARNING_IMAGE_NOT_FOUND',
+            'One or more images do not belong to this guide.');
       }
       await tx.delete(learningBlocks).where(and(
         eq(learningBlocks.guideId, guideId),
