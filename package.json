@@ -38,6 +38,7 @@
     "learning:images:audit": "node scripts/reconcile-learning-images.mjs",
     "learning:images:retry-pending": "node scripts/reconcile-learning-images.mjs --retry-pending",
     "learning:images:drain-outbox": "node scripts/reconcile-learning-images.mjs --drain-outbox",
+    "learning:images:collect-abandoned": "node scripts/reconcile-learning-images.mjs --collect-abandoned",
     "verify:pg-enums": "node scripts/verify-pg-enum-conventions.mjs",
     "api:export": "pnpm build && node scripts/export-openapi.mjs",
     "api:check": "pnpm build && node scripts/export-openapi.mjs --check",
