@@ -159,6 +159,7 @@ export class AssessmentsService {
         input.passingBasisPoints,
         input.feedbackPolicy,
         input.operationId,
+        input.expectedFingerprint,
       );
     } catch (e) {
       if (e instanceof Error && e.message === 'NO_QUESTIONS') {
