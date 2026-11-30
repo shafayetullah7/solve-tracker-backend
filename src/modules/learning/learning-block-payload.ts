@@ -3,6 +3,7 @@ import {
   learningBlockType,
   type LearningBlockType,
 } from '../../database/schema/learning/learning-block-type.enum.js';
+import { mathPayloadSchema } from './learning-math-payload.js';
 import { prepareLinkableProblemUrl } from './learning-problem-link.validation.js';
 
 const bodyLimit = 64_000;
@@ -73,6 +74,9 @@ export function normalizeBlockPayload(type: LearningBlockType, payload: unknown)
   }
   if (type === learningBlockType.Callout) {
     return calloutPayloadSchema.parse(payload);
+  }
+  if (type === learningBlockType.Math) {
+    return mathPayloadSchema.parse(payload);
   }
   if (type === learningBlockType.Code) {
     const parsed = codePayloadSchema.parse(payload);
