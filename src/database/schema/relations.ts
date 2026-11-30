@@ -34,8 +34,6 @@ import { learningAnswers } from './learning/learning-answers.table.js';
 import { learningAssessmentLinks } from './learning/learning-assessment-links.table.js';
 import { learningProblemLinks } from './learning/learning-problem-links.table.js';
 import { learningMediaLinks } from './learning/learning-media-links.table.js';
-import { learningImageAssets } from './learning/learning-image-assets.table.js';
-import { learningImageCleanupOutbox } from './learning/learning-image-cleanup-outbox.table.js';
 import { learningImportPreviews } from './learning/learning-import-previews.table.js';
 import { learningActivityResponses } from './learning/learning-activity-responses.table.js';
 import { learningActivityResponseVersions } from './learning/learning-activity-response-versions.table.js';
@@ -55,8 +53,6 @@ const tables = {
   learningAssessmentLinks,
   learningProblemLinks,
   learningMediaLinks,
-  learningImageAssets,
-  learningImageCleanupOutbox,
   learningImportPreviews,
   learningActivityResponses,
   learningActivityResponseVersions,
