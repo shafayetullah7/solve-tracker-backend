@@ -1830,6 +1830,98 @@ try {
     JSON.stringify(copiedMathNode.blocks[3].payload) === JSON.stringify(mathSource),
     'Guide duplication preserves mathematical payload without changing original');
 
+
+  // Phase 2C3E: structured diagram blocks must survive revision-aware
+  // PostgreSQL writes, portable JSON and guide duplication without losing IDs.
+  const diagramPayload = {
+    title: 'Request lifecycle',
+    nodes: [
+      { id: 'request', label: 'Receive request', shape: 'terminal', x: 220, y: 140 },
+      { id: 'authorized', label: 'Authorized?', shape: 'decision', x: 490, y: 430 },
+      { id: 'response', label: 'Return response', shape: 'box', x: 770, y: 740 },
+    ],
+    edges: [
+      { from: 'request', to: 'authorized' },
+      { from: 'authorized', to: 'response', label: 'Yes' },
+    ],
+  };
+  const diagramBlocks = [...mathBlocks, { type: 'diagram', payload: diagramPayload }];
+  const saveDiagramInput = {
+    expectedContentRevision: mathRead.body.contentRevision,
+    operationId: randomUUID(),
+    blocks: diagramBlocks,
+  };
+  const saveDiagram = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie).send(saveDiagramInput);
+  check(saveDiagram.status === 200, 'Diagram saves with existing reading, callout and math blocks');
+  const diagramReplay = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie).send(saveDiagramInput);
+  check(diagramReplay.status === 200 && diagramReplay.body.replayed === true,
+    'Diagram save replays idempotently without rewriting the graph');
+
+  const diagramRead = await request(server).get(mathPath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(diagramRead.body.blocks[4]?.type === 'diagram' &&
+    diagramRead.body.blocks[4]?.schemaVersion === 1 &&
+    JSON.stringify(diagramRead.body.blocks[4]?.payload) === JSON.stringify(diagramPayload),
+    'Readback retains diagram node identities, shapes, coordinates and ordered edges');
+  const staleDiagram = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ ...saveDiagramInput, operationId: randomUUID() });
+  check(staleDiagram.status === 409 && staleDiagram.body.code === 'LEARNING_REVISION_CONFLICT',
+    'Stale diagram revision cannot replace the saved graph');
+
+  for (const malformed of [
+    { ...diagramPayload, nodes: [diagramPayload.nodes[0], diagramPayload.nodes[0]] },
+    { ...diagramPayload, edges: [{ from: 'request', to: 'unknown' }] },
+    { ...diagramPayload, edges: [{ from: 'request', to: 'request' }] },
+    { ...diagramPayload, svg: '<svg onload=alert(1) />' },
+    { ...diagramPayload, nodes: [{ ...diagramPayload.nodes[0], x: 9999 }] },
+  ]) {
+    const invalid = await request(server).put(mathPath)
+      .set(headers).set('Cookie', userA.cookie)
+      .send({
+        expectedContentRevision: diagramRead.body.contentRevision,
+        operationId: randomUUID(),
+        blocks: [{ type: 'diagram', payload: malformed }],
+      });
+    check(invalid.status === 400, 'Malformed diagram rejected at the HTTP boundary');
+  }
+  const afterInvalidDiagram = await request(server).get(mathPath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(afterInvalidDiagram.body.contentRevision === diagramRead.body.contentRevision &&
+    JSON.stringify(afterInvalidDiagram.body.blocks[4]?.payload) === JSON.stringify(diagramPayload),
+    'Rejected diagram writes do not mutate persisted content or revision');
+
+  const exportedDiagramGuide = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/export?format=json')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const exportedDiagramNode = exportedDiagramGuide.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(exportedDiagramNode?.blocks[4]?.type === 'diagram' &&
+    JSON.stringify(exportedDiagramNode.blocks[4]?.payload) === JSON.stringify(diagramPayload),
+    'Portable JSON export retains all diagram relationships and positions');
+
+  const diagramMarkdown = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/export?format=markdown')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(diagramMarkdown.text.includes('Diagram: Request lifecycle') &&
+    diagramMarkdown.text.includes('- Node request: Receive request') &&
+    diagramMarkdown.text.includes('- Connection: authorized -> response (Yes)'),
+    'Markdown export describes diagram nodes and edges without silently dropping them');
+
+  const copiedDiagram = await request(server)
+    .post('/learning/guides/' + importedLesson.body.resourceId + '/copies')
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ operationId: randomUUID() }).expect(201);
+  const copiedDiagramExport = await request(server)
+    .get('/learning/guides/' + copiedDiagram.body.resourceId + '/export?format=json')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const copiedDiagramNode = copiedDiagramExport.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(copiedDiagram.body.resourceId !== importedLesson.body.resourceId &&
+    copiedDiagramNode?.blocks[4]?.type === 'diagram' &&
+    JSON.stringify(copiedDiagramNode.blocks[4]?.payload) === JSON.stringify(diagramPayload),
+    'Guide copy creates a distinct guide while preserving the exact structured diagram');
+
   // This regression exercises the mutation repository directly because
   // the public import endpoint intentionally rate-limits both previews and commits.
   const { LearningGuideMutationsRepository } = await import(
