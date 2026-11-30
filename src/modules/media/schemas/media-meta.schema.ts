@@ -37,7 +37,6 @@ export type NewImageMediaInput = {
   extension: string;
   meta: unknown;
   usageCount?: number;
-  deliveryType?: 'upload' | 'authenticated';
 };
 
 /** Type-safe insert shape for image uploads (validates `meta` before persist). */
@@ -46,7 +45,6 @@ export function newImageMediaInsert(input: NewImageMediaInput) {
   return {
     userId: input.userId,
     provider: 'cloudinary' as const,
-    deliveryType: input.deliveryType ?? 'upload',
     publicId: input.publicId,
     resourceType: 'image' as const,
     extension: input.extension,
