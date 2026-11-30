@@ -1844,6 +1844,17 @@ try {
   );
   const ownerId = ownerRow.rows[0]?.owner_id;
   check(Boolean(ownerId), 'Imported guide owner exists for conflict test');
+  const importedMathReceipt = await app.get(LearningGuideMutationsRepository)
+    .importPortableGuide(ownerId, randomUUID(), mathExport.body);
+  const importedMathExport = await request(server)
+    .get('/learning/guides/' + importedMathReceipt.resourceId + '/export?format=json')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const importedMathNode = importedMathExport.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(importedMathNode?.blocks[3]?.type === 'math' &&
+    JSON.stringify(importedMathNode.blocks[3].payload) === JSON.stringify(mathSource),
+    'Portable JSON math export and import round trip preserves the equation');
+
+
   const changedMarkdown = '# Rust foundations\nA different body\n## Borrowing\nChanged exercises.';
   const changedNodes = parseMarkdownOutline(changedMarkdown).nodes;
   check(changedNodes.length === 2, 'Changed import fixture retains the original title and node count');
