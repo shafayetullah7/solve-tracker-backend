@@ -15,10 +15,8 @@ import { LearningImagesService } from './learning-images.service.js';
 export class LearningImagesController {
   constructor(private readonly images: LearningImagesService) {}
 
-  // Keep the former image URL shape for callers, but resolve a shared media ID
-  // rather than an obsolete filesystem asset ID. Cloudinary delivery URLs are
-  // public under the existing shared-media contract; this is not a private
-  // proxy, and private imagery requires a separately designed signed delivery.
+  // Shared Cloudinary image URLs are public. Guide ownership is checked before
+  // redirecting, but knowing the final URL also permits direct access.
   @Get(':guideId/images/:mediaId')
   @ApiResponse({ status: 302, description: 'Redirect to referenced Cloudinary image' })
   async get(
