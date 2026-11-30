@@ -75,6 +75,41 @@ if (url) {
         const links = await client.query(
           'SELECT count(*)::int AS total FROM public.learning_media_links');
         data.mediaLinks = links.rows[0].total;
+        if (t.blocks && t.media) {
+          // A valid mediaId payload without a link would render as 404; a
+          // linked row pointing at another mediaId would serve the wrong image.
+          // Neither case is repaired automatically by this read-only audit.
+          const integrity = await client.query(`
+            SELECT
+              count(*) FILTER (
+                WHERE b.type::text = 'image'
+                  AND b.payload ? 'mediaId'
+                  AND l.block_id IS NULL
+              )::int AS missing_links,
+              count(*) FILTER (
+                WHERE b.type::text = 'image'
+                  AND b.payload ? 'mediaId'
+                  AND l.block_id IS NOT NULL
+                  AND l.media_id::text IS DISTINCT FROM b.payload->>'mediaId'
+              )::int AS mismatched_links,
+              count(*) FILTER (
+                WHERE b.type::text <> 'image'
+                  AND l.block_id IS NOT NULL
+              )::int AS non_image_links
+            FROM public.learning_blocks b
+            LEFT JOIN public.learning_media_links l
+              ON l.block_id = b.id AND l.guide_id = b.guide_id
+          `);
+          data.referenceIntegrity = integrity.rows[0];
+          const foreign = await client.query(`
+            SELECT count(*)::int AS total
+            FROM public.learning_media_links l
+            JOIN public.media m ON m.id = l.media_id
+            JOIN public.learning_guides g ON g.id = l.guide_id
+            WHERE m.user_id <> g.owner_id
+          `);
+          data.crossOwnerLinks = foreign.rows[0].total;
+        }
       }
       report.database = data;
       await client.query('ROLLBACK');
@@ -89,4 +124,9 @@ console.log(JSON.stringify(report, null, 2));
 if (report.source.missingSnapshots.length > 0)
   process.exitCode = 1;
 if (report.database?.blockReferences?.legacy_image_blocks > 0)
+  process.exitCode = 1;
+if (report.database?.referenceIntegrity &&
+    Object.values(report.database.referenceIntegrity).some(value => value > 0))
+  process.exitCode = 1;
+if (report.database?.crossOwnerLinks > 0)
   process.exitCode = 1;
