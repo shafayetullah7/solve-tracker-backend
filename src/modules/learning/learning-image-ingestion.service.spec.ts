@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { LearningImageIngestionService } from './learning-image-ingestion.service.js';
 import { DisabledLearningImageDecoder, type LearningImageDecoder } from './learning-image-decoder.js';
@@ -15,14 +16,18 @@ const fakeDecoder: LearningImageDecoder = {
   })),
 };
 
-function fixture(owned = true, assetCount = 0, commitFails = false) {
+function fixture(owned = true, assetCount = 0, commitFails = false, replay?: {
+  uploadRequestHash: string; deletingAt?: Date | null;
+}) {
   let selects = 0;
   const tx = {
     select: vi.fn(() => ({
       from: () => ({
         where: () => {
           const index = selects++;
-          const value = index === 0 ? (owned ? [{ id: guideId }] : []) : index === 1 ? [] : [{ total: assetCount }];
+          const value = index === 0 ? (owned ? [{ id: guideId }] : []) : index === 1 ? (replay ? [{ id: requestId, uploadRequestHash: replay.uploadRequestHash,
+            deletingAt: replay.deletingAt ?? null, mimeType: 'image/webp', byteSize: 12,
+            width: 1, height: 1, altText: 'Board' }] : []) : [{ total: assetCount }];
           return { limit: async () => value, then: (resolve: (value: unknown) => void) => resolve(value) };
         },
       }),
@@ -124,6 +129,34 @@ describe('internal image ingestion boundary', () => {
       .rejects.toThrow();
     expect(accounts.withLockedUser).not.toHaveBeenCalled();
     expect(storage.putVerified).not.toHaveBeenCalled();
+  });
+
+  it('replays the same request without consuming quota or creating another object', async () => {
+    const requestHash = createHash('sha256')
+      .update(String(png.byteLength)).update(':').update(png).update(':')
+      .update('image/png').update(':').update('Board').digest('hex');
+    const { service, storage, tx } = fixture(true, 100, false, { uploadRequestHash: requestHash });
+    const result = await service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board', requestId);
+    expect(result).toMatchObject({ assetId: requestId, guideId, mimeType: 'image/webp' });
+    expect(storage.putVerified).not.toHaveBeenCalled();
+    expect(tx.insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a request ID reused for other image data or an asset being deleted', async () => {
+    const { service, storage } = fixture(true, 0, false, { uploadRequestHash: 'b'.repeat(64) });
+    await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board', requestId))
+      .rejects.toThrow();
+    expect(storage.putVerified).not.toHaveBeenCalled();
+
+    const requestHash = createHash('sha256')
+      .update(String(png.byteLength)).update(':').update(png).update(':')
+      .update('image/png').update(':').update('Board').digest('hex');
+    const pending = fixture(true, 0, false, {
+      uploadRequestHash: requestHash, deletingAt: new Date(),
+    });
+    await expect(pending.service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board', requestId))
+      .rejects.toThrow();
+    expect(pending.storage.putVerified).not.toHaveBeenCalled();
   });
 
   it('attempts file cleanup when the database commit fails', async () => {
