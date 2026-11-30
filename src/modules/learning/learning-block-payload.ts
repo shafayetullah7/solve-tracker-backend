@@ -3,6 +3,7 @@ import {
   learningBlockType,
   type LearningBlockType,
 } from '../../database/schema/learning/learning-block-type.enum.js';
+import { diagramPayloadSchema } from './learning-diagram-payload.js';
 import { mathPayloadSchema } from './learning-math-payload.js';
 import { prepareLinkableProblemUrl } from './learning-problem-link.validation.js';
 
@@ -74,6 +75,9 @@ export function normalizeBlockPayload(type: LearningBlockType, payload: unknown)
   }
   if (type === learningBlockType.Callout) {
     return calloutPayloadSchema.parse(payload);
+  }
+  if (type === learningBlockType.Diagram) {
+    return diagramPayloadSchema.parse(payload);
   }
   if (type === learningBlockType.Math) {
     return mathPayloadSchema.parse(payload);
