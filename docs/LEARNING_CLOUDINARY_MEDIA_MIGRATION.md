@@ -111,3 +111,30 @@ asset/signed URL mechanism, and confirm the provider account settings.
 The new table SQL is authored but is not yet established as a registered
 migration. Until it is applied, this lookup must not be advertised as working
 end to end. Historical `assetId` content also needs a verified backfill.
+
+## Authenticated delivery phase
+
+The shared `media` table now has an authored `delivery_type` column
+(default `upload` to preserve the public avatar/gallery behavior) and an
+authored forward SQL migration at
+`drizzle/20261130290000_media_delivery_type/migration.sql`.
+Only `delivery_type='authenticated'` image records are eligible for private
+guide linking or delivery; existing publicly uploaded media is **not**
+automatically promoted to private.
+
+An authorized learning-image lookup now calls Cloudinary
+`private_download_url` with `type='authenticated'` and a 60-second
+`expires_at`, rather than exposing a public Cloudinary CDN address. The
+resulting URL is a short-lived bearer URL: anyone holding it can download
+until expiry, so avoid logging/referring/sharing it and keep response caching
+disabled. These downloads use the Cloudinary API rather than cached CDN
+delivery, with potential additional bandwidth charges.
+
+**This does not yet enable uploads.** The shared media uploader currently
+creates regular `upload` delivery-type assets. The next phase must provide a
+validated, authenticated Cloudinary upload path that sets the corresponding
+`media.delivery_type` on insert, with failure cleanup using the correct
+Cloudinary delivery type. The route must remain disabled until the migration
+is registered and applied to the intended test database, then validated
+end-to-end. Never change an existing public media row to `authenticated`
+without actually changing its Cloudinary object delivery type.
