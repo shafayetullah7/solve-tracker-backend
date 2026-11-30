@@ -93,48 +93,26 @@ Drizzle previously reported a newer authored migration than its latest
 recognized migration. Do not run `db:generate` or `db:migrate` on your
 active development database simply to clear that warning.
 
-## Cloudinary delivery implementation
+## Simplified shared-media delivery decision
 
-`GET /learning/guides/:guideId/images/:mediaId` now performs an
-owner-scoped join through `learning_media_links` and shared `media`, then
-responds with HTTP 302 to the Cloudinary URL derived by `MediaService`.
-The former guide-specific DELETE route was removed; media deletion must be
-implemented using the shared media lifecycle with reference-aware cleanup.
+Study-guide images use the ordinary authenticated `POST /media` upload
+endpoint and Cloudinary's standard public image URLs. The canonical image
+identity is `media.id`, stored in an image block as `mediaId`. The explicit
+`learning_media_links` table protects references independently of the
+gallery/avatar `usage_count` convention.
 
-**Privacy caveat:** the existing `MediaService.deliveryUrl` uses Cloudinary
-public delivery URLs. The backend checks ownership *before issuing the
-redirect*, but the resulting CDN URL is not access-controlled. Do not treat
-this endpoint as private image delivery. Before enabling this flow for private
-study guides, introduce authenticated proxy streaming or Cloudinary's private
-asset/signed URL mechanism, and confirm the provider account settings.
+`GET /learning/guides/:guideId/images/:mediaId` verifies guide ownership
+and the media relationship before redirecting to the ordinary Cloudinary URL.
+**A Cloudinary public URL can be accessed by anyone who has the URL**, even
+after logging out of Practice; this is an accepted privacy tradeoff for the
+current release. Do not describe this as truly private image delivery.
 
-The new table SQL is authored but is not yet established as a registered
-migration. Until it is applied, this lookup must not be advertised as working
-end to end. Historical `assetId` content also needs a verified backfill.
+No `delivery_type` field, authenticated Cloudinary uploads, temporary signed
+URLs, or separate private upload API are used. Existing Cloudinary user-media
+uploads are intentionally reused. The legacy guide-filesystem upload endpoint
+remains disabled.
 
-## Authenticated delivery phase
-
-The shared `media` table now has an authored `delivery_type` column
-(default `upload` to preserve the public avatar/gallery behavior) and an
-authored forward SQL migration at
-`drizzle/20261130290000_media_delivery_type/migration.sql`.
-Only `delivery_type='authenticated'` image records are eligible for private
-guide linking or delivery; existing publicly uploaded media is **not**
-automatically promoted to private.
-
-An authorized learning-image lookup now calls Cloudinary
-`private_download_url` with `type='authenticated'` and a 60-second
-`expires_at`, rather than exposing a public Cloudinary CDN address. The
-resulting URL is a short-lived bearer URL: anyone holding it can download
-until expiry, so avoid logging/referring/sharing it and keep response caching
-disabled. These downloads use the Cloudinary API rather than cached CDN
-delivery, with potential additional bandwidth charges.
-
-**This does not yet enable uploads.** The shared media uploader currently
-creates regular `upload` delivery-type assets. The next phase must provide a
-validated, authenticated Cloudinary upload path that sets the corresponding
-`media.delivery_type` on insert, with failure cleanup using the correct
-Cloudinary delivery type. The route must remain disabled until the migration
-is registered and applied to the intended test database, then validated
-end-to-end. Never change an existing public media row to `authenticated`
-without actually changing its Cloudinary object delivery type.
+The `learning_media_links` migration is authored but migration registration
+and DB integration must be verified. Existing older `assetId` payloads and
+local `learning_image_assets` need an explicit non-destructive migration or
+compatibility path before production use.
