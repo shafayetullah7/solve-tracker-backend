@@ -5,11 +5,12 @@ import { CloudinaryService } from './cloudinary.service.js';
 import { MediaController } from './media.controller.js';
 import { MediaRepository } from './media.repository.js';
 import { MediaService } from './media.service.js';
+import { PrivateMediaUploadGuard } from './private-media-upload.guard.js';
 
 @Module({
   imports: [DatabaseModule, AuthModule],
   controllers: [MediaController],
-  providers: [MediaRepository, CloudinaryService, MediaService],
+  providers: [MediaRepository, CloudinaryService, MediaService, PrivateMediaUploadGuard],
   exports: [MediaService],
 })
 export class MediaModule {}
