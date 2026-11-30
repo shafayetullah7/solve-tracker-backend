@@ -121,4 +121,22 @@ export class LearningActivityResponsesService {
       updatedAt: record.updatedAt.toISOString(),
     };
   }
+  async delete(ownerId: string, guideId: string, blockId: string, expectedRevision: string) {
+    const activity = await this.ownedActivity(ownerId, guideId, blockId);
+    const expected = BigInt(expectedRevision);
+    const removed = await this.database.db.delete(learningActivityResponses)
+      .where(and(
+        eq(learningActivityResponses.guideId, guideId),
+        eq(learningActivityResponses.nodeId, activity.nodeId),
+        eq(learningActivityResponses.activityId, activity.activityId),
+        eq(learningActivityResponses.enrollmentId, activity.enrollmentId),
+        eq(learningActivityResponses.revision, expected),
+      ))
+      .returning({ id: learningActivityResponses.id });
+    if (!removed.length) throw learningError(409, 'LEARNING_REVISION_CONFLICT',
+      'The activity response has changed or was already deleted.');
+    // Response-version rows cascade from the deleted parent.
+    return { deleted: true };
+  }
+
 }
