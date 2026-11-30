@@ -184,6 +184,15 @@ export function portableToMarkdown(guide: {
         for (const line of block.payload.body.split('\n')) lines.push(`> ${line}`);
         lines.push('');
       }
+      if (block.type === learningBlockType.Math && typeof block.payload.source === 'string') {
+        // Markdown import is currently lossy for typed math. Preserve the
+        // TeX source in a readable fenced block rather than silently omitting it.
+        const caption = typeof block.payload.caption === 'string' ? block.payload.caption : '';
+        if (caption) lines.push('Equation: ' + caption, '');
+        const runs = block.payload.source.match(/`+/g) ?? [];
+        const fence = '`'.repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
+        lines.push(fence + 'tex', block.payload.source, fence, '');
+      }
       if (block.type === 'code' && typeof block.payload.body === 'string') {
         const lang = typeof block.payload.language === 'string' ? block.payload.language : '';
         // A code body may itself contain triple-backtick fences (e.g. a
