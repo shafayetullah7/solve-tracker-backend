@@ -2019,6 +2019,13 @@ try {
   check(initialResponse.body.revision === '0' && initialResponse.body.body === '',
     'Activity response begins empty with revision zero');
 
+  const foreignResponse = await request(server).get(activityResponsePath(firstActivityBlockId))
+    .set(headers).set('Cookie', userB.cookie);
+  check(foreignResponse.status === 404, 'Another learner cannot read a private activity draft');
+  const wrongTypeResponse = await request(server).get(activityResponsePath(activityRead.body.blocks[0].id))
+    .set(headers).set('Cookie', userA.cookie);
+  check(wrongTypeResponse.status === 404, 'Non-activity blocks cannot receive activity drafts');
+
   const firstResponse = await request(server).put(activityResponsePath(firstActivityBlockId))
     .set(headers).set('Cookie', userA.cookie)
     .send({ expectedRevision: '0', body: 'Read 0x10 and verified the bit mask.' }).expect(200);
