@@ -312,6 +312,7 @@ export class LearningGuideMutationsRepository {
         const found = await tx.select({ id: learningImageAssets.id })
           .from(learningImageAssets).where(and(
             eq(learningImageAssets.guideId, guideId),
+            isNull(learningImageAssets.deletingAt),
             inArray(learningImageAssets.id, copiedImageIds),
           ));
         if (found.length !== copiedImageIds.length)
@@ -602,6 +603,7 @@ export class LearningGuideMutationsRepository {
         const verified = await tx.select({ id: learningImageAssets.id })
           .from(learningImageAssets).where(and(
             eq(learningImageAssets.guideId, guideId),
+            isNull(learningImageAssets.deletingAt),
             inArray(learningImageAssets.id, imageAssets),
           ));
         if (verified.length !== imageAssets.length)
