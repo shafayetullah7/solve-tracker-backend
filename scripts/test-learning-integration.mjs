@@ -2231,6 +2231,45 @@ try {
     copiedNodePrivateDraft.body.body === '',
     'Subtree copy does not carry over private learner responses');
 
+  // Image blocks can reference only metadata registered to this guide.
+  const rejectedMissingImage = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: refreshedContent.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: [...activityBlocks, { type: 'image', payload: {
+        assetId: randomUUID(), altText: 'Microcontroller pin diagram',
+      } }],
+    });
+  check(rejectedMissingImage.status === 409 &&
+    rejectedMissingImage.body.code === 'LEARNING_IMAGE_NOT_FOUND',
+    'Image references must resolve to assets owned by the authored guide');
+
+  const imageForeignGuide = await createGuide(server, userA.cookie, 'Other guide image ownership');
+  const foreignAssetId = randomUUID();
+  await pool.query(
+    `INSERT INTO learning_image_assets
+      (id, guide_id, storage_key, mime_type, byte_size, sha256, width, height, alt_text)
+     VALUES ($1, $2, $3, 'image/webp', 12, $4, 1, 1, 'Private diagram')`,
+    [foreignAssetId, imageForeignGuide.guideId, randomUUID().replaceAll('-', ''), 'a'.repeat(64)],
+  );
+  const rejectedForeignImage = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: refreshedContent.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: [...activityBlocks, { type: 'image', payload: {
+        assetId: foreignAssetId, altText: 'Foreign private diagram',
+      } }],
+    });
+  check(rejectedForeignImage.status === 409 &&
+    rejectedForeignImage.body.code === 'LEARNING_IMAGE_NOT_FOUND',
+    'Even owner-created images from another guide cannot be attached');
+  const afterRejectedImages = await request(server).get(mathPath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(afterRejectedImages.body.contentRevision === refreshedContent.body.contentRevision,
+    'Rejected image references do not mutate content revision or authored blocks');
+
   // A content edit cannot silently orphan a saved private draft.
   const removeWithDraft = await request(server).put(mathPath)
     .set(headers).set('Cookie', userA.cookie)
