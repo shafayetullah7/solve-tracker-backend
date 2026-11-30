@@ -10,6 +10,7 @@ import { LEARNING_IMAGE_DECODER, DisabledLearningImageDecoder } from './learning
 import { SharpLearningImageDecoder } from './learning-sharp-image-decoder.js';
 import { LearningImageIngestionService } from './learning-image-ingestion.service.js';
 import { LearningImagesService } from './learning-images.service.js';
+import { LearningImageDeletionService } from './learning-image-deletion.service.js';
 import { LearningPrivateImageStore } from './learning-private-image-store.js';
 import { LearningActivityResponsesController } from './learning-activity-responses.controller.js';
 import { LearningActivityResponsesService } from './learning-activity-responses.service.js';
@@ -29,6 +30,7 @@ import { LearningRateLimitModule } from './learning-rate-limit.module.js';
   providers: [
     LearningActivityResponsesService,
     LearningImagesService,
+    LearningImageDeletionService,
     LearningImageIngestionService,
     LearningImageUploadGuard,
     {
