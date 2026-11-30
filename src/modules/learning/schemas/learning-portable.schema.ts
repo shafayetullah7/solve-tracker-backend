@@ -83,10 +83,9 @@ export const portableGuideSchema = z.strictObject({
   title: z.string().min(1).max(200),
   description: z.string().max(4000).default(''),
   nodes: z.array(portableNodeSchema).max(2000),
-  mediaManifest: z.array(z.strictObject({
-    localKey: z.string(),
-    missing: z.boolean().optional(),
-  })).max(1000).default([]),
+  // Portable v1 has no media block ingestion, storage or asset remapping.
+  // Do not accept a manifest that the importer would silently discard.
+  mediaManifest: z.array(z.never()).length(0).default([]),
 }).superRefine((guide, ctx) => {
   // localKey is the identity used by the importer's parent-reference map.
   // Duplicate keys or orphaned/cyclic ancestors must never reach persistence.
