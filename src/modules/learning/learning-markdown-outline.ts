@@ -184,6 +184,27 @@ export function portableToMarkdown(guide: {
         for (const line of block.payload.body.split('\n')) lines.push(`> ${line}`);
         lines.push('');
       }
+      if (block.type === learningBlockType.Diagram &&
+          typeof block.payload.title === 'string' &&
+          Array.isArray(block.payload.nodes) && Array.isArray(block.payload.edges)) {
+        // Markdown is intentionally lossy for diagrams. Preserve a readable
+        // description of the graph without constructing executable Mermaid/SVG.
+        lines.push('Diagram: ' + block.payload.title, '');
+        for (const node of block.payload.nodes) {
+          if (node && typeof node === 'object' && 'id' in node && 'label' in node &&
+              typeof node.id === 'string' && typeof node.label === 'string') {
+            lines.push('- Node ' + node.id + ': ' + node.label);
+          }
+        }
+        for (const edge of block.payload.edges) {
+          if (edge && typeof edge === 'object' && 'from' in edge && 'to' in edge &&
+              typeof edge.from === 'string' && typeof edge.to === 'string') {
+            const label = 'label' in edge && typeof edge.label === 'string' ? ' (' + edge.label + ')' : '';
+            lines.push('- Connection: ' + edge.from + ' -> ' + edge.to + label);
+          }
+        }
+        lines.push('');
+      }
       if (block.type === learningBlockType.Math && typeof block.payload.source === 'string') {
         // Markdown import is currently lossy for typed math. Preserve the
         // TeX source in a readable fenced block rather than silently omitting it.
