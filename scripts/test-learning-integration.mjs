@@ -2153,10 +2153,10 @@ try {
       activityBlocks.map((block) => block.type).join(','),
     'Subtree copy preserves every authored block type and ordering');
   const originalActivityId = activityPayload.activityId;
-  const copiedActivity = copiedRootContent.body.blocks.find((block) => block.type === 'activity');
-  check(copiedActivity?.payload.title === activityPayload.title &&
-    copiedActivity.payload.activityId !== originalActivityId &&
-    copiedActivity.id !== replacementActivityBlockId,
+  const copiedSubtreeActivity = copiedRootContent.body.blocks.find((block) => block.type === 'activity');
+  check(copiedSubtreeActivity?.payload.title === activityPayload.title &&
+    copiedSubtreeActivity.payload.activityId !== originalActivityId &&
+    copiedSubtreeActivity.id !== replacementActivityBlockId,
     'Copied activity retains instructions but receives fresh authored and database identities');
   const copiedChildContent = await request(server)
     .get('/learning/guides/' + importedLesson.body.resourceId +
@@ -2167,7 +2167,7 @@ try {
 
   const copiedNodePrivateDraft = await request(server)
     .get('/learning/guides/' + importedLesson.body.resourceId +
-      '/activities/' + copiedActivity.id + '/response')
+      '/activities/' + copiedSubtreeActivity.id + '/response')
     .set(headers).set('Cookie', userA.cookie).expect(200);
   check(copiedNodePrivateDraft.body.revision === '0' &&
     copiedNodePrivateDraft.body.body === '',
