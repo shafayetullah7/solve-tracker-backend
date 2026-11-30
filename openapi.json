@@ -16086,6 +16086,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Upload-Request-Id",
+            "required": true,
+            "description": "UUID identifying an upload attempt. Reuse only to retry identical file, MIME and alt text.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "requestBody": {
@@ -16174,6 +16184,9 @@
           },
           "404": {
             "description": "Feature disabled or guide inaccessible"
+          },
+          "409": {
+            "description": "Upload request UUID was reused for different content or an asset pending deletion"
           },
           "429": {
             "description": "Upload rate or capacity limit"
