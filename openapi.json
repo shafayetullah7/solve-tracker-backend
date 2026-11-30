@@ -11390,7 +11390,8 @@
                               "problem",
                               "callout",
                               "math",
-                              "diagram"
+                              "diagram",
+                              "activity"
                             ]
                           },
                           "payload": {
@@ -11902,6 +11903,51 @@
                               },
                               "required": [
                                 "url"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "payload"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "activity"
+                              ]
+                            },
+                            "payload": {
+                              "type": "object",
+                              "properties": {
+                                "title": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160
+                                },
+                                "instructions": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 16000
+                                },
+                                "expectedOutcome": {
+                                  "type": "string",
+                                  "maxLength": 4000
+                                },
+                                "estimatedMinutes": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 480
+                                }
+                              },
+                              "required": [
+                                "title",
+                                "instructions"
                               ],
                               "additionalProperties": false
                             }
