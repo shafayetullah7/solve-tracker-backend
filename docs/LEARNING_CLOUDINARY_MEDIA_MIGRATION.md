@@ -33,6 +33,22 @@ gallery and avatar. **Do not increment it for learning content.** A learning
 block can be copied and referenced by multiple nodes, so learning references
 need their own typed association and lifecycle rules.
 
+## Empty-database consolidation decision
+
+The owner confirmed that the database has no application data to preserve.
+The eight invalid SQL-only migrations after
+`20261130190000_learning_activity` were removed from the feature branch.
+The active schema has only activity responses/history, the image enum value,
+and shared Cloudinary `learning_media_links`; legacy local-image tables are
+excluded. A GitHub Actions workflow and corresponding local commands are
+configured to generate the new migration **and its snapshot** with the exact
+pinned `drizzle-kit@1.0.0-rc.5`. A second workflow regenerates frontend
+OpenAPI types from the current NestJS application. Neither generated output
+is assumed complete until its files appear in the branch.
+
+The historical notes below describe earlier source states, not remaining
+requirements to implement local filesystem storage.
+
 ## Implementation phases
 
 1. **Schema and data compatibility.** Inventory existing rows and whether any
