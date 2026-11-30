@@ -34,6 +34,7 @@
     "db:backfill:platform-slugs": "tsx --import dotenv/config scripts/backfill-problem-platform-slugs.ts",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
+    "learning:images:readiness": "node scripts/verify-learning-image-readiness.mjs",
     "learning:images:audit": "node scripts/reconcile-learning-images.mjs",
     "learning:images:retry-pending": "node scripts/reconcile-learning-images.mjs --retry-pending",
     "learning:images:drain-outbox": "node scripts/reconcile-learning-images.mjs --drain-outbox",
