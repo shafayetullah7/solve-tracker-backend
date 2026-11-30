@@ -1597,7 +1597,12 @@ try {
     .send({ format: 'markdown', content: '# CSRF\n' });
   check(csrfImportPreview.status === 403, 'Import preview requires X-Requested-With');
 
-  // Invalid portable graph references must be rejected before preview storage.
+  // Validate malformed imported graphs at the portability service boundary
+  // without exhausting the HTTP import rate limiter for subsequent fixtures.
+  const { LearningPortabilityService } = await import(
+    '../dist/modules/learning/learning-portability.service.js'
+  );
+  const portabilityService = app.get(LearningPortabilityService);
   const portableStep = (localKey, parentLocalKey = null) => ({
     localKey, parentLocalKey, title: localKey, required: true,
     completionMode: 'manual', blocks: [],
@@ -1606,18 +1611,27 @@ try {
     schemaVersion: 1, title: 'Broken import', description: '',
     nodes, mediaManifest: [],
   });
+  const ownerForInvalidPreview = await pool.query(
+    'select id from users where email = $1',
+    [userA.email],
+  );
+  const invalidPreviewOwner = ownerForInvalidPreview.rows[0]?.id;
+  check(Boolean(invalidPreviewOwner), 'Valid owner for import boundary regression');
   for (const invalidGuide of [
     portableGraph([portableStep('same'), portableStep('same')]),
     portableGraph([portableStep('orphan', 'missing')]),
     portableGraph([portableStep('self', 'self')]),
     portableGraph([portableStep('a', 'b'), portableStep('b', 'a')]),
   ]) {
-    const response = await request(server)
-      .post('/learning/imports/preview')
-      .set(headers).set('Cookie', userA.cookie)
-      .send({ format: 'json', content: JSON.stringify(invalidGuide) });
-    check(response.status === 400 && response.body.code === 'VALIDATION_ERROR',
-      'Invalid portable guide identities and parent references are rejected before preview');
+    let rejected = false;
+    try {
+      await portabilityService.previewImport(invalidPreviewOwner, {
+        format: 'json', content: JSON.stringify(invalidGuide),
+      });
+    } catch (error) {
+      rejected = error?.code === 'VALIDATION_ERROR';
+    }
+    check(rejected, 'Invalid portable parent/key graph rejected before preview persistence');
   }
 
   const previewForCross = await request(server)
