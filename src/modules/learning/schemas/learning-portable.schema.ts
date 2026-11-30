@@ -43,7 +43,7 @@ const portableBlockSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal(learningBlockType.Checklist),
     payload: z.strictObject({
-      items: z.array(z.strictObject({ id: z.string().max(64), label: z.string().max(500) })).max(100),
+      items: z.array(z.strictObject({ id: z.string().min(1).max(64).refine(id => id.trim().length > 0), label: z.string().max(500) })).max(100),
     }),
   }),
   z.strictObject({
@@ -67,7 +67,18 @@ const portableNodeSchema = z.strictObject({
   completionMode: z.enum(WRITABLE_LEARNING_NODE_COMPLETION_MODES),
   blocks: z.array(portableBlockSchema).max(200).superRefine((blocks, ctx) => {
     const seen = new Set<string>();
+    const checklistIds = new Set<string>();
     for (const [index, block] of blocks.entries()) {
+      if (block.type === learningBlockType.Checklist) {
+        for (const [itemIndex, item] of block.payload.items.entries()) {
+          const id = item.id.trim();
+          if (checklistIds.has(id)) ctx.addIssue({
+            code: 'custom', path: [index, 'payload', 'items', itemIndex, 'id'],
+            message: 'Checklist item IDs must be unique within a step.',
+          });
+          checklistIds.add(id);
+        }
+      }
       if (block.type !== learningBlockType.Activity || !block.payload.activityId) continue;
       if (seen.has(block.payload.activityId)) ctx.addIssue({
         code: 'custom', path: [index, 'payload', 'activityId'],
