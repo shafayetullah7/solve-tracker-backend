@@ -47,12 +47,18 @@ export class LearningImageIngestionService {
     try {
       validateLearningImageHeader(input, declaredMime);
       decoded = await this.decoder.decodeAndReencode(input, declaredMime);
+      // The configured image pipeline must output only sanitized WebP.
+      // Do not allow an alternate decoder or an accidentally replaced provider
+      // to store unprocessed source bytes under a trusted image receipt.
+      if (decoded.mimeType !== 'image/webp')
+        throw new Error('Image decoder must produce normalized WebP.');
       validateLearningImageHeader(decoded.bytes, decoded.mimeType);
       // A trusted decoder intentionally normalizes PNG/JPEG/WebP inputs to
       // fresh, metadata-free WebP output. Its output MIME need not match input.
       if (!Number.isInteger(decoded.width) || !Number.isInteger(decoded.height) ||
         decoded.width < 1 || decoded.height < 1 ||
-        decoded.width > 8192 || decoded.height > 8192)
+        decoded.width > 8192 || decoded.height > 8192 ||
+        decoded.width * decoded.height > 16_777_216)
         throw new Error('Unsupported decoded dimensions');
     } catch {
       throw learningError(400, 'VALIDATION_ERROR', 'Invalid or unsupported image data.');
