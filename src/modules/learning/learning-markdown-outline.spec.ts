@@ -117,6 +117,27 @@ describe('parseMarkdownOutline', () => {
     expect(parsed.nodes[0]?.title).toBe('Request pipeline');
   });
 
+  it('prevents embedded diagram newlines from becoming curriculum headings', () => {
+    const markdown = portableToMarkdown({
+      title: 'Architecture',
+      nodes: [{
+        localKey: 'graph', parentLocalKey: null, title: 'Existing step',
+        blocks: [{ type: 'diagram', payload: {
+          title: 'Pipeline',
+          nodes: [
+            { id: 'a', label: 'Input\\n# Forged heading', shape: 'box', x: 200, y: 120 },
+            { id: 'b', label: 'Output', shape: 'terminal', x: 700, y: 400 },
+          ],
+          edges: [{ from: 'a', to: 'b', label: 'Then\\n## Forged substep' }],
+        } }],
+      }],
+    });
+    expect(markdown).toContain('- Node a: Input # Forged heading');
+    expect(markdown).toContain('- Connection: a -> b (Then ## Forged substep)');
+    const parsed = parseMarkdownOutline(markdown);
+    expect(parsed.nodes.map((node) => node.title)).toEqual(['Existing step']);
+  });
+
   it('does not turn code-fence headings into curriculum steps', () => {
     const source = [
       '# Study',
