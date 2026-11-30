@@ -32,7 +32,7 @@ jobs:
   migration-rehearsal:
     needs: backend
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:17
@@ -67,5 +67,7 @@ jobs:
         run: pnpm db:migrate
       - name: Verify shared media reference lifecycle
         run: node scripts/test-learning-media-references.mjs
+      - name: Exercise complete learning PostgreSQL HTTP regression suite
+        run: node scripts/test-learning-integration.mjs
       - name: Re-run read-only database audit after migration
         run: node scripts/audit-learning-media-transition.mjs
