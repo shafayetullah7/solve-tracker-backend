@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, isNull, inArray } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service.js';
-import { UserLockRepository } from '../../database/user-lock.repository.js';
+import { UserLockRepository, type DbTx } from '../../database/user-lock.repository.js';
 import { learningBlocks, learningChecklistProgress, learningEnrollments, learningGuides, learningNodes } from '../../database/schema/index.js';
 import { learningError } from './learning.errors.js';
 import type { SetChecklistItemInput } from './schemas/learning-checklist-progress.schema.js';
@@ -24,7 +24,7 @@ function collectItems(blocks: readonly { payload: unknown }[]) {
 export class LearningChecklistProgressService {
   constructor(private readonly database: DatabaseService, private readonly users: UserLockRepository) {}
 
-  private async context(db: DatabaseService['db'], ownerId: string, guideId: string, nodeId: string) {
+  private async context(db: DbTx | DatabaseService['db'], ownerId: string, guideId: string, nodeId: string) {
     const [row] = await db.select({
       enrollmentId: learningEnrollments.id,
       contentRevision: learningNodes.contentRevision,
