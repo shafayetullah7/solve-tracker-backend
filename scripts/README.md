@@ -48,52 +48,6 @@ node scripts/test-auth-integration.mjs
 | `test-backend-restart-persistence.mjs` | Restart persistence |
 
 
-## Local Drizzle reset and fresh migration regeneration
-
-**Drizzle Kit `1.0.0-rc.5` does not provide a single "redo everything"
-command.** `generate` creates migration SQL and snapshots from the schema;
-`migrate` applies missing migrations tracked in the database journal;
-`push` synchronizes schema without rebuilding the migration journal; and
-`drizzle-kit drop` was removed in v1.
-
-The following project scripts wrap these standard commands for a disposable
-**Docker development database**. They are intentionally destructive and
-require an explicit confirmation value.
-
-```bash
-# Generate a new, single initial migration from current TypeScript schema.
-# Does NOT touch PostgreSQL. Backs up the existing drizzle/ folder under
-# .temp/drizzle-rebuild-backups/, which is ignored by Git.
-pnpm db:generate:fresh --confirm=REPLACE_MIGRATION_HISTORY
-
-# Reset only POSTGRES_DB in the Compose postgres service (public + drizzle
-# schemas) and apply the currently committed drizzle/ migration chain.
-# DOES NOT rewrite migration files.
-pnpm db:reset:docker --confirm=RESET_DEV_DATABASE
-
-# BOTH: backup old drizzle/ migration history, regenerate a fresh initial
-# migration with Drizzle Kit, reset the configured Docker database, and migrate.
-pnpm db:redo:docker --confirm=REBUILD_DEV_DATABASE_AND_MIGRATIONS
-```
-
-The reset tool verifies `POSTGRES_DB` matches the database in
-`DOCKER_DATABASE_URL`, targets the `postgres` Compose service, refuses
-PostgreSQL maintenance databases and production/CI, and requires confirmation.
-It never calls `docker compose down -v`, which could remove other volumes.
-
-**These commands erase all tables and migration journal entries in the
-selected development database**; do not use for shared/staging/production
-databases, or any database containing data to preserve. The fresh-history
-command rewrites the version-controlled migration chain; only use it if no
-other deployment depends on existing migration IDs. Review `git status`
-and `git diff` afterward, and do not commit the backup from `.temp/`.
-If a database reset fails after file generation, the old migration folders
-are preserved in the printed backup directory for manual recovery.
-
-For routine schema changes, continue to use `pnpm db:generate` followed by
-`pnpm db:migrate:docker`. Do not use these reset commands in ordinary
-development.
-
 ## Finalized schema target (empty database decision)
 
 The owner has confirmed that there is **no application data** to preserve for
