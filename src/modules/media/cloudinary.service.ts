@@ -38,6 +38,7 @@ export class CloudinaryService {
   async uploadImage(
     buffer: Buffer,
     folder: string,
+    deliveryType: 'upload' | 'authenticated' = 'upload',
   ): Promise<CloudinaryUploadResult> {
     this.ensureConfigured();
     return new Promise((resolve, reject) => {
@@ -45,6 +46,7 @@ export class CloudinaryService {
         {
           folder,
           resource_type: 'image',
+          type: deliveryType,
           overwrite: false,
         },
         (error, result: UploadApiResponse | undefined) => {
@@ -78,8 +80,8 @@ export class CloudinaryService {
     });
   }
 
-  async destroyImage(publicId: string): Promise<void> {
+  async destroyImage(publicId: string, deliveryType: 'upload' | 'authenticated' = 'upload'): Promise<void> {
     this.ensureConfigured();
-    await cloudinary.uploader.destroy(publicId, { resource_type: 'image' });
+    await cloudinary.uploader.destroy(publicId, { resource_type: 'image', type: deliveryType });
   }
 }
