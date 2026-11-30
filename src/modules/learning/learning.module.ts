@@ -5,6 +5,7 @@ import { AssessmentsModule } from '../assessments/assessments.module.js';
 import { ProblemsModule } from '../problems/problems.module.js';
 import { LearningImagesController } from './learning-images.controller.js';
 import { LEARNING_IMAGE_DECODER, DisabledLearningImageDecoder } from './learning-image-decoder.js';
+import { SharpLearningImageDecoder } from './learning-sharp-image-decoder.js';
 import { LearningImageIngestionService } from './learning-image-ingestion.service.js';
 import { LearningImagesService } from './learning-images.service.js';
 import { LearningPrivateImageStore } from './learning-private-image-store.js';
@@ -27,7 +28,16 @@ import { LearningRateLimitModule } from './learning-rate-limit.module.js';
     LearningActivityResponsesService,
     LearningImagesService,
     LearningImageIngestionService,
-    { provide: LEARNING_IMAGE_DECODER, useClass: DisabledLearningImageDecoder },
+    {
+      provide: LEARNING_IMAGE_DECODER,
+      useFactory: () => {
+        // Explicit opt-in only. The Sharp dependency and native binaries must
+        // be pinned and installed before this setting is enabled.
+        return process.env.LEARNING_IMAGE_DECODER === 'sharp'
+          ? new SharpLearningImageDecoder()
+          : new DisabledLearningImageDecoder();
+      },
+    },
     LearningPrivateImageStore,
     LearningGuidesRepository,
     LearningGuidesService,
