@@ -57,6 +57,11 @@ export class LearningPortabilityService {
           payload: row.payload,
           schemaVersion: row.schemaVersion,
         });
+        if (response.type === learningBlockType.Image) {
+          // Portable v1 cannot package private image bytes or remap asset IDs.
+          throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
+            'Image assets cannot yet be exported or copied to another guide.');
+        }
         if (response.type === learningBlockType.Assessment) {
           // Assessment references point to a guide-scoped assessment. Portable v1
           // contains no assessment definitions or stable remapping, so exporting
