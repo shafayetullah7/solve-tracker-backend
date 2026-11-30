@@ -30,6 +30,27 @@ describe('portable curriculum structure validation', () => {
       step('root'), step('a', 'b'), step('b', 'c'), step('c', 'a'),
     ])).success).toBe(false);
   });
+  it('defaults omitted media manifests to empty and permits empty arrays', () => {
+    const input = guide([step('root')]);
+    const { mediaManifest: _removed, ...withoutManifest } = input;
+    expect(portableGuideSchema.parse(withoutManifest).mediaManifest).toEqual([]);
+    expect(portableGuideSchema.parse(input).mediaManifest).toEqual([]);
+  });
+
+  it('rejects media manifest entries instead of silently dropping unsupported assets', () => {
+    const original = guide([step('root')]);
+    for (const manifest of [
+      [{ localKey: 'image-1', missing: true }],
+      [{ localKey: 'asset-1', missing: false }],
+      [{ localKey: 'image-1' }],
+    ]) {
+      const parsed = portableGuideSchema.safeParse({ ...original, mediaManifest: manifest });
+      expect(parsed.success).toBe(false);
+      if (!parsed.success) expect(parsed.error.issues.some((issue) =>
+        issue.path[0] === 'mediaManifest')).toBe(true);
+    }
+  });
+
   it('validates a deeply nested acyclic guide without recursion', () => {
     const nodes = Array.from({ length: 1200 }, (_, i) =>
       step('node-' + i, i ? 'node-' + (i - 1) : null));
