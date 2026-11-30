@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 /**
- * Phase 2C2 math-source contract. This schema is deliberately not yet
- * registered as a persisted learning block: render, portability, OpenAPI,
- * migration, and editor support must land together.
+ * Phase 2C2 strict math-source contract, shared by persisted blocks
+ * and portable JSON. The frontend must independently validate stored blocks
+ * before permitting a read-modify-write save.
  *
  * Only source text is stored. No HTML, generated SVG, or executable content
  * should be accepted from the author as a replacement for this source.
