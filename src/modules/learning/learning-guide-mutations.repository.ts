@@ -268,6 +268,42 @@ export class LearningGuideMutationsRepository {
         await tx.update(learningNodes).set({ position: sql`${learningNodes.position} - 999`, updatedAt: now }).where(scope);
       }
       await tx.insert(learningNodes).values(copies);
+
+      // Duplicate authored block content as new block rows, preserving order.
+      // Copying curriculum must never duplicate learner progress, responses,
+      // activity response history or assessment attempts.
+      const sourceIds = source.map(node => node.id);
+      const sourceBlocks = sourceIds.length
+        ? await tx.select().from(learningBlocks).where(and(
+          eq(learningBlocks.guideId, guideId),
+          inArray(learningBlocks.nodeId, sourceIds),
+        )).orderBy(learningBlocks.nodeId, learningBlocks.position)
+        : [];
+      const copiedBlocks = sourceBlocks.map((block) => {
+        const targetNodeId = ids.get(block.nodeId);
+        if (!targetNodeId) throw new Error('Missing copied block destination.');
+        const payload = normalizeBlockPayload(block.type, block.payload);
+        // Activity IDs are authored identity keys within a node. New copied
+        // activities receive new IDs, even though their instructions match.
+        const copiedPayload = block.type === learningBlockType.Activity &&
+          payload && typeof payload === 'object' && 'activityId' in payload &&
+          typeof payload.activityId === 'string'
+          ? { ...payload, activityId: randomUUID() }
+          : payload;
+        return {
+          guideId,
+          nodeId: targetNodeId,
+          position: block.position,
+          type: block.type,
+          payload: copiedPayload,
+          schemaVersion: block.schemaVersion,
+        };
+      });
+      if (copiedBlocks.length) {
+        const insertedBlocks = await tx.insert(learningBlocks).values(copiedBlocks)
+          .returning({ id: learningBlocks.id, type: learningBlocks.type, payload: learningBlocks.payload });
+        await insertBlockLinkRows(tx, guideId, insertedBlocks);
+      }
       await tx.update(learningGuides).set({ structureRevision: guide.structureRevision + 1n, updatedAt: now })
         .where(and(eq(learningGuides.id, guideId), eq(learningGuides.ownerId, ownerId)));
       return copiedId;
