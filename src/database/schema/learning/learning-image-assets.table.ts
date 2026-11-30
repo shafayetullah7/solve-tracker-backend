@@ -17,6 +17,7 @@ export const learningImageAssets = pgTable('learning_image_assets', {
   height: integer('height').notNull(),
   altText: varchar('alt_text', { length: 500 }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  deletingAt: timestamp('deleting_at', { withTimezone: true }),
 }, (t) => [
   uniqueIndex('learning_image_assets_guide_id_uniq').on(t.guideId, t.id),
   uniqueIndex('learning_image_assets_storage_key_uniq').on(t.storageKey),
