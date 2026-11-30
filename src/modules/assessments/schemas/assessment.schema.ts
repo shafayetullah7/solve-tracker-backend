@@ -31,6 +31,7 @@ export const assessmentResponseSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   draftRevisionId: z.uuid(),
+  draftFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
   draftQuestions: z.array(ownerQuestionSchema),
 });
 
