@@ -2053,6 +2053,24 @@ try {
   check(importedDiagramStep && importedDiagramStep.id !== importedRoot.id,
     'Import remaps guide step IDs without rewriting the embedded diagram node IDs');
 
+  const importedActivityReceipt = await app.get(LearningGuideMutationsRepository)
+    .importPortableGuide(ownerId, randomUUID(), activityExport.body);
+  const importedActivityExport = await request(server)
+    .get('/learning/guides/' + importedActivityReceipt.resourceId + '/export?format=json')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const importedActivityStep = importedActivityExport.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(importedActivityReceipt.resourceId !== importedLesson.body.resourceId &&
+    importedActivityStep?.blocks[5]?.type === 'activity' &&
+    JSON.stringify(importedActivityStep.blocks[5].payload) === JSON.stringify(activityPayload),
+    'Portable JSON import reconstructs the activity in a new guide');
+
+  const activityImportTree = await request(server)
+    .get('/learning/guides/' + importedActivityReceipt.resourceId + '/tree')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const activityImportedNode = activityImportTree.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(activityImportedNode && activityImportedNode.id !== importedRoot.id,
+    'Activity portability remaps guide step IDs, not authored lesson content');
+
   const changedMarkdown = '# Rust foundations\nA different body\n## Borrowing\nChanged exercises.';
   const changedNodes = parseMarkdownOutline(changedMarkdown).nodes;
   check(changedNodes.length === 2, 'Changed import fixture retains the original title and node count');
