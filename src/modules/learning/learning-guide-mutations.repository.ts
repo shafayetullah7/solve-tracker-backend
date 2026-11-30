@@ -12,6 +12,7 @@ import {
   learningProblemLinks,
   learningNodeProgress,
   learningActivityResponses,
+  learningChecklistProgress,
   learningMediaLinks,
   media,
   type LearningGuide,
@@ -603,6 +604,29 @@ export class LearningGuideMutationsRepository {
           )).limit(1);
         if (response) throw learningError(409, 'LEARNING_ACTIVITY_RESPONSE_EXISTS',
           'This activity has saved learner work. Delete the private response before removing or replacing the activity.');
+      }
+      // Preserve checkmarks only for item identities still authored in this step.
+      // Removing an item must not leave completion that can reappear if its ID
+      // is later reused. This runs in the same owner-locked content transaction.
+      const retainedChecklistIds = new Set(input.blocks.flatMap((block) =>
+        block.type === learningBlockType.Checklist
+          ? block.payload.items.map(item => item.id.trim()) : [],
+      ));
+      if (retainedChecklistIds.size === 0) {
+        await tx.delete(learningChecklistProgress).where(and(
+          eq(learningChecklistProgress.guideId, guideId),
+          eq(learningChecklistProgress.nodeId, nodeId),
+        ));
+      } else {
+        const savedChecks = await tx.select({
+          id: learningChecklistProgress.id, itemId: learningChecklistProgress.itemId,
+        }).from(learningChecklistProgress).where(and(
+          eq(learningChecklistProgress.guideId, guideId),
+          eq(learningChecklistProgress.nodeId, nodeId),
+        ));
+        const staleIds = savedChecks.filter(row => !retainedChecklistIds.has(row.itemId)).map(row => row.id);
+        if (staleIds.length) await tx.delete(learningChecklistProgress)
+          .where(inArray(learningChecklistProgress.id, staleIds));
       }
       // Authored media IDs are ownership-checked and FK-linked after insertion
       // by insertBlockLinkRows, in this same owner-locked transaction.
