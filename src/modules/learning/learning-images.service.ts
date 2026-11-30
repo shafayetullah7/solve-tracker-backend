@@ -1,49 +1,39 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service.js';
-import { learningGuides, learningImageAssets } from '../../database/schema/index.js';
+import { learningGuides, learningMediaLinks, media } from '../../database/schema/index.js';
+import { MediaService } from '../media/media.service.js';
 import { learningError } from './learning.errors.js';
-import { LEARNING_IMAGE_MIME_TYPES, type LearningImageMimeType } from './learning-image-policy.js';
-import { LearningPrivateImageStore } from './learning-private-image-store.js';
 
+/** Resolve only Cloudinary media currently referenced by an owned guide. */
 @Injectable()
 export class LearningImagesService {
   constructor(
     private readonly database: DatabaseService,
-    private readonly storage: LearningPrivateImageStore,
+    private readonly sharedMedia: MediaService,
   ) {}
 
-  async readOwned(ownerId: string, guideId: string, assetId: string): Promise<{
-    bytes: Buffer;
-    mimeType: LearningImageMimeType;
-  }> {
+  async deliveryUrlOwned(ownerId: string, guideId: string, mediaId: string): Promise<string> {
     const [record] = await this.database.db.select({
-      storageKey: learningImageAssets.storageKey,
-      byteSize: learningImageAssets.byteSize,
-      sha256: learningImageAssets.sha256,
-      mimeType: learningImageAssets.mimeType,
-    }).from(learningImageAssets)
+      publicId: media.publicId,
+      extension: media.extension,
+    }).from(learningMediaLinks)
       .innerJoin(learningGuides, and(
-        eq(learningGuides.id, learningImageAssets.guideId),
+        eq(learningGuides.id, learningMediaLinks.guideId),
         eq(learningGuides.ownerId, ownerId),
         isNull(learningGuides.deletedAt),
       ))
+      .innerJoin(media, and(
+        eq(media.id, learningMediaLinks.mediaId),
+        eq(media.userId, ownerId),
+        eq(media.provider, 'cloudinary'),
+        eq(media.resourceType, 'image'),
+      ))
       .where(and(
-        eq(learningImageAssets.guideId, guideId),
-        eq(learningImageAssets.id, assetId),
-        isNull(learningImageAssets.deletingAt),
+        eq(learningMediaLinks.guideId, guideId),
+        eq(learningMediaLinks.mediaId, mediaId),
       )).limit(1);
-    if (!record || !LEARNING_IMAGE_MIME_TYPES.some(mime => mime === record.mimeType))
-      throw learningError(404, 'NOT_FOUND', 'Image was not found.');
-    try {
-      const mimeType = record.mimeType as LearningImageMimeType;
-      const bytes = await this.storage.getVerified(record.storageKey, {
-        mimeType, byteSize: record.byteSize, sha256: record.sha256,
-      });
-      return { bytes, mimeType };
-    } catch {
-      // Never reveal storage paths or private provider details.
-      throw learningError(503, 'LEARNING_IMAGE_UNAVAILABLE', 'Image is temporarily unavailable.');
-    }
+    if (!record) throw learningError(404, 'NOT_FOUND', 'Image was not found.');
+    return this.sharedMedia.deliveryUrl(record.publicId, record.extension);
   }
 }
