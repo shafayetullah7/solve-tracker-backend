@@ -4,6 +4,8 @@ import { AuthModule } from '../auth/auth.module.js';
 import { AssessmentsModule } from '../assessments/assessments.module.js';
 import { ProblemsModule } from '../problems/problems.module.js';
 import { LearningImagesController } from './learning-images.controller.js';
+import { LEARNING_IMAGE_DECODER, DisabledLearningImageDecoder } from './learning-image-decoder.js';
+import { LearningImageIngestionService } from './learning-image-ingestion.service.js';
 import { LearningImagesService } from './learning-images.service.js';
 import { LearningPrivateImageStore } from './learning-private-image-store.js';
 import { LearningActivityResponsesController } from './learning-activity-responses.controller.js';
@@ -24,6 +26,8 @@ import { LearningRateLimitModule } from './learning-rate-limit.module.js';
   providers: [
     LearningActivityResponsesService,
     LearningImagesService,
+    LearningImageIngestionService,
+    { provide: LEARNING_IMAGE_DECODER, useClass: DisabledLearningImageDecoder },
     LearningPrivateImageStore,
     LearningGuidesRepository,
     LearningGuidesService,
