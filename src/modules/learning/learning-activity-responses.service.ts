@@ -11,7 +11,7 @@ export class LearningActivityResponsesService {
 
   private async ownedActivity(ownerId: string, guideId: string, blockId: string) {
     const [row] = await this.database.db
-      .select({ blockId: learningBlocks.id, enrollmentId: learningEnrollments.id })
+      .select({ blockId: learningBlocks.id, nodeId: learningBlocks.nodeId, payload: learningBlocks.payload, enrollmentId: learningEnrollments.id })
       .from(learningBlocks)
       .innerJoin(learningGuides, and(
         eq(learningGuides.id, learningBlocks.guideId),
@@ -33,7 +33,10 @@ export class LearningActivityResponsesService {
         eq(learningBlocks.type, 'activity'),
       ));
     if (!row) throw learningError(404, 'NOT_FOUND', 'Activity was not found.');
-    return row;
+    const payload = row.payload as Record<string, unknown>;
+    if (typeof payload.activityId !== 'string')
+      throw learningError(409, 'LEARNING_ACTIVITY_ID_REQUIRED', 'This activity must be assigned a stable identity before responses can be saved.');
+    return { nodeId: row.nodeId, activityId: payload.activityId, enrollmentId: row.enrollmentId };
   }
 
   async read(ownerId: string, guideId: string, blockId: string) {
@@ -41,7 +44,8 @@ export class LearningActivityResponsesService {
     const [row] = await this.database.db.select()
       .from(learningActivityResponses)
       .where(and(eq(learningActivityResponses.guideId, guideId),
-        eq(learningActivityResponses.blockId, blockId),
+        eq(learningActivityResponses.nodeId, activity.nodeId),
+        eq(learningActivityResponses.activityId, activity.activityId),
         eq(learningActivityResponses.enrollmentId, activity.enrollmentId)));
     return {
       blockId,
@@ -57,9 +61,9 @@ export class LearningActivityResponsesService {
     const record = await this.database.db.transaction(async (tx) => {
       if (expected === 0n) {
         const [inserted] = await tx.insert(learningActivityResponses)
-          .values({ guideId, blockId, enrollmentId: activity.enrollmentId, body: input.body })
+          .values({ guideId, nodeId: activity.nodeId, activityId: activity.activityId, enrollmentId: activity.enrollmentId, body: input.body })
           .onConflictDoNothing({
-            target: [learningActivityResponses.enrollmentId, learningActivityResponses.blockId],
+            target: [learningActivityResponses.enrollmentId, learningActivityResponses.nodeId, learningActivityResponses.activityId],
           }).returning();
         return inserted;
       }
