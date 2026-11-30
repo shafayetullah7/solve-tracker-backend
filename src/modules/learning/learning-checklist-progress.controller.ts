@@ -4,7 +4,8 @@ import { AccessGuard, type AuthenticatedRequest } from '../auth/access.guard.js'
 import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
 import { learningErrorSchema } from './schemas/learning-guides.schema.js';
 import {
-  checklistProgressSchema, setChecklistItemSchema, type SetChecklistItemInput,
+  checklistProgressSchema, setChecklistItemSchema, checklistItemUpdateReceiptSchema,
+  type SetChecklistItemInput,
 } from './schemas/learning-checklist-progress.schema.js';
 import { LearningChecklistProgressService } from './learning-checklist-progress.service.js';
 
@@ -23,7 +24,7 @@ export class LearningChecklistProgressController {
   }
 
   @Put('items')
-  @ApiResponse({ status: 200, description: 'Checklist item completion acknowledged.' })
+  @ApiResponse({ status: 200, standardSchema: checklistItemUpdateReceiptSchema })
   update(@Req() req: AuthenticatedRequest, @Param('guideId') guideId: string,
     @Param('nodeId') nodeId: string,
     @Body({ schema: setChecklistItemSchema }) body: SetChecklistItemInput) {
