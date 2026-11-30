@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AccessGuard, type AuthenticatedRequest } from '../auth/access.guard.js';
 import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
@@ -6,6 +6,8 @@ import { learningErrorSchema } from './schemas/learning-guides.schema.js';
 import {
   activityResponseSchema,
   activityResponseHistorySchema,
+  deleteActivityResponseSchema,
+  deletedActivityResponseSchema,
   saveActivityResponseSchema,
   type SaveActivityResponseInput,
 } from './schemas/learning-activity-responses.schema.js';
@@ -30,6 +32,15 @@ export class LearningActivityResponsesController {
   history(@Req() req: AuthenticatedRequest, @Param('guideId') guideId: string,
     @Param('blockId') blockId: string) {
     return this.responses.history(req.auth.user.id, guideId, blockId);
+  }
+
+  @Delete()
+  @ApiResponse({ status: 200, standardSchema: deletedActivityResponseSchema })
+  delete(@Req() req: AuthenticatedRequest, @Param('guideId') guideId: string,
+    @Param('blockId') blockId: string,
+    @Body({ schema: deleteActivityResponseSchema })
+    body: { expectedRevision: string }) {
+    return this.responses.delete(req.auth.user.id, guideId, blockId, body.expectedRevision);
   }
 
   @Put()
