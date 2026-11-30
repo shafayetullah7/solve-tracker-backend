@@ -2252,37 +2252,6 @@ try {
         JSON.stringify({ bytes: 12, width: 1, height: 1 })],
     );
   }
-  const rejectedMissingImage = await request(server).put(mathPath)
-    .set(headers).set('Cookie', userA.cookie)
-    .send({
-      expectedContentRevision: refreshedContent.body.contentRevision,
-      operationId: randomUUID(),
-      blocks: [...activityBlocks, { type: 'image', payload: {
-        mediaId: randomUUID(), altText: 'Microcontroller pin diagram',
-      } }],
-    });
-  check(rejectedMissingImage.status === 404 &&
-    rejectedMissingImage.body.code === 'LEARNING_IMAGE_NOT_FOUND',
-    'Unknown mediaId cannot be linked to a guide');
-
-  const rejectedForeignImage = await request(server).put(mathPath)
-    .set(headers).set('Cookie', userA.cookie)
-    .send({
-      expectedContentRevision: refreshedContent.body.contentRevision,
-      operationId: randomUUID(),
-      blocks: [...activityBlocks, { type: 'image', payload: {
-        mediaId: foreignMediaId, altText: 'Foreign media',
-      } }],
-    });
-  check(rejectedForeignImage.status === 404 &&
-    rejectedForeignImage.body.code === 'LEARNING_IMAGE_NOT_FOUND',
-    'A guide cannot reference media belonging to another account');
-
-  const afterRejectedImages = await request(server).get(mathPath)
-    .set(headers).set('Cookie', userA.cookie).expect(200);
-  check(afterRejectedImages.body.contentRevision === refreshedContent.body.contentRevision,
-    'Rejected image links do not change the authored content revision');
-
   const imageGuide = await createGuide(server, userA.cookie, 'Cloudinary image references');
   const imageTree = await request(server)
     .get(`/learning/guides/${imageGuide.guideId}/tree`)
@@ -2296,6 +2265,37 @@ try {
   const imagePath = `/learning/guides/${imageGuide.guideId}/nodes/${imageNodeId}/content`;
   const initialImageContent = await request(server).get(imagePath)
     .set(headers).set('Cookie', userA.cookie).expect(200);
+  const rejectedMissingImage = await request(server).put(imagePath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: initialImageContent.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: [{ type: 'image', payload: {
+        mediaId: randomUUID(), altText: 'Microcontroller pin diagram',
+      } }],
+    });
+  check(rejectedMissingImage.status === 404 &&
+    rejectedMissingImage.body.code === 'LEARNING_IMAGE_NOT_FOUND',
+    'Unknown mediaId cannot be linked to a guide');
+
+  const rejectedForeignImage = await request(server).put(imagePath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: initialImageContent.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: [{ type: 'image', payload: {
+        mediaId: foreignMediaId, altText: 'Foreign media',
+      } }],
+    });
+  check(rejectedForeignImage.status === 404 &&
+    rejectedForeignImage.body.code === 'LEARNING_IMAGE_NOT_FOUND',
+    'A guide cannot reference media belonging to another account');
+
+  const afterRejectedImages = await request(server).get(imagePath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(afterRejectedImages.body.contentRevision === initialImageContent.body.contentRevision,
+    'Rejected image links do not change the authored content revision');
+
   await request(server).put(imagePath)
     .set(headers).set('Cookie', userA.cookie)
     .send({
