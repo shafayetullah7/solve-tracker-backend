@@ -45,6 +45,20 @@ describe('private learning image store', () => {
     })).rejects.toThrow();
   });
 
+  it('inventories only regular, path-safe stored files without deleting unknown entries', async () => {
+    folder = await mkdtemp(join(tmpdir(), 'practice-private-img-'));
+    process.env.LEARNING_IMAGE_STORAGE_DIR = folder;
+    const store = new LearningPrivateImageStore();
+    const saved = await store.putVerified(png, 'image/png');
+    const inventory = await store.inventory();
+    expect(inventory).toHaveLength(1);
+    expect(inventory[0]?.storageKey).toBe(saved.storageKey);
+    expect(inventory[0]?.modifiedAt).toBeInstanceOf(Date);
+    await store.getVerified(saved.storageKey, {
+      byteSize: saved.byteSize, sha256: saved.sha256, mimeType: 'image/png',
+    });
+  });
+
   it('rejects path traversal and invalid types at the storage boundary', async () => {
     folder = await mkdtemp(join(tmpdir(), 'practice-private-img-'));
     process.env.LEARNING_IMAGE_STORAGE_DIR = folder;
