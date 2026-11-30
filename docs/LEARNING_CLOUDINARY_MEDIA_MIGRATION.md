@@ -1,6 +1,8 @@
 # Learning image storage: Cloudinary/shared media migration
 
-Status: implementation in progress. **Do not enable legacy learning-image uploads**.
+Status: shared-media block schema, ownership-checked transactional link writes,
+and non-destructive migration SQL authored; database migration registration,
+backfill and API integration are still pending. **Do not enable legacy learning-image uploads**.
 
 ## Contract and current discrepancy
 
@@ -67,3 +69,26 @@ need their own typed association and lifecycle rules.
   containing important data; use a separate test database in the existing
   PostgreSQL container.
 - Do not expose Cloudinary credentials or directly trust client-provided URLs.
+
+## Changes authored in this phase
+
+- Image blocks now accept `{ mediaId, altText, caption? }` instead of `assetId`.
+- Content replacement and subtree copy validate the shared `media` record is
+  owned by the same user as the guide and is Cloudinary-backed, then insert
+  a `learning_media_links` row in the same transaction as the authored block.
+- `learning_media_links.media_id` has an FK that restricts deleting referenced
+  `media` rows. Blocks deleted by content replacement cascade their links.
+  Recovered/soft-deleted nodes keep their original links until hard deletion.
+- SQL is authored in
+  `drizzle/20261130280000_learning_media_links/migration.sql` but **must not
+  be assumed applied or registered**. Existing images with `assetId` are not
+  automatically migrated; they require a deliberate backfill before this is
+  ready to serve existing content.
+- The existing `POST /media` already creates Cloudinary-backed media records.
+  The guide-specific upload route remains disabled. Backend image-read delivery
+  and the frontend consumer still need migration from legacy asset semantics.
+
+Before running `pnpm db:migrate:docker`, reconcile the migration history;
+Drizzle previously reported a newer authored migration than its latest
+recognized migration. Do not run `db:generate` or `db:migrate` on your
+active development database simply to clear that warning.
