@@ -28,5 +28,44 @@ jobs:
         run: pnpm lint
       - name: Unit tests
         run: pnpm test
-      - name: Inspect unsnapshotted migrations (read-only)
+
+  migration-rehearsal:
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: learning_refactor_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d learning_refactor_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/learning_refactor_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/learning_refactor_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned pnpm version
+        run: npm install --global pnpm@12.18.0
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check migration sources and snapshot history
+        run: |
+          node scripts/audit-learning-media-transition.mjs
+          pnpm db:check
+      - name: Migrate disposable test database
+        run: pnpm db:migrate
+      - name: Verify shared media reference lifecycle
+        run: node scripts/test-learning-media-references.mjs
+      - name: Re-run read-only database audit after migration
         run: node scripts/audit-learning-media-transition.mjs
