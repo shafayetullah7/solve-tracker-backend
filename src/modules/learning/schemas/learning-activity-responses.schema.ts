@@ -1,0 +1,21 @@
+import { z } from 'zod';
+import { revisionSchema } from './learning-guides.schema.js';
+
+export const activityResponseParamsSchema = z.strictObject({
+  guideId: z.uuid(),
+  blockId: z.uuid(),
+});
+
+export const saveActivityResponseSchema = z.strictObject({
+  expectedRevision: z.union([z.literal('0'), revisionSchema]),
+  body: z.string().max(16_000),
+});
+
+export const activityResponseSchema = z.strictObject({
+  blockId: z.uuid(),
+  body: z.string(),
+  revision: revisionSchema,
+  updatedAt: z.iso.datetime().nullable(),
+});
+
+export type SaveActivityResponseInput = z.infer<typeof saveActivityResponseSchema>;
