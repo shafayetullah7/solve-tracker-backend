@@ -139,3 +139,27 @@ while the corresponding media row is still referenced.
 **This is normal public Cloudinary delivery.** The authenticated lookup
 prevents cross-account metadata access, but the returned Cloudinary URL is
 public to anyone who knows it. This is intentional for the current scope.
+
+## Refactor completion check (pending environment verification)
+
+- Backend feature-branch CI source checks are defined in
+  `.github/workflows/learning-refactor-check.yml`. A workflow file is not
+  proof of a passing build; inspect the actual GitHub Actions run.
+- Frontend `createMediaApi` now exposes `uploadImage` (same `POST /media`
+  implementation used by `uploadAvatar`) and `resolveOwnedImage` (the
+  authenticated `GET /media/:mediaId` endpoint), with contract tests.
+- Account erasure deletes owned `learning_guides` first, in the existing
+  account-erasure database transaction, so their media links cascade before
+  user-owned `media` rows cascade. A rollback-only PostgreSQL test in
+  `scripts/test-learning-media-references.mjs` exercises this ordering.
+- Source-level repairs and tests have been committed, but the repository
+  connector cannot run local Docker/PostgreSQL tests. No destructive
+  migration, historical asset deletion, or provider cleanup was performed.
+
+**Release blocker:** the migration chain after
+`20261130190000_learning_activity` includes SQL-only folders without
+required Drizzle `snapshot.json` metadata. Reconstruct this history with
+pinned Drizzle Kit against an inspected migration journal and disposable
+`*_test` database. Do not fabricate snapshots, run migrations against the
+active database, or delete legacy filesystem assets until legacy data is
+measured and backfilled.
