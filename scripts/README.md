@@ -48,48 +48,48 @@ node scripts/test-auth-integration.mjs
 | `test-backend-restart-persistence.mjs` | Restart persistence |
 
 
-## Drizzle learning migration consolidation — decision gate
+## Finalized schema target (empty database decision)
 
-**Do not delete SQL-only migrations based on their missing snapshots alone.**
-The installed Drizzle Kit migration journal in PostgreSQL is the source of
-truth for what has been applied; GitHub timestamps are not proof.
+The owner has confirmed that there is **no application data** to preserve for
+this refactor. The eight unfinished SQL-only learning migration folders after
+`20261130190000_learning_activity` were removed from the feature branch.
+They were never a valid Drizzle 1.0.0-rc.5 migration chain because they lacked
+`snapshot.json`. The preceding complete snapshot remains the generation base.
 
-The following command reads the journal and schema objects in a PostgreSQL
-`READ ONLY` transaction. It does not execute migrations, DDL, DML, cleanup
-or any provider operations:
+The active Drizzle schema is the source of truth and includes only these
+new learning changes:
+
+- `learning_activity_responses`
+- `learning_activity_response_versions`
+- `learning_media_links`
+- `image` in `learning_block_type`
+
+Obsolete `learning_image_assets` and filesystem cleanup tables are *not*
+part of the desired schema. Do not restore them or manually author snapshots.
+
+The workflow `.github/workflows/learning-generate-contracts.yml` invokes
+**pinned** `drizzle-kit@1.0.0-rc.5` via `pnpm db:generate`, generates
+`openapi.json` from NestJS and commits both outputs to this feature branch.
+The frontend workflow regenerates `backend.d.ts` from that same live
+NestJS OpenAPI definition on the matching backend branch.
+
+If GitHub Actions is disabled, run the equivalent source generation locally:
 
 ```bash
-MIGRATION_INSPECT_DATABASE_URL="$DATABASE_URL" \
-  node scripts/inspect-learning-migration-history.mjs
+# From solve-tracker-backend, with a valid DATABASE_URL in .env
+pnpm install --frozen-lockfile
+pnpm db:generate --name=learning-shared-media
+pnpm api:export
+pnpm api:types
 ```
 
-If `DATABASE_URL` is not loaded into your interactive shell, set
-`MIGRATION_INSPECT_DATABASE_URL` directly to the connection URL of your
-existing development database; the inspection is still read-only. Do not
-paste connection URLs, passwords, or journal hashes into public tickets.
-
-Compare the journal count/order and schema-object inventory with the last
-registered Drizzle migration at
-`20261130190000_learning_activity`. **An absent table alone is not proof
-that no later migration was applied**: verify the journal as well.
-
-- **All later SQL-only folders confirmed unapplied:** preserve a Git
-  backup/branch, retire the unused local-filesystem schema and runtime code,
-  remove *only* those unapplied migration folders, then generate one
-  reviewed migration using the pinned `pnpm db:generate` command. Review the
-  SQL and generated snapshot together; apply only on a disposable `*_test`
-  PostgreSQL database first.
-- **Any later folder already applied, or journal cannot be reconciled:**
-  preserve that folder and applied migration history. Generate forward
-  corrective migrations, not a replacement of history. Never delete legacy
-  image records until their count and every `assetId` reference are known
-  and any necessary Cloudinary backfill is verified.
-
-The inspector **does not automatically authorize consolidation**. Empty
-`learning_image_assets` and zero legacy `assetId` blocks reduce the
-backfill scope, but do not establish migration application history.
-The rollback-only `test-learning-media-references.mjs` remains the
-required PostgreSQL relationship regression gate.
+`pnpm api:types` writes to the adjacent `solve-tracker-frontend` checkout.
+Generated migration SQL, its snapshot and both API artifacts must be committed
+before this refactor is considered finalized. Generation is not migration
+application; use the normal Drizzle migration command when deploying an
+empty database. For databases with existing schema migration records, dropping
+application data is not the same thing as clearing the Drizzle journal:
+reconcile or recreate the disposable database first.
 
 ## Learning images: Cloudinary/shared-media integration
 
@@ -98,11 +98,10 @@ endpoint and `media` table. Image blocks store `mediaId` and references
 are recorded in `learning_media_links`. No dedicated private filesystem
 or Sharp decoder is part of the active upload path.
 
-**Do not run `pnpm db:migrate:docker` on your current database until
-migration history is reconciled.** Timestamped migration folders after
-`20261130190000_learning_activity` were authored with SQL but are
-missing their required Drizzle Kit 1.0 RC `snapshot.json` files.
-A successful SQL-source inspection alone is insufficient.
+**Do not migrate until the generated consolidated migration and snapshot
+are committed.** Old SQL-only folders were removed based on the explicitly
+empty-database decision; Drizzle must generate their replacement from the
+current schema.
 
 ### Read-only checks (safe before DB changes)
 
