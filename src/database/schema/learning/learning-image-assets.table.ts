@@ -31,4 +31,7 @@ export const learningImageAssets = pgTable('learning_image_assets', {
   check('learning_image_assets_dimensions_check', sql`${t.width} between 1 and 8192 and ${t.height} between 1 and 8192`),
   check('learning_image_assets_alt_check', sql`length(btrim(${t.altText})) between 1 and 500`),
   check('learning_image_assets_sha256_check', sql`length(${t.sha256}) = 64`),
+  check('learning_image_assets_request_hash_check', sql`${t.uploadRequestHash} is null or ${t.uploadRequestHash} ~ '^[a-f0-9]{64}
+]);
+`),
 ]);
