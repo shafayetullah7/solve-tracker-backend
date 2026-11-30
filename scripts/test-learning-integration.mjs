@@ -2280,6 +2280,21 @@ try {
      VALUES ($1, $2, 'image/webp', 12, $3, 1, 1, 'Disposable asset')`,
     [durableGuide.guideId, durableImageKey, 'a'.repeat(64)],
   );
+  // An aborted hard delete must not publish cleanup work.
+  const rollbackClient = await pool.connect();
+  try {
+    await rollbackClient.query('BEGIN');
+    await rollbackClient.query('DELETE FROM learning_guides WHERE id = $1', [durableGuide.guideId]);
+    await rollbackClient.query('ROLLBACK');
+  } finally {
+    rollbackClient.release();
+  }
+  const notQueuedAfterRollback = await pool.query(
+    'SELECT id FROM learning_image_cleanup_outbox WHERE storage_key = $1',
+    [durableImageKey],
+  );
+  check(notQueuedAfterRollback.rows.length === 0,
+    'Rolled-back hard delete cannot publish orphan cleanup work');
   await pool.query('DELETE FROM learning_guides WHERE id = $1', [durableGuide.guideId]);
   const queuedDeletedImage = await pool.query(
     'SELECT storage_key FROM learning_image_cleanup_outbox WHERE storage_key = $1',
