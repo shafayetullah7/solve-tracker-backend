@@ -92,3 +92,22 @@ Before running `pnpm db:migrate:docker`, reconcile the migration history;
 Drizzle previously reported a newer authored migration than its latest
 recognized migration. Do not run `db:generate` or `db:migrate` on your
 active development database simply to clear that warning.
+
+## Cloudinary delivery implementation
+
+`GET /learning/guides/:guideId/images/:mediaId` now performs an
+owner-scoped join through `learning_media_links` and shared `media`, then
+responds with HTTP 302 to the Cloudinary URL derived by `MediaService`.
+The former guide-specific DELETE route was removed; media deletion must be
+implemented using the shared media lifecycle with reference-aware cleanup.
+
+**Privacy caveat:** the existing `MediaService.deliveryUrl` uses Cloudinary
+public delivery URLs. The backend checks ownership *before issuing the
+redirect*, but the resulting CDN URL is not access-controlled. Do not treat
+this endpoint as private image delivery. Before enabling this flow for private
+study guides, introduce authenticated proxy streaming or Cloudinary's private
+asset/signed URL mechanism, and confirm the provider account settings.
+
+The new table SQL is authored but is not yet established as a registered
+migration. Until it is applied, this lookup must not be advertised as working
+end to end. Historical `assetId` content also needs a verified backfill.
