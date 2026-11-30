@@ -2123,6 +2123,19 @@ try {
   check(removeWithDraft.status === 409 &&
     removeWithDraft.body.code === 'LEARNING_ACTIVITY_RESPONSE_EXISTS',
     'Cannot remove an activity while a saved private response remains');
+  const reidentifiedActivity = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: refreshedContent.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: [...diagramBlocks, { type: 'activity', payload: {
+        ...activityPayload, activityId: randomUUID(),
+      } }],
+    });
+  check(reidentifiedActivity.status === 409 &&
+    reidentifiedActivity.body.code === 'LEARNING_ACTIVITY_RESPONSE_EXISTS',
+    'Changing an activity identity cannot detach existing learner drafts');
+
   const afterProtectedRemoval = await request(server).get(mathPath)
     .set(headers).set('Cookie', userA.cookie).expect(200);
   check(afterProtectedRemoval.body.contentRevision === refreshedContent.body.contentRevision &&
