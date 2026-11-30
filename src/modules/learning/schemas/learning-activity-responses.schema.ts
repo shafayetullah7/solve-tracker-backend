@@ -27,3 +27,8 @@ export const activityResponseHistorySchema = z.strictObject({
     savedAt: z.iso.datetime(),
   })),
 });
+
+export const deleteActivityResponseSchema = z.strictObject({
+  expectedRevision: revisionSchema,
+});
+export const deletedActivityResponseSchema = z.strictObject({ deleted: z.literal(true) });
