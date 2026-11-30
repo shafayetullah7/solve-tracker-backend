@@ -1629,7 +1629,8 @@ try {
         format: 'json', content: JSON.stringify(invalidGuide),
       });
     } catch (error) {
-      rejected = error?.code === 'VALIDATION_ERROR';
+      rejected = typeof error?.getResponse === 'function' &&
+        error.getResponse()?.code === 'VALIDATION_ERROR';
     }
     check(rejected, 'Invalid portable parent/key graph rejected before preview persistence');
   }
