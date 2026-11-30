@@ -1635,6 +1635,26 @@ try {
     check(rejected, 'Invalid portable parent/key graph rejected before preview persistence');
   }
 
+  // Unsupported asset entries must fail before a preview can be stored.
+  for (const mediaManifest of [
+    [{ localKey: 'cover.png', missing: true }],
+    [{ localKey: 'figure-1', missing: false }],
+  ]) {
+    let rejected = false;
+    try {
+      await portabilityService.previewImport(invalidPreviewOwner, {
+        format: 'json',
+        content: JSON.stringify({
+          ...portableGraph([portableStep('safe')]), mediaManifest,
+        }),
+      });
+    } catch (error) {
+      rejected = typeof error?.getResponse === 'function' &&
+        error.getResponse()?.code === 'VALIDATION_ERROR';
+    }
+    check(rejected, 'Non-empty media manifest rejected before import preview persistence');
+  }
+
   const previewForCross = await request(server)
     .post('/learning/imports/preview')
     .set(headers)
