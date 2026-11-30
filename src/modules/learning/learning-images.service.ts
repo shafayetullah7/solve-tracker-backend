@@ -17,7 +17,6 @@ export class LearningImagesService {
     const [record] = await this.database.db.select({
       publicId: media.publicId,
       extension: media.extension,
-      deliveryType: media.deliveryType,
     }).from(learningMediaLinks)
       .innerJoin(learningGuides, and(
         eq(learningGuides.id, learningMediaLinks.guideId),
@@ -34,10 +33,7 @@ export class LearningImagesService {
         eq(learningMediaLinks.guideId, guideId),
         eq(learningMediaLinks.mediaId, mediaId),
       )).limit(1);
-    // Never expose a public upload asset through the learning image route.
-    // A public CDN URL would remain accessible after authorization expires.
-    if (!record || record.deliveryType !== 'authenticated')
-      throw learningError(404, 'NOT_FOUND', 'Image was not found.');
-    return this.sharedMedia.authenticatedDownloadUrl(record.publicId, record.extension);
+    if (!record) throw learningError(404, 'NOT_FOUND', 'Image was not found.');
+    return this.sharedMedia.deliveryUrl(record.publicId, record.extension);
   }
 }
