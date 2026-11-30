@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service.js';
+import { UserLockRepository } from '../../database/user-lock.repository.js';
 import { learningActivityResponseVersions, learningActivityResponses, learningBlocks, learningEnrollments, learningGuides, learningNodes } from '../../database/schema/index.js';
 import { learningError } from './learning.errors.js';
 import type { SaveActivityResponseInput } from './schemas/learning-activity-responses.schema.js';
 
 @Injectable()
 export class LearningActivityResponsesService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(private readonly database: DatabaseService, private readonly accounts: UserLockRepository) {}
 
   private async ownedActivity(ownerId: string, guideId: string, blockId: string) {
     const [row] = await this.database.db
@@ -82,9 +83,11 @@ export class LearningActivityResponsesService {
   }
 
   async save(ownerId: string, guideId: string, blockId: string, input: SaveActivityResponseInput) {
-    const activity = await this.ownedActivity(ownerId, guideId, blockId);
     const expected = BigInt(input.expectedRevision);
-    const record = await this.database.db.transaction(async (tx) => {
+    // Share the same user-row lock as learning content replacements so an
+    // authored activity cannot be removed concurrently with a new draft.
+    const record = await this.accounts.withLockedUser(ownerId, async (tx) => {
+      const activity = await this.ownedActivity(ownerId, guideId, blockId);
       if (expected === 0n) {
         const [inserted] = await tx.insert(learningActivityResponses)
           .values({ guideId, nodeId: activity.nodeId, activityId: activity.activityId, enrollmentId: activity.enrollmentId, body: input.body })
@@ -122,10 +125,11 @@ export class LearningActivityResponsesService {
     };
   }
   async delete(ownerId: string, guideId: string, blockId: string, expectedRevision: string) {
-    const activity = await this.ownedActivity(ownerId, guideId, blockId);
     const expected = BigInt(expectedRevision);
-    const removed = await this.database.db.delete(learningActivityResponses)
-      .where(and(
+    const removed = await this.accounts.withLockedUser(ownerId, async (tx) => {
+      const activity = await this.ownedActivity(ownerId, guideId, blockId);
+      return tx.delete(learningActivityResponses)
+        .where(and(
         eq(learningActivityResponses.guideId, guideId),
         eq(learningActivityResponses.nodeId, activity.nodeId),
         eq(learningActivityResponses.activityId, activity.activityId),
@@ -133,7 +137,8 @@ export class LearningActivityResponsesService {
         eq(learningActivityResponses.revision, expected),
       ))
       .returning({ id: learningActivityResponses.id });
-    if (!removed.length) throw learningError(409, 'LEARNING_REVISION_CONFLICT',
+    });
+    if (!removed?.length) throw learningError(409, 'LEARNING_REVISION_CONFLICT',
       'The activity response has changed or was already deleted.');
     // Response-version rows cascade from the deleted parent.
     return { deleted: true };
