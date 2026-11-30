@@ -108,7 +108,7 @@ try {
   await client.query(
     `INSERT INTO media
       (id, user_id, usage_count, provider, public_id, resource_type, extension, meta)
-     VALUES ($1, $2, 0, 'cloudinary', $3, 'webp', $4::jsonb)`,
+     VALUES ($1, $2, 0, 'cloudinary', $3, 'image', 'webp', $4::jsonb)`,
     [accountMedia, owner, `users/${owner}/erase`, JSON.stringify({ bytes: 12, width: 1, height: 1 })],
   );
   await client.query(
