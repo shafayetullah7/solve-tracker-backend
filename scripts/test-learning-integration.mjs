@@ -1922,6 +1922,94 @@ try {
     JSON.stringify(copiedDiagramNode.blocks[4]?.payload) === JSON.stringify(diagramPayload),
     'Guide copy creates a distinct guide while preserving the exact structured diagram');
 
+  // Phase 2C4B: activity lifecycle, exact portable contents and safe revisions.
+  const activityPayload = {
+    title: 'Build a sensor driver',
+    instructions: '1. Read the register.\\n2. Explain the result.',
+    expectedOutcome: 'The driver returns the expected value.',
+    estimatedMinutes: 35,
+  };
+  const activityBlocks = [...diagramBlocks, { type: 'activity', payload: activityPayload }];
+  const activitySaveRequest = {
+    expectedContentRevision: diagramRead.body.contentRevision,
+    operationId: randomUUID(),
+    blocks: activityBlocks,
+  };
+  const activitySaved = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie).send(activitySaveRequest);
+  check(activitySaved.status === 200, 'Activity saves alongside existing block types');
+  const activityReplay = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie).send(activitySaveRequest);
+  check(activityReplay.status === 200 && activityReplay.body.replayed === true,
+    'Activity save can be replayed idempotently');
+
+  const activityRead = await request(server).get(mathPath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(activityRead.body.blocks.length === 6 &&
+    activityRead.body.blocks[5]?.type === 'activity' &&
+    activityRead.body.blocks[5]?.schemaVersion === 1 &&
+    JSON.stringify(activityRead.body.blocks[5]?.payload) === JSON.stringify(activityPayload),
+    'Activity survives PostgreSQL readback with instructions and time intact');
+
+  const staleActivity = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ ...activitySaveRequest, operationId: randomUUID() });
+  check(staleActivity.status === 409 && staleActivity.body.code === 'LEARNING_REVISION_CONFLICT',
+    'Stale activity revision cannot overwrite saved content');
+
+  for (const invalidPayload of [
+    { ...activityPayload, title: ' ' },
+    { ...activityPayload, instructions: ' ' },
+    { ...activityPayload, estimatedMinutes: 0 },
+    { ...activityPayload, estimatedMinutes: 481 },
+    { ...activityPayload, estimatedMinutes: 1.2 },
+    { ...activityPayload, html: '<iframe></iframe>' },
+  ]) {
+    const response = await request(server).put(mathPath)
+      .set(headers).set('Cookie', userA.cookie)
+      .send({
+        expectedContentRevision: activityRead.body.contentRevision,
+        operationId: randomUUID(),
+        blocks: [{ type: 'activity', payload: invalidPayload }],
+      });
+    check(response.status === 400, 'Invalid activity payload rejected before persistence');
+  }
+  const activityAfterReject = await request(server).get(mathPath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(activityAfterReject.body.contentRevision === activityRead.body.contentRevision &&
+    JSON.stringify(activityAfterReject.body.blocks[5]?.payload) === JSON.stringify(activityPayload),
+    'Rejected activity edits preserve the previous revision and content');
+
+  const activityExport = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/export?format=json')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const activityExportStep = activityExport.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(activityExportStep?.blocks[5]?.type === 'activity' &&
+    JSON.stringify(activityExportStep.blocks[5].payload) === JSON.stringify(activityPayload),
+    'Portable JSON export retains the full typed activity');
+
+  const activityMarkdown = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/export?format=markdown')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(activityMarkdown.text.includes('Activity: Build a sensor driver') &&
+    activityMarkdown.text.includes('> 1. Read the register.') &&
+    activityMarkdown.text.includes('Expected outcome:') &&
+    activityMarkdown.text.includes('Estimated time: 35 minutes'),
+    'Markdown export preserves a readable activity description');
+
+  const copiedActivity = await request(server)
+    .post('/learning/guides/' + importedLesson.body.resourceId + '/copies')
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ operationId: randomUUID() }).expect(201);
+  const copiedActivityExport = await request(server)
+    .get('/learning/guides/' + copiedActivity.body.resourceId + '/export?format=json')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const copiedActivityStep = copiedActivityExport.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(copiedActivity.body.resourceId !== importedLesson.body.resourceId &&
+    copiedActivityStep?.blocks[5]?.type === 'activity' &&
+    JSON.stringify(copiedActivityStep.blocks[5].payload) === JSON.stringify(activityPayload),
+    'Guide copy retains activity content independently of the original');
+
   // This regression exercises the mutation repository directly because
   // the public import endpoint intentionally rate-limits both previews and commits.
   const { LearningGuideMutationsRepository } = await import(
