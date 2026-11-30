@@ -2303,6 +2303,56 @@ try {
   check(queuedDeletedImage.rows.length === 1,
     'Hard-deleted guide image key survives cascading metadata removal in the durable outbox');
 
+  // An old private image referenced in a recoverable lesson is not abandoned.
+  // An equally old unreferenced image is eligible for a maintenance preview.
+  const { LearningAbandonedImageService } = await import(
+    '../dist/modules/learning/learning-abandoned-image.service.js'
+  );
+  const abandonedService = app.get(LearningAbandonedImageService);
+  const retentionGuide = await createGuide(server, userA.cookie, 'Abandoned image retention');
+  const retentionTree = await request(server)
+    .get(`/learning/guides/${retentionGuide.guideId}/tree`)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  await createNode(server, userA.cookie, retentionGuide.guideId,
+    retentionTree.body.structureRevision, 'Recoverable image');
+  const createdRetentionTree = await request(server)
+    .get(`/learning/guides/${retentionGuide.guideId}/tree`)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const retentionNodeId = createdRetentionTree.body.nodes[0].id;
+  const retainedImageId = randomUUID();
+  const abandonedImageId = randomUUID();
+  for (const id of [retainedImageId, abandonedImageId]) {
+    await pool.query(
+      `INSERT INTO learning_image_assets
+        (id, guide_id, storage_key, mime_type, byte_size, sha256,
+         width, height, alt_text, created_at)
+       VALUES ($1, $2, $3, 'image/webp', 12, $4, 1, 1, 'Reference',
+               now() - interval '35 days')`,
+      [id, retentionGuide.guideId, randomUUID().replaceAll('-', ''), 'a'.repeat(64)],
+    );
+  }
+  const retentionContentPath = `/learning/guides/${retentionGuide.guideId}/nodes/${retentionNodeId}/content`;
+  const firstRetentionContent = await request(server).get(retentionContentPath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  await request(server).put(retentionContentPath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: firstRetentionContent.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: [{ type: 'image', payload: {
+        assetId: retainedImageId, altText: 'Reference',
+      } }],
+    }).expect(200);
+  await request(server)
+    .delete(`/learning/guides/${retentionGuide.guideId}/nodes/${retentionNodeId}`)
+    .set(headers).set('Cookie', userA.cookie)
+    .set('X-Expected-Revision', createdRetentionTree.body.structureRevision)
+    .set('X-Operation-Id', randomUUID()).expect(204);
+  const retentionPreview = await abandonedService.preview(new Date());
+  check(retentionPreview.eligibleInBatch === 1 &&
+    retentionPreview.retentionDays === 30,
+    'Only the unreferenced old image is eligible; soft-deleted lesson image stays protected');
+
   // A content edit cannot silently orphan a saved private draft.
   const removeWithDraft = await request(server).put(mathPath)
     .set(headers).set('Cookie', userA.cookie)
