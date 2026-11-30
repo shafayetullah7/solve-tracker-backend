@@ -31,13 +31,13 @@ requireSql(/CREATE TABLE\s+"learning_media_links"/i,
   'No migration creates the shared learning_media_links reference table.');
 requireSql(/"media_id"\s+uuid\s+NOT NULL/i,
   'Shared media links need a non-null media_id.');
-requireSql(/FOREIGN KEY\s*\("media_id"\)[\s\S]*?REFERENCES\s+"media"\s*\("id"\)\s+ON DELETE RESTRICT/i,
+requireSql(/FOREIGN KEY\s*\("media_id"\)[\s\S]*?REFERENCES\s+(?:"public"\.)?"media"\s*\("id"\)\s+ON DELETE RESTRICT/i,
   'Media must be protected from deletion while linked to a lesson.');
 requireSql(/CREATE TABLE\s+"learning_activity_responses"/i,
   'Missing learning activity-response table migration.');
 requireSql(/CREATE TABLE\s+"learning_activity_response_versions"/i,
   'Missing learning response-history table migration.');
-requireSql(/ADD VALUE IF NOT EXISTS 'image'/i,
+requireSql(/ADD VALUE(?: IF NOT EXISTS)? 'image'/i,
   'Missing learning image block enum migration.');
 
 const [schema, learningModule, payload, repository] = await Promise.all([
