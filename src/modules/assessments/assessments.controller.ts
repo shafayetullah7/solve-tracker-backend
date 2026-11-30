@@ -1,10 +1,10 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AccessGuard, type AuthenticatedRequest } from '../auth/access.guard.js';
 import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
 import { learningErrorSchema } from '../learning/schemas/learning-guides.schema.js';
 import { AssessmentsService } from './assessments.service.js';
-import { addQuestionRequestSchema, type AddQuestionRequest, type AddQuestionInput } from './schemas/assessment-question.schema.js';
+import { addQuestionRequestSchema, replaceDraftQuestionsSchema, type ReplaceDraftQuestionsInput, type AddQuestionRequest, type AddQuestionInput } from './schemas/assessment-question.schema.js';
 import {
   assessmentListSchema,
   assessmentResponseSchema,
@@ -68,6 +68,17 @@ export class AssessmentsController {
     @Body({ schema: patchAssessmentSchema }) body: PatchAssessmentInput,
   ) {
     return this.assessments.patch(req.auth.user.id, guideId, assessmentId, body);
+  }
+
+  @Put(':assessmentId/draft/questions')
+  @ApiResponse({ status: 200, standardSchema: assessmentResponseSchema })
+  replaceDraftQuestions(
+    @Req() req: AuthenticatedRequest,
+    @Param('guideId') guideId: string,
+    @Param('assessmentId') assessmentId: string,
+    @Body({ schema: replaceDraftQuestionsSchema }) body: ReplaceDraftQuestionsInput,
+  ) {
+    return this.assessments.replaceDraftQuestions(req.auth.user.id, guideId, assessmentId, body);
   }
 
   @Post(':assessmentId/questions')
