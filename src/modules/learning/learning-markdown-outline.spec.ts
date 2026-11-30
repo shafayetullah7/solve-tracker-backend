@@ -123,7 +123,7 @@ describe('parseMarkdownOutline', () => {
       nodes: [{
         localKey: 'graph', parentLocalKey: null, title: 'Existing step',
         blocks: [{ type: 'diagram', payload: {
-          title: 'Pipeline',
+          title: 'Pipeline\n# Forged title heading',
           nodes: [
             { id: 'a', label: 'Input\\n# Forged heading', shape: 'box', x: 200, y: 120 },
             { id: 'b', label: 'Output', shape: 'terminal', x: 700, y: 400 },
@@ -132,6 +132,7 @@ describe('parseMarkdownOutline', () => {
         } }],
       }],
     });
+    expect(markdown).toContain('Diagram: Pipeline # Forged title heading');
     expect(markdown).toContain('- Node a: Input # Forged heading');
     expect(markdown).toContain('- Connection: a -> b (Then ## Forged substep)');
     const parsed = parseMarkdownOutline(markdown);
