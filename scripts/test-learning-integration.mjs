@@ -1733,6 +1733,103 @@ try {
     'Lossy Markdown export retains a readable admonition instead of dropping callout content',
   );
 
+  // Phase 2C2: exercise the enum migration, revision-aware writes,
+  // readback and portability against disposable PostgreSQL.
+  const mathEnum = await pool.query(
+    "select enumlabel from pg_enum where enumtypid = 'learning_block_type'::regtype order by enumsortorder",
+  );
+  check(mathEnum.rows.some((row) => row.enumlabel === 'math'), 'Math PostgreSQL enum migration applied');
+
+  const mathSource = {
+    mode: 'display',
+    source: '\\frac{\\alpha_1}{\\sqrt{x^2}}',
+    caption: 'Safe mathematical example',
+  };
+  const mathPath = '/learning/guides/' + importedLesson.body.resourceId +
+    '/nodes/' + importedRoot.id + '/content';
+  const mathBlocks = [
+    { type: 'text', payload: { body: importedRootContent.body.blocks[0].payload.body } },
+    { type: 'code', payload: { ...importedRootContent.body.blocks[1].payload } },
+    { type: 'callout', payload: calloutSource },
+    { type: 'math', payload: mathSource },
+  ];
+  const mathSaveInput = {
+    expectedContentRevision: readCallout.body.contentRevision,
+    operationId: randomUUID(),
+    blocks: mathBlocks,
+  };
+  const mathSave = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie).send(mathSaveInput);
+  check(mathSave.status === 200, 'Math block saves alongside existing content');
+
+  const mathSaveReplay = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie).send(mathSaveInput);
+  check(mathSaveReplay.status === 200 && mathSaveReplay.body.replayed === true,
+    'Math block save is idempotently replayable');
+
+  const mathRead = await request(server).get(mathPath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(mathRead.body.blocks.length === 4, 'Math save preserves existing content blocks');
+  check(mathRead.body.blocks[3]?.type === 'math' &&
+    mathRead.body.blocks[3]?.schemaVersion === 1 &&
+    JSON.stringify(mathRead.body.blocks[3].payload) === JSON.stringify(mathSource),
+    'PostgreSQL round trip preserves exact TeX source, caption and schema version');
+
+  const staleMathSave = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ ...mathSaveInput, operationId: randomUUID() });
+  check(staleMathSave.status === 409 && staleMathSave.body.code === 'LEARNING_REVISION_CONFLICT',
+    'Stale math edit cannot overwrite the latest revision');
+
+  for (const badPayload of [
+    { mode: 'display', source: '   ' },
+    { mode: 'block', source: 'x' },
+    { ...mathSource, markup: '<svg onload=alert(1) />' },
+    { mode: 'inline', source: 'x'.repeat(8_001) },
+  ]) {
+    const rejected = await request(server).put(mathPath)
+      .set(headers).set('Cookie', userA.cookie)
+      .send({
+        expectedContentRevision: mathRead.body.contentRevision,
+        operationId: randomUUID(),
+        blocks: [{ type: 'math', payload: badPayload }],
+      });
+    check(rejected.status === 400, 'Invalid mathematical payload rejected before persistence');
+  }
+  const mathAfterRejections = await request(server).get(mathPath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(mathAfterRejections.body.contentRevision === mathRead.body.contentRevision &&
+    JSON.stringify(mathAfterRejections.body.blocks[3].payload) === JSON.stringify(mathSource),
+    'Invalid math edits preserve stored revision and original source');
+
+  const mathExport = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/export?format=json')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const mathExportNode = mathExport.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(mathExportNode?.blocks[3]?.type === 'math' &&
+    JSON.stringify(mathExportNode.blocks[3].payload) === JSON.stringify(mathSource),
+    'Portable JSON retains typed mathematical payload exactly');
+
+  const mathMarkdown = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/export?format=markdown')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(mathMarkdown.text.includes('Equation: Safe mathematical example') &&
+    mathMarkdown.text.includes(mathSource.source) &&
+    mathMarkdown.text.includes(String.fromCharCode(96).repeat(3) + 'tex'),
+    'Lossy Markdown export retains readable TeX source and caption');
+
+  const mathCopy = await request(server)
+    .post('/learning/guides/' + importedLesson.body.resourceId + '/copies')
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ operationId: randomUUID() }).expect(201);
+  const copyExport = await request(server)
+    .get('/learning/guides/' + mathCopy.body.resourceId + '/export?format=json')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const copiedMathNode = copyExport.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(copiedMathNode?.blocks[3]?.type === 'math' &&
+    JSON.stringify(copiedMathNode.blocks[3].payload) === JSON.stringify(mathSource),
+    'Guide duplication preserves mathematical payload without changing original');
+
   // This regression exercises the mutation repository directly because
   // the public import endpoint intentionally rate-limits both previews and commits.
   const { LearningGuideMutationsRepository } = await import(
