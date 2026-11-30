@@ -12,7 +12,8 @@ import {
   learningProblemLinks,
   learningNodeProgress,
   learningActivityResponses,
-  learningImageAssets,
+  learningMediaLinks,
+  media,
   type LearningGuide,
 } from '../../database/schema/index.js';
 import { learningError } from './learning.errors.js';
@@ -43,6 +44,30 @@ async function insertBlockLinkRows(
         blockId: row.id,
         guideId,
         assessmentId: payload.assessmentId,
+      });
+    }
+    if (row.type === learningBlockType.Image) {
+      const payload = row.payload as { mediaId?: string };
+      if (!payload.mediaId) {
+        throw learningError(400, 'VALIDATION_ERROR', 'Image block requires mediaId.');
+      }
+      // Ownership is checked while the guide owner is locked by the mutation.
+      // Media cannot be removed between this check and FK link insertion.
+      const [owned] = await tx.select({ id: media.id })
+        .from(media)
+        .innerJoin(learningGuides, eq(learningGuides.ownerId, media.userId))
+        .where(and(
+          eq(learningGuides.id, guideId),
+          eq(media.id, payload.mediaId),
+          eq(media.provider, 'cloudinary'),
+          eq(media.resourceType, 'image'),
+        )).limit(1);
+      if (!owned) throw learningError(404, 'LEARNING_IMAGE_NOT_FOUND',
+        'Image media was not found for this guide owner.');
+      await tx.insert(learningMediaLinks).values({
+        blockId: row.id,
+        guideId,
+        mediaId: payload.mediaId,
       });
     }
     if (row.type === learningBlockType.Problem) {
@@ -300,25 +325,8 @@ export class LearningGuideMutationsRepository {
           schemaVersion: block.schemaVersion,
         };
       });
-      // Copied nodes stay in the same guide, so image references remain
-      // guide-owned. Reject dangling references rather than propagating them.
-      const copiedImageIds = [...new Set(copiedBlocks.flatMap(block =>
-        block.type === learningBlockType.Image &&
-          block.payload && typeof block.payload === 'object' &&
-          'assetId' in block.payload && typeof block.payload.assetId === 'string'
-            ? [block.payload.assetId] : [],
-      ))];
-      if (copiedImageIds.length) {
-        const found = await tx.select({ id: learningImageAssets.id })
-          .from(learningImageAssets).where(and(
-            eq(learningImageAssets.guideId, guideId),
-            isNull(learningImageAssets.deletingAt),
-            inArray(learningImageAssets.id, copiedImageIds),
-          ));
-        if (found.length !== copiedImageIds.length)
-          throw learningError(409, 'LEARNING_IMAGE_NOT_FOUND',
-            'Copied subtree refers to unavailable image assets.');
-      }
+      // Shared-media ownership and FK links are validated for copied blocks
+      // in insertBlockLinkRows, within the same owner-locked transaction.
       if (copiedBlocks.length) {
         const insertedBlocks = await tx.insert(learningBlocks).values(copiedBlocks)
           .returning({ id: learningBlocks.id, type: learningBlocks.type, payload: learningBlocks.payload });
@@ -596,20 +604,8 @@ export class LearningGuideMutationsRepository {
         if (response) throw learningError(409, 'LEARNING_ACTIVITY_RESPONSE_EXISTS',
           'This activity has saved learner work. Delete the private response before removing or replacing the activity.');
       }
-      const imageAssets = [...new Set(input.blocks.flatMap(block =>
-        block.type === learningBlockType.Image ? [block.payload.assetId] : [],
-      ))];
-      if (imageAssets.length) {
-        const verified = await tx.select({ id: learningImageAssets.id })
-          .from(learningImageAssets).where(and(
-            eq(learningImageAssets.guideId, guideId),
-            isNull(learningImageAssets.deletingAt),
-            inArray(learningImageAssets.id, imageAssets),
-          ));
-        if (verified.length !== imageAssets.length)
-          throw learningError(409, 'LEARNING_IMAGE_NOT_FOUND',
-            'One or more images do not belong to this guide.');
-      }
+      // Authored media IDs are ownership-checked and FK-linked after insertion
+      // by insertBlockLinkRows, in this same owner-locked transaction.
       await tx.delete(learningBlocks).where(and(
         eq(learningBlocks.guideId, guideId),
         eq(learningBlocks.nodeId, nodeId),
