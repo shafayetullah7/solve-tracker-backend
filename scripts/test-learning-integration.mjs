@@ -2040,6 +2040,34 @@ try {
     .send({ expectedRevision: '1', body: 'Updated private exercise notes.' }).expect(200);
   check(refreshedResponse.body.revision === '2', 'Activity response supports revision-aware updates');
 
+  const responseHistory = await request(server)
+    .get(activityResponsePath(firstActivityBlockId) + '/history')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(responseHistory.body.items.length === 2 &&
+    responseHistory.body.items[0]?.revision === '2' &&
+    responseHistory.body.items[0]?.body === 'Updated private exercise notes.' &&
+    responseHistory.body.items[1]?.revision === '1' &&
+    responseHistory.body.items[1]?.body === 'Read 0x10 and verified the bit mask.',
+    'Successful response saves create immutable ordered history');
+
+  const deniedHistory = await request(server)
+    .get(activityResponsePath(firstActivityBlockId) + '/history')
+    .set(headers).set('Cookie', userB.cookie);
+  check(deniedHistory.status === 404, 'Private response history cannot be accessed by another user');
+
+  const restoredHistoryResponse = await request(server)
+    .put(activityResponsePath(firstActivityBlockId))
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ expectedRevision: '2', body: responseHistory.body.items[1].body }).expect(200);
+  check(restoredHistoryResponse.body.revision === '3' &&
+    restoredHistoryResponse.body.body === 'Read 0x10 and verified the bit mask.',
+    'Restoring an earlier version creates a new revision without erasing history');
+  const restoredHistory = await request(server)
+    .get(activityResponsePath(firstActivityBlockId) + '/history')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(restoredHistory.body.items.map((item) => item.revision).join(',') === '3,2,1',
+    'Restoration leaves all prior versions available');
+
   // Content saves currently recreate learning block rows. A response must
   // remain attached to authored activityId, not the deleted block UUID.
   const replaceWithStableId = await request(server).put(mathPath)
@@ -2056,8 +2084,8 @@ try {
     'Activity content replacement recreated the database block ID');
   const persistedResponse = await request(server).get(activityResponsePath(replacementActivityBlockId))
     .set(headers).set('Cookie', userA.cookie).expect(200);
-  check(persistedResponse.body.body === 'Updated private exercise notes.' &&
-    persistedResponse.body.revision === '2',
+  check(persistedResponse.body.body === 'Read 0x10 and verified the bit mask.' &&
+    persistedResponse.body.revision === '3',
     'Learner draft survives author content replacement through stable activityId');
 
   const privateDraftNotExported = await request(server)
