@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { mkdir, open, unlink } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { LEARNING_IMAGE_MAX_BYTES, validateLearningImageHeader, type LearningImageMimeType } from './learning-image-policy.js';
@@ -65,6 +65,24 @@ export class LearningPrivateImageStore {
     } finally {
       await handle.close();
     }
+  }
+
+  /** Read-only inventory for reconciliation. Never follow links or recurse.
+   * Unknown files are reported, not automatically deleted.
+   */
+  async inventory(): Promise<{ storageKey: string; modifiedAt: Date }[]> {
+    const entries = await readdir(this.root(), { withFileTypes: true });
+    const files: { storageKey: string; modifiedAt: Date }[] = [];
+    for (const entry of entries) {
+      if (!/^[a-f0-9]{32}$/.test(entry.name) || !entry.isFile()) continue;
+      const path = this.pathFor(entry.name);
+      const stat = await lstat(path);
+      if (stat.isFile()) files.push({
+        storageKey: entry.name,
+        modifiedAt: stat.mtime,
+      });
+    }
+    return files;
   }
 
   async delete(key: string): Promise<void> {
