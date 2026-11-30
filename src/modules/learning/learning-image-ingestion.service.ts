@@ -78,7 +78,6 @@ export class LearningImageIngestionService {
 
       const stored = await this.storage.putVerified(decoded.bytes, decoded.mimeType);
       pendingStorageKey = stored.storageKey;
-      try {
         const metadata = learningImageMetadataSchema.parse({
           mimeType: decoded.mimeType,
           byteSize: stored.byteSize,
@@ -102,9 +101,6 @@ export class LearningImageIngestionService {
           height: metadata.height,
           altText: metadata.altText,
         };
-      } catch (error) {
-        throw error;
-      }
       });
     } catch (error) {
       // Includes commit-time failures after the callback resolves.
