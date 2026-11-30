@@ -71,7 +71,8 @@ export class LearningActivityResponsesService {
         .set({ body: input.body, revision: sql`${learningActivityResponses.revision} + 1`, updatedAt: new Date() })
         .where(and(
           eq(learningActivityResponses.guideId, guideId),
-          eq(learningActivityResponses.blockId, blockId),
+          eq(learningActivityResponses.nodeId, activity.nodeId),
+          eq(learningActivityResponses.activityId, activity.activityId),
           eq(learningActivityResponses.enrollmentId, activity.enrollmentId),
           eq(learningActivityResponses.revision, expected),
         )).returning();
