@@ -2270,6 +2270,24 @@ try {
   check(afterRejectedImages.body.contentRevision === refreshedContent.body.contentRevision,
     'Rejected image references do not mutate content revision or authored blocks');
 
+  // The DB trigger retains filesystem cleanup metadata through cascading
+  // hard deletion. The outbox has no guide/user foreign key.
+  const durableImageKey = randomUUID().replaceAll('-', '');
+  const durableGuide = await createGuide(server, userA.cookie, 'Image hard-delete outbox');
+  await pool.query(
+    `INSERT INTO learning_image_assets
+       (guide_id, storage_key, mime_type, byte_size, sha256, width, height, alt_text)
+     VALUES ($1, $2, 'image/webp', 12, $3, 1, 1, 'Disposable asset')`,
+    [durableGuide.guideId, durableImageKey, 'a'.repeat(64)],
+  );
+  await pool.query('DELETE FROM learning_guides WHERE id = $1', [durableGuide.guideId]);
+  const queuedDeletedImage = await pool.query(
+    'SELECT storage_key FROM learning_image_cleanup_outbox WHERE storage_key = $1',
+    [durableImageKey],
+  );
+  check(queuedDeletedImage.rows.length === 1,
+    'Hard-deleted guide image key survives cascading metadata removal in the durable outbox');
+
   // A content edit cannot silently orphan a saved private draft.
   const removeWithDraft = await request(server).put(mathPath)
     .set(headers).set('Cookie', userA.cookie)
