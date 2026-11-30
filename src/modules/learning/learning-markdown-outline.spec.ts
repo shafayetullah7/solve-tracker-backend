@@ -139,6 +139,26 @@ describe('parseMarkdownOutline', () => {
     expect(parsed.nodes.map((node) => node.title)).toEqual(['Existing step']);
   });
 
+  it('exports activities as readable Markdown without creating extra steps', () => {
+    const markdown = portableToMarkdown({
+      title: 'Embedded basics',
+      nodes: [{
+        localKey: 'step', parentLocalKey: null, title: 'Practice',
+        blocks: [{ type: 'activity', payload: {
+          title: 'Read an interrupt register',
+          instructions: 'Follow these steps:\\n# This is an instruction, not a step',
+          expectedOutcome: 'A valid value.\\n## Still an outcome',
+          estimatedMinutes: 20,
+        } }],
+      }],
+    });
+    expect(markdown).toContain('Activity: Read an interrupt register');
+    expect(markdown).toContain('> # This is an instruction, not a step');
+    expect(markdown).toContain('> ## Still an outcome');
+    expect(markdown).toContain('Estimated time: 20 minutes');
+    expect(parseMarkdownOutline(markdown).nodes.map((n) => n.title)).toEqual(['Practice']);
+  });
+
   it('does not turn code-fence headings into curriculum steps', () => {
     const source = [
       '# Study',
