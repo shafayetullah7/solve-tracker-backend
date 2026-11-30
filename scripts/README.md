@@ -67,29 +67,33 @@ new learning changes:
 Obsolete `learning_image_assets` and filesystem cleanup tables are *not*
 part of the desired schema. Do not restore them or manually author snapshots.
 
-The workflow `.github/workflows/learning-generate-contracts.yml` invokes
-**pinned** `drizzle-kit@1.0.0-rc.5` via `pnpm db:generate`, generates
-`openapi.json` from NestJS and commits both outputs to this feature branch.
-The frontend workflow regenerates `backend.d.ts` from that same live
-NestJS OpenAPI definition on the matching backend branch.
+The consolidated migration has now been generated and committed using the
+pinned `drizzle-kit@1.0.0-rc.5`:
 
-If GitHub Actions is disabled, run the equivalent source generation locally:
+- `drizzle/20261130190001_learning-shared-media/migration.sql`
+- `drizzle/20261130190001_learning-shared-media/snapshot.json` (format 9)
+
+The NestJS-generated `openapi.json` and matching frontend
+`src/lib/api/generated/backend.d.ts` are also committed. Temporary
+auto-commit workflows used to create these outputs were removed after
+generation; future schema changes should use the normal explicit codegen
+process, not automated rewriting of migrations.
+
+To regenerate *after* subsequent schema or API changes:
 
 ```bash
-# From solve-tracker-backend, with a valid DATABASE_URL in .env
-pnpm install --frozen-lockfile
-pnpm db:generate --name=learning-shared-media
+# Backend checkout, with DATABASE_URL available for drizzle.config.ts
+pnpm db:generate --name=description-of-next-change
 pnpm api:export
 pnpm api:types
 ```
 
-`pnpm api:types` writes to the adjacent `solve-tracker-frontend` checkout.
-Generated migration SQL, its snapshot and both API artifacts must be committed
-before this refactor is considered finalized. Generation is not migration
-application; use the normal Drizzle migration command when deploying an
-empty database. For databases with existing schema migration records, dropping
-application data is not the same thing as clearing the Drizzle journal:
-reconcile or recreate the disposable database first.
+`pnpm api:types` writes to the adjacent frontend checkout. Commit and review
+both repositories' generated changes. Never edit generated Drizzle snapshots
+or OpenAPI TypeScript by hand. Generation does not apply migrations; use
+`pnpm db:migrate` against the intended database when deploying. A database
+with old migration records may need explicit journal reconciliation even if
+its application tables are empty.
 
 ## Learning images: Cloudinary/shared-media integration
 
@@ -98,10 +102,9 @@ endpoint and `media` table. Image blocks store `mediaId` and references
 are recorded in `learning_media_links`. No dedicated private filesystem
 or Sharp decoder is part of the active upload path.
 
-**Do not migrate until the generated consolidated migration and snapshot
-are committed.** Old SQL-only folders were removed based on the explicitly
-empty-database decision; Drizzle must generate their replacement from the
-current schema.
+The consolidated migration and matching Drizzle snapshot are committed.
+Apply migrations only to the intended database. Previously applied migration
+histories still require reconciliation, even if their tables are empty.
 
 ### Read-only checks (safe before DB changes)
 
