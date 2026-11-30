@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Param, Req, Res, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -7,47 +7,31 @@ import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
 import { learningError } from './learning.errors.js';
 import { learningErrorSchema } from './schemas/learning-guides.schema.js';
 import { LearningImagesService } from './learning-images.service.js';
-import { LearningImageDeletionService } from './learning-image-deletion.service.js';
 
 @ApiTags('Learning')
 @ApiResponse({ status: '4XX', standardSchema: learningErrorSchema })
 @UseGuards(AuthSecurityGuard, AccessGuard)
 @Controller('learning/guides')
 export class LearningImagesController {
-  constructor(
-    private readonly images: LearningImagesService,
-    private readonly deletion: LearningImageDeletionService,
-  ) {}
+  constructor(private readonly images: LearningImagesService) {}
 
-  @Delete(':guideId/images/:assetId')
-  @ApiResponse({ status: 200, description: 'Private image deleted after all references are removed' })
-  async delete(
-    @Req() req: AuthenticatedRequest,
-    @Param('guideId') guideId: string,
-    @Param('assetId') assetId: string,
-  ) {
-    if (!z.uuid().safeParse(guideId).success || !z.uuid().safeParse(assetId).success)
-      throw learningError(404, 'NOT_FOUND', 'Image was not found.');
-    return this.deletion.deleteOwned(req.auth.user.id, guideId, assetId);
-  }
-
-  @Get(':guideId/images/:assetId')
-  @ApiResponse({ status: 200, description: 'Private raster image bytes (not a public URL)' })
+  // Keep the former image URL shape for callers, but resolve a shared media ID
+  // rather than an obsolete filesystem asset ID. Cloudinary delivery URLs are
+  // public under the existing shared-media contract; this is not a private
+  // proxy, and private imagery requires a separately designed signed delivery.
+  @Get(':guideId/images/:mediaId')
+  @ApiResponse({ status: 302, description: 'Redirect to referenced Cloudinary image' })
   async get(
     @Req() req: AuthenticatedRequest,
     @Param('guideId') guideId: string,
-    @Param('assetId') assetId: string,
+    @Param('mediaId') mediaId: string,
     @Res() res: Response,
   ) {
-    if (!z.uuid().safeParse(guideId).success || !z.uuid().safeParse(assetId).success)
+    if (!z.uuid().safeParse(guideId).success || !z.uuid().safeParse(mediaId).success)
       throw learningError(404, 'NOT_FOUND', 'Image was not found.');
-    const { bytes, mimeType } = await this.images.readOwned(req.auth.user.id, guideId, assetId);
-    res.setHeader('Content-Type', mimeType);
-    res.setHeader('Content-Length', String(bytes.byteLength));
-    res.setHeader('Content-Disposition', 'inline');
+    const url = await this.images.deliveryUrlOwned(req.auth.user.id, guideId, mediaId);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    res.send(bytes);
+    res.redirect(302, url);
   }
 }
