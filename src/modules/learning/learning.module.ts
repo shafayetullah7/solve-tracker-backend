@@ -4,6 +4,8 @@ import { AuthModule } from '../auth/auth.module.js';
 import { AssessmentsModule } from '../assessments/assessments.module.js';
 import { ProblemsModule } from '../problems/problems.module.js';
 import { LearningImagesController } from './learning-images.controller.js';
+import { LearningImageUploadsController } from './learning-image-uploads.controller.js';
+import { LearningImageUploadGuard } from './learning-image-upload.guard.js';
 import { LEARNING_IMAGE_DECODER, DisabledLearningImageDecoder } from './learning-image-decoder.js';
 import { SharpLearningImageDecoder } from './learning-sharp-image-decoder.js';
 import { LearningImageIngestionService } from './learning-image-ingestion.service.js';
@@ -23,11 +25,12 @@ import { LearningRateLimitModule } from './learning-rate-limit.module.js';
 @Module({
   imports: [DatabaseModule, AuthModule, AssessmentsModule, ProblemsModule, LearningRateLimitModule],
   exports: [LearningRateLimitModule],
-  controllers: [LearningGuidesController, LearningPortabilityController, LearningActivityResponsesController, LearningImagesController],
+  controllers: [LearningGuidesController, LearningPortabilityController, LearningActivityResponsesController, LearningImagesController, LearningImageUploadsController],
   providers: [
     LearningActivityResponsesService,
     LearningImagesService,
     LearningImageIngestionService,
+    LearningImageUploadGuard,
     {
       provide: LEARNING_IMAGE_DECODER,
       useFactory: () => {
