@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service.js';
-import { learningActivityResponses, learningBlocks, learningEnrollments, learningGuides, learningNodes } from '../../database/schema/index.js';
+import { learningActivityResponseVersions, learningActivityResponses, learningBlocks, learningEnrollments, learningGuides, learningNodes } from '../../database/schema/index.js';
 import { learningError } from './learning.errors.js';
 import type { SaveActivityResponseInput } from './schemas/learning-activity-responses.schema.js';
 
@@ -55,6 +55,32 @@ export class LearningActivityResponsesService {
     };
   }
 
+  async history(ownerId: string, guideId: string, blockId: string) {
+    const activity = await this.ownedActivity(ownerId, guideId, blockId);
+    const [response] = await this.database.db.select({ id: learningActivityResponses.id })
+      .from(learningActivityResponses)
+      .where(and(
+        eq(learningActivityResponses.guideId, guideId),
+        eq(learningActivityResponses.nodeId, activity.nodeId),
+        eq(learningActivityResponses.activityId, activity.activityId),
+        eq(learningActivityResponses.enrollmentId, activity.enrollmentId),
+      ));
+    if (!response) return { items: [] };
+    const rows = await this.database.db.select({
+      revision: learningActivityResponseVersions.revision,
+      body: learningActivityResponseVersions.body,
+      savedAt: learningActivityResponseVersions.savedAt,
+    }).from(learningActivityResponseVersions)
+      .where(eq(learningActivityResponseVersions.responseId, response.id))
+      .orderBy(desc(learningActivityResponseVersions.revision))
+      .limit(50);
+    return { items: rows.map((row) => ({
+      revision: row.revision.toString(),
+      body: row.body,
+      savedAt: row.savedAt.toISOString(),
+    })) };
+  }
+
   async save(ownerId: string, guideId: string, blockId: string, input: SaveActivityResponseInput) {
     const activity = await this.ownedActivity(ownerId, guideId, blockId);
     const expected = BigInt(input.expectedRevision);
@@ -65,6 +91,10 @@ export class LearningActivityResponsesService {
           .onConflictDoNothing({
             target: [learningActivityResponses.enrollmentId, learningActivityResponses.nodeId, learningActivityResponses.activityId],
           }).returning();
+        if (inserted) await tx.insert(learningActivityResponseVersions).values({
+          responseId: inserted.id, revision: inserted.revision, body: inserted.body,
+          savedAt: inserted.updatedAt,
+        });
         return inserted;
       }
       const [updated] = await tx.update(learningActivityResponses)
@@ -76,6 +106,10 @@ export class LearningActivityResponsesService {
           eq(learningActivityResponses.enrollmentId, activity.enrollmentId),
           eq(learningActivityResponses.revision, expected),
         )).returning();
+      if (updated) await tx.insert(learningActivityResponseVersions).values({
+        responseId: updated.id, revision: updated.revision, body: updated.body,
+        savedAt: updated.updatedAt,
+      });
       return updated;
     });
     if (!record) throw learningError(409, 'LEARNING_REVISION_CONFLICT',
