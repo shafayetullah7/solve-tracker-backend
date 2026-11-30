@@ -36,6 +36,9 @@ import { learningProblemLinks } from './learning/learning-problem-links.table.js
 import { learningMediaLinks } from './learning/learning-media-links.table.js';
 import { learningImageAssets } from './learning/learning-image-assets.table.js';
 import { learningImageCleanupOutbox } from './learning/learning-image-cleanup-outbox.table.js';
+import { learningImportPreviews } from './learning/learning-import-previews.table.js';
+import { learningActivityResponses } from './learning/learning-activity-responses.table.js';
+import { learningActivityResponseVersions } from './learning/learning-activity-response-versions.table.js';
 
 const tables = {
   learningOperations,
@@ -54,6 +57,9 @@ const tables = {
   learningMediaLinks,
   learningImageAssets,
   learningImageCleanupOutbox,
+  learningImportPreviews,
+  learningActivityResponses,
+  learningActivityResponseVersions,
   platforms,
   users,
   authSessions,
