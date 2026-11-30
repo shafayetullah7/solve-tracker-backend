@@ -27,9 +27,9 @@ const sqlBodies = await Promise.all(files.filter(file => file.sql)
   .map(file => readFile(resolve(drizzleDir, file.name, 'migration.sql'), 'utf8')));
 const consolidatedSql = sqlBodies.join('\n');
 const missingRequiredChanges = [
-  [/CREATE TABLE\s+"learning_activity_responses"/i, 'learning_activity_responses'],
-  [/CREATE TABLE\s+"learning_activity_response_versions"/i, 'learning_activity_response_versions'],
-  [/CREATE TABLE\s+"learning_media_links"/i, 'learning_media_links'],
+  [/CREATE TABLE\s+(?:"public"\.)?"learning_activity_responses"/i, 'learning_activity_responses'],
+  [/CREATE TABLE\s+(?:"public"\.)?"learning_activity_response_versions"/i, 'learning_activity_response_versions'],
+  [/CREATE TABLE\s+(?:"public"\.)?"learning_media_links"/i, 'learning_media_links'],
   [/ADD VALUE(?: IF NOT EXISTS)? 'image'/i, 'learning block image enum'],
 ].filter(([pattern]) => !pattern.test(consolidatedSql)).map(([, name]) => name);
 
