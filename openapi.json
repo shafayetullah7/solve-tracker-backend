@@ -16008,6 +16008,65 @@
             "description": "Private image storage unavailable"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Learning"
+        ],
+        "operationId": "LearningImagesController_delete",
+        "description": "Delete an unreferenced guide-owned image. Rejects image blocks in active or soft-deleted steps; marks pending deletion to allow cleanup retries.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guideId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private image removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "deleted"
+                  ],
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not owned or not found"
+          },
+          "409": {
+            "description": "Image remains referenced by guide content"
+          },
+          "503": {
+            "description": "Storage cleanup unavailable; retry deletion"
+          }
+        }
       }
     },
     "/learning/guides/{guideId}/images": {
