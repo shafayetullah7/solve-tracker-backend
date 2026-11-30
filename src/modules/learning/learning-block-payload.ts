@@ -6,6 +6,7 @@ import {
 import { activityPayloadSchema } from './learning-activity-payload.js';
 import { diagramPayloadSchema } from './learning-diagram-payload.js';
 import { mathPayloadSchema } from './learning-math-payload.js';
+import { learningImageBlockPayloadSchema } from './learning-image-block-payload.js';
 import { prepareLinkableProblemUrl } from './learning-problem-link.validation.js';
 
 const bodyLimit = 64_000;
@@ -82,6 +83,9 @@ export function normalizeBlockPayload(type: LearningBlockType, payload: unknown)
   }
   if (type === learningBlockType.Diagram) {
     return diagramPayloadSchema.parse(payload);
+  }
+  if (type === learningBlockType.Image) {
+    return learningImageBlockPayloadSchema.parse(payload);
   }
   if (type === learningBlockType.Math) {
     return mathPayloadSchema.parse(payload);
