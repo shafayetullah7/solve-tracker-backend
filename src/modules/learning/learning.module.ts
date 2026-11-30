@@ -6,6 +6,8 @@ import { ProblemsModule } from '../problems/problems.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { LearningImagesController } from './learning-images.controller.js';
 import { LearningImagesService } from './learning-images.service.js';
+import { LearningChecklistProgressController } from './learning-checklist-progress.controller.js';
+import { LearningChecklistProgressService } from './learning-checklist-progress.service.js';
 import { LearningNotesController } from './learning-notes.controller.js';
 import { LearningNotesService } from './learning-notes.service.js';
 import { LearningActivityResponsesController } from './learning-activity-responses.controller.js';
@@ -22,8 +24,9 @@ import { LearningRateLimitModule } from './learning-rate-limit.module.js';
 @Module({
   imports: [DatabaseModule, AuthModule, AssessmentsModule, ProblemsModule, MediaModule, LearningRateLimitModule],
   exports: [LearningRateLimitModule],
-  controllers: [LearningNotesController, LearningGuidesController, LearningPortabilityController, LearningActivityResponsesController, LearningImagesController],
+  controllers: [LearningChecklistProgressController, LearningNotesController, LearningGuidesController, LearningPortabilityController, LearningActivityResponsesController, LearningImagesController],
   providers: [
+    LearningChecklistProgressService,
     LearningNotesService,
     LearningActivityResponsesService,
     LearningImagesService,
