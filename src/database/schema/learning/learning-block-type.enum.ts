@@ -12,6 +12,7 @@ export const learningBlockType = {
   Math: 'math',
   Diagram: 'diagram',
   Activity: 'activity',
+  Image: 'image',
 } as const;
 
 export const LEARNING_BLOCK_TYPES = [
@@ -25,6 +26,7 @@ export const LEARNING_BLOCK_TYPES = [
   learningBlockType.Math,
   learningBlockType.Diagram,
   learningBlockType.Activity,
+  learningBlockType.Image,
 ] as const;
 
 export type LearningBlockType = (typeof LEARNING_BLOCK_TYPES)[number];
