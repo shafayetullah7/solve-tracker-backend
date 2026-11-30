@@ -3,6 +3,8 @@ import { DatabaseModule } from '../../database/database.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { AssessmentsModule } from '../assessments/assessments.module.js';
 import { ProblemsModule } from '../problems/problems.module.js';
+import { LearningActivityResponsesController } from './learning-activity-responses.controller.js';
+import { LearningActivityResponsesService } from './learning-activity-responses.service.js';
 import { LearningGuidesController } from './learning-guides.controller.js';
 import { LearningGuidesRepository } from './learning-guides.repository.js';
 import { LearningGuideMutationsRepository } from './learning-guide-mutations.repository.js';
@@ -15,8 +17,9 @@ import { LearningRateLimitModule } from './learning-rate-limit.module.js';
 @Module({
   imports: [DatabaseModule, AuthModule, AssessmentsModule, ProblemsModule, LearningRateLimitModule],
   exports: [LearningRateLimitModule],
-  controllers: [LearningGuidesController, LearningPortabilityController],
+  controllers: [LearningGuidesController, LearningPortabilityController, LearningActivityResponsesController],
   providers: [
+    LearningActivityResponsesService,
     LearningGuidesRepository,
     LearningGuidesService,
     LearningGuideMutationsRepository,
