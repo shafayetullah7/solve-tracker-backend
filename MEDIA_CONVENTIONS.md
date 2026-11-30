@@ -146,9 +146,10 @@ Every read/link/unlink/delete must verify **`media.user_id === session.user.id`*
 ## 5. Orphan cleanup
 
 - **Never** list or return **`usage_count = 0`** media in gallery (or any user-facing library).
-- Background job (interval TBD): select `media` where **`usage_count = 0`** and `created_at < now() - grace_period`.
+- Background job (interval TBD): select `media` where **`usage_count = 0`**, `created_at < now() - grace_period`, **and no `learning_media_links` references exist**. The two-slot counter does not represent study-guide usage.
 - Delete object in **Cloudinary**, then delete `media` row.
-- Use `created_at` (and a fixed grace interval in the job) for orphans with `usage_count = 0`.
+- Use `created_at` (and a fixed grace interval in the job) for candidates with `usage_count = 0`, and recheck reference eligibility under an appropriate database lock before provider deletion.
+- Do not destroy a Cloudinary object until every active and recoverable learning-block reference is gone. The database FK alone cannot prevent a provider object being deleted before the database row.
 
 ---
 
@@ -191,7 +192,7 @@ When OpenAPI lands, add `profile.api.ts` / `media.api.ts` under `src/lib/api/mod
 
 ## 9. Review checklist
 
-- [ ] New image feature creates or references a **`media` row** and uses slot/count rules above.
+- [ ] New image feature creates or references a **`media` row** and uses slot/count rules above; learning links are separate from the 0–2 gallery/avatar counter.
 - [ ] Multi-step link/unlink is **transactional** with row lock on `media`.
 - [ ] Gallery queries filter **`usage_count > 0`**.
 - [ ] Gallery remove blocked when media is the active profile photo with **count 1**.
