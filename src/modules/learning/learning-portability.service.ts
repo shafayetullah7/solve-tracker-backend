@@ -58,7 +58,7 @@ export class LearningPortabilityService {
           schemaVersion: row.schemaVersion,
         });
         if (response.type === learningBlockType.Image) {
-          // Portable v1 cannot package private image bytes or remap asset IDs.
+          // Portable v1 cannot package Cloudinary image files or remap media IDs.
           throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
             'Image assets cannot yet be exported or copied to another guide.');
         }
