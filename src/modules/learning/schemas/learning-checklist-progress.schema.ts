@@ -11,4 +11,9 @@ export const setChecklistItemSchema = z.strictObject({
   expectedContentRevision: z.string().regex(/^[1-9][0-9]*$/),
 });
 
+export const checklistItemUpdateReceiptSchema = z.strictObject({
+  itemId: z.string().min(1).max(64),
+  complete: z.boolean(),
+});
+
 export type SetChecklistItemInput = z.infer<typeof setChecklistItemSchema>;
