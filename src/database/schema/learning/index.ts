@@ -18,3 +18,4 @@ export * from './learning-operations.table.js';
 export * from './learning-blocks.table.js';
 export * from './learning-node-progress.table.js';
 export * from './learning-import-previews.table.js';
+export * from './learning-activity-responses.table.js';
