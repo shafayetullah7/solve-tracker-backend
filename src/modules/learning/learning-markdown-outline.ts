@@ -146,6 +146,12 @@ export function outlineToPortable(title: string, nodes: OutlineNode[]) {
   };
 }
 
+// Diagram labels may contain literal escaped newlines as well as actual line breaks.
+// Flatten both so embedded heading syntax stays within its Markdown list item.
+function flattenDiagramLabel(value: string): string {
+  return value.replace(/\\n/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 export function portableToMarkdown(guide: {
   title: string;
   nodes: readonly {
@@ -189,17 +195,17 @@ export function portableToMarkdown(guide: {
           Array.isArray(block.payload.nodes) && Array.isArray(block.payload.edges)) {
         // Markdown is intentionally lossy for diagrams. Preserve a readable
         // description of the graph without constructing executable Mermaid/SVG.
-        lines.push('Diagram: ' + block.payload.title.replace(/\s+/g, ' ').trim(), '');
+        lines.push('Diagram: ' + flattenDiagramLabel(block.payload.title), '');
         for (const node of block.payload.nodes) {
           if (node && typeof node === 'object' && 'id' in node && 'label' in node &&
               typeof node.id === 'string' && typeof node.label === 'string') {
-            lines.push('- Node ' + node.id + ': ' + node.label.replace(/\s+/g, ' ').trim());
+            lines.push('- Node ' + node.id + ': ' + flattenDiagramLabel(node.label));
           }
         }
         for (const edge of block.payload.edges) {
           if (edge && typeof edge === 'object' && 'from' in edge && 'to' in edge &&
               typeof edge.from === 'string' && typeof edge.to === 'string') {
-            const label = 'label' in edge && typeof edge.label === 'string' ? ' (' + edge.label.replace(/\s+/g, ' ').trim() + ')' : '';
+            const label = 'label' in edge && typeof edge.label === 'string' ? ' (' + flattenDiagramLabel(edge.label) + ')' : '';
             lines.push('- Connection: ' + edge.from + ' -> ' + edge.to + label);
           }
         }
