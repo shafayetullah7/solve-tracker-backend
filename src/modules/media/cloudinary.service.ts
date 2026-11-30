@@ -38,7 +38,6 @@ export class CloudinaryService {
   async uploadImage(
     buffer: Buffer,
     folder: string,
-    deliveryType: 'upload' | 'authenticated' = 'upload',
   ): Promise<CloudinaryUploadResult> {
     this.ensureConfigured();
     return new Promise((resolve, reject) => {
@@ -46,7 +45,6 @@ export class CloudinaryService {
         {
           folder,
           resource_type: 'image',
-          type: deliveryType,
           overwrite: false,
         },
         (error, result: UploadApiResponse | undefined) => {
@@ -67,21 +65,8 @@ export class CloudinaryService {
     });
   }
 
-  /** Time-limited Cloudinary API URL, only valid for authenticated assets.
-   * Do not use public signed CDN URLs for private learning images.
-   */
-  authenticatedDownloadUrl(publicId: string, format: string): string {
+  async destroyImage(publicId: string): Promise<void> {
     this.ensureConfigured();
-    return cloudinary.utils.private_download_url(publicId, format, {
-      resource_type: 'image',
-      type: 'authenticated',
-      expires_at: Math.floor(Date.now() / 1000) + 60,
-      attachment: false,
-    });
-  }
-
-  async destroyImage(publicId: string, deliveryType: 'upload' | 'authenticated' = 'upload'): Promise<void> {
-    this.ensureConfigured();
-    await cloudinary.uploader.destroy(publicId, { resource_type: 'image', type: deliveryType });
+    await cloudinary.uploader.destroy(publicId, { resource_type: 'image' });
   }
 }
