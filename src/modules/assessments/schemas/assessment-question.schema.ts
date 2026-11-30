@@ -83,3 +83,27 @@ export const ownerQuestionSchema = z.strictObject({
   gradingConfig: z.record(z.string(), z.unknown()),
   points: z.number().int().positive(),
 });
+
+export const replaceDraftQuestionsSchema = z.strictObject({
+  operationId: z.uuid(),
+  expectedFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+  questions: z.array(addQuestionSchema).max(100).superRefine((questions, ctx) => {
+    for (const [index, question] of questions.entries()) {
+      if (question.kind !== 'single_choice' && question.kind !== 'multiple_choice') continue;
+      const optionIds = question.prompt.options.map(option => option.id);
+      if (new Set(optionIds).size !== optionIds.length) ctx.addIssue({
+        code: 'custom', path: [index, 'prompt', 'options'],
+        message: 'Option IDs must be unique.',
+      });
+      const valid = new Set(optionIds);
+      const answers = question.kind === 'single_choice'
+        ? [question.gradingConfig.correctOptionId] : question.gradingConfig.correctOptionIds;
+      if (answers.some(id => !valid.has(id)) || new Set(answers).size !== answers.length)
+        ctx.addIssue({
+          code: 'custom', path: [index, 'gradingConfig'],
+          message: 'Correct answers must refer to distinct prompt options.',
+        });
+    }
+  }),
+});
+export type ReplaceDraftQuestionsInput = z.infer<typeof replaceDraftQuestionsSchema>;
