@@ -34,6 +34,17 @@ describe('normalizeBlockPayload', () => {
     })).toThrow();
   });
 
+  it('stores math source exactly and rejects unknown authored fields', () => {
+    const math = { mode: 'display', source: String.raw`\\frac{a}{b} = c`, caption: 'Ratio' };
+    expect(normalizeBlockPayload(learningBlockType.Math, math)).toEqual(math);
+    expect(() => normalizeBlockPayload(learningBlockType.Math, {
+      ...math, html: '<script>bad</script>',
+    })).toThrow();
+    expect(() => normalizeBlockPayload(learningBlockType.Math, {
+      mode: 'display', source: '  ',
+    })).toThrow();
+  });
+
   it('normalizes problem payload from author URL', () => {
     const normalized = normalizeBlockPayload(learningBlockType.Problem, {
       url: 'https://leetcode.com/problems/two-sum/',
