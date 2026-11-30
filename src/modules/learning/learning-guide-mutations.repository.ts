@@ -11,6 +11,7 @@ import {
   learningAssessmentLinks,
   learningProblemLinks,
   learningNodeProgress,
+  learningActivityResponses,
   type LearningGuide,
 } from '../../database/schema/index.js';
 import { learningError } from './learning.errors.js';
@@ -511,6 +512,34 @@ export class LearningGuideMutationsRepository {
         throw learningError(409, 'LEARNING_REVISION_CONFLICT', 'Node content changed.');
       if (input.blocks.length > MAX_BLOCKS_PER_NODE)
         throw learningError(409, 'LEARNING_BLOCK_LIMIT', 'Block limit reached.');
+      // Do not detach a learner's private drafts by removing or reidentifying
+      // an activity during an author content replacement. The learner must
+      // explicitly delete the response (including history) first.
+      const existingActivityBlocks = await tx.select({ payload: learningBlocks.payload })
+        .from(learningBlocks).where(and(
+          eq(learningBlocks.guideId, guideId),
+          eq(learningBlocks.nodeId, nodeId),
+          eq(learningBlocks.type, learningBlockType.Activity),
+        ));
+      const retainedIds = new Set(input.blocks.flatMap((block) =>
+        block.type === learningBlockType.Activity && block.payload.activityId
+          ? [block.payload.activityId] : [],
+      ));
+      const removedIds = existingActivityBlocks.flatMap(({ payload }) => {
+        const id = (payload as { activityId?: unknown }).activityId;
+        return typeof id === 'string' && !retainedIds.has(id) ? [id] : [];
+      });
+      if (removedIds.length) {
+        const [response] = await tx.select({ id: learningActivityResponses.id })
+          .from(learningActivityResponses)
+          .where(and(
+            eq(learningActivityResponses.guideId, guideId),
+            eq(learningActivityResponses.nodeId, nodeId),
+            inArray(learningActivityResponses.activityId, removedIds),
+          )).limit(1);
+        if (response) throw learningError(409, 'LEARNING_ACTIVITY_RESPONSE_EXISTS',
+          'This activity has saved learner work. Delete the private response before removing or replacing the activity.');
+      }
       await tx.delete(learningBlocks).where(and(
         eq(learningBlocks.guideId, guideId),
         eq(learningBlocks.nodeId, nodeId),
