@@ -30,6 +30,10 @@ export class MediaService {
     );
   }
 
+  authenticatedDownloadUrl(publicId: string, extension: string): string {
+    return this.cloudinary.authenticatedDownloadUrl(publicId, extension);
+  }
+
   async findOwnedRecord(userId: string, mediaId: string) {
     return this.repo.findOwned(userId, mediaId);
   }
