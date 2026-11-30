@@ -14,7 +14,7 @@ export const saveActivityResponseSchema = z.strictObject({
 export const activityResponseSchema = z.strictObject({
   blockId: z.uuid(),
   body: z.string(),
-  revision: revisionSchema,
+  revision: z.union([z.literal('0'), revisionSchema]),
   updatedAt: z.iso.datetime().nullable(),
 });
 
