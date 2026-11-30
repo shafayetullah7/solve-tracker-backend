@@ -65,7 +65,17 @@ const portableNodeSchema = z.strictObject({
   title: z.string().min(1).max(200),
   required: z.boolean(),
   completionMode: z.enum(WRITABLE_LEARNING_NODE_COMPLETION_MODES),
-  blocks: z.array(portableBlockSchema).max(200),
+  blocks: z.array(portableBlockSchema).max(200).superRefine((blocks, ctx) => {
+    const seen = new Set<string>();
+    for (const [index, block] of blocks.entries()) {
+      if (block.type !== learningBlockType.Activity || !block.payload.activityId) continue;
+      if (seen.has(block.payload.activityId)) ctx.addIssue({
+        code: 'custom', path: [index, 'payload', 'activityId'],
+        message: 'Activity IDs must be unique within a step.',
+      });
+      seen.add(block.payload.activityId);
+    }
+  }),
 });
 
 export const portableGuideSchema = z.strictObject({
