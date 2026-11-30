@@ -205,6 +205,26 @@ export function portableToMarkdown(guide: {
         }
         lines.push('');
       }
+      if (block.type === learningBlockType.Activity &&
+          typeof block.payload.title === 'string' &&
+          typeof block.payload.instructions === 'string') {
+        // Portable JSON retains the typed activity; Markdown is a readable,
+        // intentionally lossy representation, not an executable assignment.
+        const flatTitle = block.payload.title.replace(/\s+/g, ' ').trim();
+        lines.push('Activity: ' + flatTitle, '');
+        for (const line of block.payload.instructions.split('\n')) {
+          // Prefix every line, including user-authored heading syntax, so
+          // Markdown reimport cannot manufacture extra curriculum nodes.
+          lines.push('> ' + line);
+        }
+        if (typeof block.payload.expectedOutcome === 'string' && block.payload.expectedOutcome) {
+          lines.push('', 'Expected outcome:');
+          for (const line of block.payload.expectedOutcome.split('\n')) lines.push('> ' + line);
+        }
+        if (typeof block.payload.estimatedMinutes === 'number')
+          lines.push('', 'Estimated time: ' + block.payload.estimatedMinutes + ' minutes');
+        lines.push('');
+      }
       if (block.type === learningBlockType.Math && typeof block.payload.source === 'string') {
         // Markdown import is currently lossy for typed math. Preserve the
         // TeX source in a readable fenced block rather than silently omitting it.
