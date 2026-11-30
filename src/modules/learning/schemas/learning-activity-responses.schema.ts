@@ -19,3 +19,11 @@ export const activityResponseSchema = z.strictObject({
 });
 
 export type SaveActivityResponseInput = z.infer<typeof saveActivityResponseSchema>;
+
+export const activityResponseHistorySchema = z.strictObject({
+  items: z.array(z.strictObject({
+    revision: revisionSchema,
+    body: z.string(),
+    savedAt: z.iso.datetime(),
+  })),
+});
