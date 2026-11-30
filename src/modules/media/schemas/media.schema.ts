@@ -5,6 +5,9 @@ export const mediaUploadResponseSchema = z.strictObject({
   url: z.url(),
 });
 
+/** Resolve owned uploaded images for previews without exposing Cloudinary keys. */
+export const mediaLookupResponseSchema = mediaUploadResponseSchema;
+
 export const errorSchema = z.object({
   statusCode: z.number(),
   code: z.string(),
