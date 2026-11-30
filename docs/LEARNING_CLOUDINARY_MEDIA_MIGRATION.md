@@ -116,3 +116,26 @@ The `learning_media_links` migration is authored but migration registration
 and DB integration must be verified. Existing older `assetId` payloads and
 local `learning_image_assets` need an explicit non-destructive migration or
 compatibility path before production use.
+
+## Shared upload preview (implemented)
+
+The existing `POST /media` returns `{ id, url }`. The new authenticated
+`GET /media/:mediaId` checks `media.user_id` against the authenticated
+user and returns the same `{ id, url }` shape for an image. An unlinked
+upload can therefore be previewed in the study-guide editor without adding
+it to the gallery or creating a second upload endpoint.
+
+The editor should upload through `POST /media`, retain `id`, show its
+returned `url`, and save image block payload `{ mediaId: id, altText, caption? }`.
+On reopening the editor, it can resolve a previously uploaded image through
+`GET /media/:mediaId`. Final published lesson image delivery may use the
+existing `GET /learning/guides/:guideId/images/:mediaId` link check.
+
+Unlinked uploads remain eligible for the existing orphan cleanup convention;
+referenced images must be excluded from cleanup by the
+`learning_media_links` FK/usage check. Do not delete provider objects first
+while the corresponding media row is still referenced.
+
+**This is normal public Cloudinary delivery.** The authenticated lookup
+prevents cross-account metadata access, but the returned Cloudinary URL is
+public to anyone who knows it. This is intentional for the current scope.
