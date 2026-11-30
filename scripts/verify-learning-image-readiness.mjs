@@ -27,6 +27,7 @@ const migrations = [
   'drizzle/20261130240000_learning_image_blocks/migration.sql',
   'drizzle/20261130250000_learning_image_deletion/migration.sql',
   'drizzle/20261130260000_learning_image_cleanup_outbox/migration.sql',
+  'drizzle/20261130270000_learning_image_upload_idempotency/migration.sql',
 ];
 for (const path of migrations) {
   try {
