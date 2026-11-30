@@ -96,6 +96,37 @@ try {
   );
   verify(result.rowCount === 1, 'Previously referenced media is removable after hard deletion');
 
+  // Account erasure must detach guide media links before cascading media
+  // removal. The auth service explicitly deletes learning guides first.
+  const accountMedia = randomUUID();
+  const accountNode = randomUUID();
+  const accountBlock = randomUUID();
+  await client.query(
+    'INSERT INTO learning_nodes (id, guide_id, title, position) VALUES ($1, $2, $3, 0)',
+    [accountNode, guideId, 'Account erase image'],
+  );
+  await client.query(
+    `INSERT INTO media
+      (id, user_id, usage_count, provider, public_id, resource_type, extension, meta)
+     VALUES ($1, $2, 0, 'cloudinary', $3, 'webp', $4::jsonb)`,
+    [accountMedia, owner, `users/${owner}/erase`, JSON.stringify({ bytes: 12, width: 1, height: 1 })],
+  );
+  await client.query(
+    `INSERT INTO learning_blocks (id, guide_id, node_id, position, type, payload)
+     VALUES ($1, $2, $3, 0, 'image', $4::jsonb)`,
+    [accountBlock, guideId, accountNode, JSON.stringify({ mediaId: accountMedia, altText: 'Erase image' })],
+  );
+  await client.query(
+    'INSERT INTO learning_media_links (block_id, guide_id, media_id) VALUES ($1, $2, $3)',
+    [accountBlock, guideId, accountMedia],
+  );
+  await client.query('DELETE FROM learning_guides WHERE owner_id = $1', [owner]);
+  await client.query('DELETE FROM users WHERE id = $1', [owner]);
+  const { rows: erased } = await client.query(
+    'SELECT count(*)::int AS total FROM media WHERE id = $1', [accountMedia],
+  );
+  verify(erased[0].total === 0, 'Account erasure clears linked media without FK conflict');
+
   console.log(JSON.stringify({ passed: true, checks: checked, database: 'dedicated _test (rolled back)' }));
 } finally {
   await client.query('ROLLBACK').catch(() => undefined);
