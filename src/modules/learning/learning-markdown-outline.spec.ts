@@ -78,6 +78,22 @@ describe('parseMarkdownOutline', () => {
     expect(parsed.nodes).toHaveLength(1);
     expect(parsed.nodes[0]?.blocks).toEqual([{ type: 'code', payload: { language: 'markdown', body: code } }]);
   });
+  it('exports mathematical TeX without losing its source or changing the curriculum tree', () => {
+    const tex = String.raw`\\frac{a}{b} = x^2`;
+    const markdown = portableToMarkdown({
+      title: 'Math lessons',
+      nodes: [{
+        localKey: 'math-step', parentLocalKey: null, title: 'Equations',
+        blocks: [{ type: 'math', payload: { mode: 'display', source: tex, caption: 'Ratio' } }],
+      }],
+    });
+    expect(markdown).toContain('Equation: Ratio');
+    expect(markdown).toContain('tex');
+    const parsed = parseMarkdownOutline(markdown);
+    expect(parsed.nodes).toHaveLength(1);
+    expect(parsed.nodes[0]?.blocks.some((block) => block.type === 'code' && block.payload.body === tex)).toBe(true);
+  });
+
   it('does not turn code-fence headings into curriculum steps', () => {
     const source = [
       '# Study',
