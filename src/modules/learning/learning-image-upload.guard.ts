@@ -13,10 +13,11 @@ export class LearningImageUploadGuard implements CanActivate {
   private readonly attempts = new Map<string, { count: number; until: number }>();
 
   canActivate(context: ExecutionContext): boolean {
-    if (process.env.LEARNING_IMAGE_UPLOAD_ENABLED !== 'true' ||
-      process.env.LEARNING_IMAGE_DECODER !== 'sharp') {
-      throw learningError(404, 'NOT_FOUND', 'Image upload is unavailable.');
-    }
+    // Legacy guide-specific uploads write to the local filesystem and bypass
+    // the shared Cloudinary-backed media contract. Keep this endpoint disabled
+    // even if obsolete deployment flags are accidentally enabled. A new
+    // shared-media linking flow must replace it before uploads are released.
+    throw learningError(404, 'NOT_FOUND', 'Image upload is unavailable.');
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const res = context.switchToHttp().getResponse<Response>();
     const owner = req.auth?.user?.id;
