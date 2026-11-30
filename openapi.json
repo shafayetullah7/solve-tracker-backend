@@ -11391,7 +11391,8 @@
                               "callout",
                               "math",
                               "diagram",
-                              "activity"
+                              "activity",
+                              "image"
                             ]
                           },
                           "payload": {
@@ -11952,6 +11953,45 @@
                               "required": [
                                 "title",
                                 "instructions"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "payload"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "image"
+                              ]
+                            },
+                            "payload": {
+                              "type": "object",
+                              "properties": {
+                                "assetId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "altText": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                },
+                                "caption": {
+                                  "type": "string",
+                                  "maxLength": 500
+                                }
+                              },
+                              "required": [
+                                "assetId",
+                                "altText"
                               ],
                               "additionalProperties": false
                             }
