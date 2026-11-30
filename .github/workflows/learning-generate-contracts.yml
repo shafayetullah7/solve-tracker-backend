@@ -28,6 +28,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/learning_refactor_test
       NODE_ENV: test
+      HOST: 127.0.0.1
+      PORT: '3000'
       FRONTEND_ORIGIN: http://localhost:3001
       JWT_ACCESS_SECRET: acceptance-only-access-key-never-for-production
       JWT_REFRESH_SECRET: acceptance-only-refresh-key-never-for-production
