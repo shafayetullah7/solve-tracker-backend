@@ -33,9 +33,11 @@ import { LearningRateLimitModule } from './learning-rate-limit.module.js';
       useFactory: () => {
         // Explicit opt-in only. The Sharp dependency and native binaries must
         // be pinned and installed before this setting is enabled.
-        return process.env.LEARNING_IMAGE_DECODER === 'sharp'
-          ? new SharpLearningImageDecoder()
-          : new DisabledLearningImageDecoder();
+        if (process.env.LEARNING_IMAGE_DECODER === 'sharp') {
+          SharpLearningImageDecoder.assertAvailable();
+          return new SharpLearningImageDecoder();
+        }
+        return new DisabledLearningImageDecoder();
       },
     },
     LearningPrivateImageStore,
