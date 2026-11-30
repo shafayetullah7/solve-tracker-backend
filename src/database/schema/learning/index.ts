@@ -21,3 +21,4 @@ export * from './learning-import-previews.table.js';
 export * from './learning-activity-responses.table.js';
 export * from './learning-activity-response-versions.table.js';
 export * from './learning-image-assets.table.js';
+export * from './learning-image-cleanup-outbox.table.js';
