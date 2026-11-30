@@ -85,6 +85,7 @@ try {
   const constraintNames = new Set(constraints.rows.map(row => row.conname));
   for (const name of [
     'learning_image_assets_request_pair_check',
+    'learning_image_assets_request_hash_check',
     'learning_image_cleanup_outbox_key_check',
     'learning_image_cleanup_outbox_attempts_check',
   ]) missing(constraintNames.has(name), `Missing constraint ${name}`);
