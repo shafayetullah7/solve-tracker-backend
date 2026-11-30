@@ -1,0 +1,28 @@
+name: Drizzle checklist migration preview
+on:
+  push:
+    branches: [feature/learning-experience]
+    paths:
+      - .github/workflows/learning-checklist-generate-preview.yml
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global pnpm@12.18.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate --name=learning-checklist-progress
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/learning_refactor_test
+      - run: pnpm db:check
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/learning_refactor_test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checklist-migration
+          path: drizzle/
