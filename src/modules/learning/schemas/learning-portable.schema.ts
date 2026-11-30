@@ -3,6 +3,7 @@ import {
   WRITABLE_LEARNING_IMPORT_SOURCE_KINDS,
   learningImportSourceKind,
 } from '../../../database/schema/learning/learning-import-source-kind.enum.js';
+import { diagramPayloadSchema } from '../learning-diagram-payload.js';
 import { mathPayloadSchema } from '../learning-math-payload.js';
 import { learningBlockType } from '../../../database/schema/learning/learning-block-type.enum.js';
 import { WRITABLE_LEARNING_NODE_COMPLETION_MODES } from '../../../database/schema/learning/learning-node-completion-mode.enum.js';
@@ -29,6 +30,10 @@ const portableBlockSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal(learningBlockType.Math),
     payload: mathPayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal(learningBlockType.Diagram),
+    payload: diagramPayloadSchema,
   }),
   z.strictObject({
     type: z.literal(learningBlockType.Checklist),
