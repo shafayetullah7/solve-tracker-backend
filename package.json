@@ -35,6 +35,8 @@
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "learning:images:readiness": "node scripts/verify-learning-image-readiness.mjs",
+    "learning:images:check-migrations": "node scripts/verify-learning-image-migration-sources.mjs",
+    "learning:images:check-native": "node scripts/verify-learning-image-native.mjs",
     "learning:images:inspect-schema": "node scripts/inspect-learning-image-schema.mjs",
     "learning:images:audit": "node scripts/reconcile-learning-images.mjs",
     "learning:images:retry-pending": "node scripts/reconcile-learning-images.mjs --retry-pending",
