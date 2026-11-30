@@ -60,6 +60,11 @@ const expectedFormat: Record<LearningImageMimeType, string> = {
 export class SharpLearningImageDecoder implements LearningImageDecoder {
   constructor(private readonly factory?: SharpFactory) {}
 
+  /** Fail at application startup when explicitly enabled without Sharp installed. */
+  static assertAvailable(): void {
+    loadSharp();
+  }
+
   async decodeAndReencode(
     input: Uint8Array,
     declaredMime: string,
