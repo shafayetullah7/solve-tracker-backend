@@ -35,6 +35,7 @@ import { learningAssessmentLinks } from './learning/learning-assessment-links.ta
 import { learningProblemLinks } from './learning/learning-problem-links.table.js';
 import { learningMediaLinks } from './learning/learning-media-links.table.js';
 import { learningImportPreviews } from './learning/learning-import-previews.table.js';
+import { learningChecklistProgress } from './learning/learning-checklist-progress.table.js';
 import { learningNotes } from './learning/learning-notes.table.js';
 import { learningActivityResponses } from './learning/learning-activity-responses.table.js';
 import { learningActivityResponseVersions } from './learning/learning-activity-response-versions.table.js';
@@ -55,6 +56,7 @@ const tables = {
   learningProblemLinks,
   learningMediaLinks,
   learningImportPreviews,
+  learningChecklistProgress,
   learningNotes,
   learningActivityResponses,
   learningActivityResponseVersions,
