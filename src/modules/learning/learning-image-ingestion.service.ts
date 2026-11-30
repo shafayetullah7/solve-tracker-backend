@@ -1,0 +1,109 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, count, eq, isNull } from 'drizzle-orm';
+import { UserLockRepository } from '../../database/user-lock.repository.js';
+import { learningGuides, learningImageAssets } from '../../database/schema/index.js';
+import { learningError } from './learning.errors.js';
+import {
+  LEARNING_IMAGE_MAX_BYTES,
+  learningImageMetadataSchema,
+  validateLearningImageHeader,
+} from './learning-image-policy.js';
+import {
+  LEARNING_IMAGE_DECODER, type LearningImageDecoder,
+} from './learning-image-decoder.js';
+import { LearningPrivateImageStore } from './learning-private-image-store.js';
+
+const MAX_IMAGES_PER_GUIDE = 100;
+
+@Injectable()
+export class LearningImageIngestionService {
+  constructor(
+    private readonly accounts: UserLockRepository,
+    private readonly storage: LearningPrivateImageStore,
+    @Inject(LEARNING_IMAGE_DECODER) private readonly decoder: LearningImageDecoder,
+  ) {}
+
+  /**
+   * Internal ingestion orchestration. Deliberately NOT attached to an HTTP
+   * endpoint until a vetted resource-bounded decoder is configured.
+   *
+   * Storage writes occur inside the guide owner's transaction lock; if the
+   * database insert fails, remove the newly written file before releasing it.
+   * Provider cleanup failure remains an operational reconciliation concern.
+   */
+  async ingestOwned(
+    ownerId: string, guideId: string,
+    input: Uint8Array, declaredMime: string, altText: string,
+  ) {
+    if (input.byteLength === 0 || input.byteLength > LEARNING_IMAGE_MAX_BYTES)
+      throw learningError(400, 'VALIDATION_ERROR', 'Image is empty or exceeds 5 MiB.');
+    const trimmedAlt = altText.trim();
+    if (!trimmedAlt || trimmedAlt.length > 500)
+      throw learningError(400, 'VALIDATION_ERROR', 'Image needs descriptive alternative text.');
+
+    // Decode before acquiring the user lock; reject malformed or oversized
+    // images before any provider storage or database mutation.
+    let decoded: Awaited<ReturnType<LearningImageDecoder['decodeAndReencode']>>;
+    try {
+      validateLearningImageHeader(input, declaredMime);
+      decoded = await this.decoder.decodeAndReencode(input, declaredMime);
+      validateLearningImageHeader(decoded.bytes, decoded.mimeType);
+      if (decoded.mimeType !== declaredMime)
+        throw new Error('Output MIME mismatch');
+      if (!Number.isInteger(decoded.width) || !Number.isInteger(decoded.height) ||
+        decoded.width < 1 || decoded.height < 1 ||
+        decoded.width > 8192 || decoded.height > 8192)
+        throw new Error('Unsupported decoded dimensions');
+    } catch {
+      throw learningError(400, 'VALIDATION_ERROR', 'Invalid or unsupported image data.');
+    }
+
+    const receipt = await this.accounts.withLockedUser(ownerId, async (tx) => {
+      const [guide] = await tx.select({ id: learningGuides.id })
+        .from(learningGuides).where(and(
+          eq(learningGuides.id, guideId),
+          eq(learningGuides.ownerId, ownerId),
+          isNull(learningGuides.deletedAt),
+          isNull(learningGuides.archivedAt),
+        )).limit(1);
+      if (!guide) throw learningError(404, 'NOT_FOUND', 'Guide was not found.');
+
+      const [usage] = await tx.select({ total: count() })
+        .from(learningImageAssets).where(eq(learningImageAssets.guideId, guideId));
+      if ((usage?.total ?? 0) >= MAX_IMAGES_PER_GUIDE)
+        throw learningError(409, 'LEARNING_IMAGE_LIMIT', 'Guide image limit reached.');
+
+      const stored = await this.storage.putVerified(decoded.bytes, decoded.mimeType);
+      try {
+        const metadata = learningImageMetadataSchema.parse({
+          mimeType: decoded.mimeType,
+          byteSize: stored.byteSize,
+          sha256: stored.sha256,
+          width: decoded.width,
+          height: decoded.height,
+          altText: trimmedAlt,
+        });
+        const [created] = await tx.insert(learningImageAssets).values({
+          guideId,
+          storageKey: stored.storageKey,
+          ...metadata,
+        }).returning({ id: learningImageAssets.id });
+        if (!created) throw new Error('Image metadata insert failed.');
+        return {
+          assetId: created.id,
+          guideId,
+          mimeType: metadata.mimeType,
+          byteSize: metadata.byteSize,
+          width: metadata.width,
+          height: metadata.height,
+          altText: metadata.altText,
+        };
+      } catch (error) {
+        await this.storage.delete(stored.storageKey).catch(() => undefined);
+        throw error;
+      }
+    });
+    if (!receipt) throw learningError(404, 'NOT_FOUND', 'Owner was not found.');
+    return receipt;
+  }
+}
