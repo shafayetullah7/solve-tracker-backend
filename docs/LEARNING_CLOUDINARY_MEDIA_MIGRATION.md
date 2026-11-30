@@ -1,20 +1,31 @@
-> **Active code state — November 30, 2026:** The legacy private filesystem
-> image services, controller, decoder, cleanup workers, and associated Drizzle
-> table definitions have been removed from the active branch. NestJS now
-> registers only the shared Cloudinary media/read services for Study Guides;
-> Drizzle's active schema includes `learning_media_links` and the activity
-> response tables, not `learning_image_assets` or the local cleanup outbox.
-> Historical SQL-only migration folders were deliberately preserved because
-> the applied-migration journal has not yet been inspected. **The source
-> refactor is complete at the architectural level, but migration generation
-> and OpenAPI/client code generation remain pending.** The chronology below
-> describes earlier work and must not be used to re-enable local storage.
+# Study-guide images: Cloudinary/shared-media migration
 
-# Learning image storage: Cloudinary/shared media migration
+**Implementation status (November 30, 2026): Code refactor and generated
+contracts completed on `feature/learning-experience`.**
 
-Status: shared-media block schema, ownership-checked transactional link writes,
-and non-destructive migration SQL authored; database migration registration,
-backfill and API integration are still pending. **Do not enable legacy learning-image uploads**.
+- NestJS reuses the existing authenticated `POST /media` and Cloudinary
+  provider; `GET /media/:mediaId` resolves owner-scoped upload receipts.
+- Image blocks persist `{ mediaId, altText, caption? }` and reference
+  `learning_media_links` transactionally. The guide image route checks
+  ownership before redirecting to the ordinary public Cloudinary URL.
+- The old private-filesystem image implementation, its active Drizzle tables,
+  and its management scripts were removed from the feature branch.
+- The canonical migration was generated using pinned
+  `drizzle-kit@1.0.0-rc.5` as
+  `20261130190001_learning-shared-media/migration.sql` plus
+  `snapshot.json` (format 9). `pnpm db:check` passed during generation.
+- NestJS-generated `openapi.json` and frontend-generated
+  `backend.d.ts` are committed. Neither contains `assetId`.
+- Temporary generation workflows were removed after committing the outputs.
+
+**Verification is separate:** This note reports committed code, not
+production/database acceptance. The user deferred testing. Migration
+application to a real PostgreSQL database has not been performed here.
+Because no application data need be preserved, there is no legacy-asset
+backfill in scope. If an old migration journal exists despite empty tables,
+reconcile it before applying migrations.
+
+## Historical implementation decisions (superseded where noted)
 
 ## Contract and current discrepancy
 
