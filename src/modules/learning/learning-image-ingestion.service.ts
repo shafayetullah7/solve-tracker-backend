@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { UserLockRepository } from '../../database/user-lock.repository.js';
@@ -33,13 +35,24 @@ export class LearningImageIngestionService {
    */
   async ingestOwned(
     ownerId: string, guideId: string,
-    input: Uint8Array, declaredMime: string, altText: string,
+    input: Uint8Array, declaredMime: string, altText: string, requestId: string,
   ) {
     if (input.byteLength === 0 || input.byteLength > LEARNING_IMAGE_MAX_BYTES)
       throw learningError(400, 'VALIDATION_ERROR', 'Image is empty or exceeds 5 MiB.');
+    if (!z.uuid().safeParse(requestId).success)
+      throw learningError(400, 'VALIDATION_ERROR', 'Upload request ID must be a UUID.');
     const trimmedAlt = altText.trim();
     if (!trimmedAlt || trimmedAlt.length > 500)
       throw learningError(400, 'VALIDATION_ERROR', 'Image needs descriptive alternative text.');
+
+    // Fingerprint the exact source bytes, declared MIME and canonical alt text.
+    // A reused request ID with a different upload must never return an
+    // unrelated asset receipt.
+    const requestHash = createHash('sha256')
+      .update(String(input.byteLength)).update(':')
+      .update(input).update(':')
+      .update(declaredMime).update(':')
+      .update(trimmedAlt).digest('hex');
 
     // Decode before acquiring the user lock; reject malformed or oversized
     // images before any provider storage or database mutation.
@@ -77,6 +90,37 @@ export class LearningImageIngestionService {
         )).limit(1);
       if (!guide) throw learningError(404, 'NOT_FOUND', 'Guide was not found.');
 
+      const [existing] = await tx.select({
+        id: learningImageAssets.id,
+        uploadRequestHash: learningImageAssets.uploadRequestHash,
+        deletingAt: learningImageAssets.deletingAt,
+        mimeType: learningImageAssets.mimeType,
+        byteSize: learningImageAssets.byteSize,
+        width: learningImageAssets.width,
+        height: learningImageAssets.height,
+        altText: learningImageAssets.altText,
+      }).from(learningImageAssets).where(and(
+        eq(learningImageAssets.guideId, guideId),
+        eq(learningImageAssets.uploadRequestId, requestId),
+      )).limit(1);
+      if (existing) {
+        if (existing.uploadRequestHash !== requestHash)
+          throw learningError(409, 'LEARNING_IMAGE_RETRY_CONFLICT',
+            'Upload request ID was already used for different image data.');
+        if (existing.deletingAt)
+          throw learningError(409, 'LEARNING_IMAGE_RETRY_CONFLICT',
+            'Previously uploaded image is being deleted.');
+        return {
+          assetId: existing.id,
+          guideId,
+          mimeType: existing.mimeType as 'image/webp',
+          byteSize: existing.byteSize,
+          width: existing.width,
+          height: existing.height,
+          altText: existing.altText,
+        };
+      }
+
       const [usage] = await tx.select({ total: count() })
         .from(learningImageAssets).where(eq(learningImageAssets.guideId, guideId));
       if ((usage?.total ?? 0) >= MAX_IMAGES_PER_GUIDE)
@@ -95,6 +139,8 @@ export class LearningImageIngestionService {
         const [created] = await tx.insert(learningImageAssets).values({
           guideId,
           storageKey: stored.storageKey,
+          uploadRequestId: requestId,
+          uploadRequestHash: requestHash,
           ...metadata,
         }).returning({ id: learningImageAssets.id });
         if (!created) throw new Error('Image metadata insert failed.');
