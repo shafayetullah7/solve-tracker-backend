@@ -189,7 +189,7 @@ export function portableToMarkdown(guide: {
           Array.isArray(block.payload.nodes) && Array.isArray(block.payload.edges)) {
         // Markdown is intentionally lossy for diagrams. Preserve a readable
         // description of the graph without constructing executable Mermaid/SVG.
-        lines.push('Diagram: ' + block.payload.title, '');
+        lines.push('Diagram: ' + block.payload.title.replace(/\s+/g, ' ').trim(), '');
         for (const node of block.payload.nodes) {
           if (node && typeof node === 'object' && 'id' in node && 'label' in node &&
               typeof node.id === 'string' && typeof node.label === 'string') {
