@@ -58,7 +58,10 @@ export class LearningImageIngestionService {
       throw learningError(400, 'VALIDATION_ERROR', 'Invalid or unsupported image data.');
     }
 
-    const receipt = await this.accounts.withLockedUser(ownerId, async (tx) => {
+    let pendingStorageKey: string | undefined;
+    let receipt;
+    try {
+      receipt = await this.accounts.withLockedUser(ownerId, async (tx) => {
       const [guide] = await tx.select({ id: learningGuides.id })
         .from(learningGuides).where(and(
           eq(learningGuides.id, guideId),
@@ -74,6 +77,7 @@ export class LearningImageIngestionService {
         throw learningError(409, 'LEARNING_IMAGE_LIMIT', 'Guide image limit reached.');
 
       const stored = await this.storage.putVerified(decoded.bytes, decoded.mimeType);
+      pendingStorageKey = stored.storageKey;
       try {
         const metadata = learningImageMetadataSchema.parse({
           mimeType: decoded.mimeType,
@@ -99,10 +103,15 @@ export class LearningImageIngestionService {
           altText: metadata.altText,
         };
       } catch (error) {
-        await this.storage.delete(stored.storageKey).catch(() => undefined);
         throw error;
       }
-    });
+      });
+    } catch (error) {
+      // Includes commit-time failures after the callback resolves.
+      if (pendingStorageKey)
+        await this.storage.delete(pendingStorageKey).catch(() => undefined);
+      throw error;
+    }
     if (!receipt) throw learningError(404, 'NOT_FOUND', 'Owner was not found.');
     return receipt;
   }
