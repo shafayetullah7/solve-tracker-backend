@@ -2231,127 +2231,129 @@ try {
     copiedNodePrivateDraft.body.body === '',
     'Subtree copy does not carry over private learner responses');
 
-  // Image blocks can reference only metadata registered to this guide.
+  // Shared Cloudinary media: authored blocks reference owned media rows by
+  // mediaId. The old guide-scoped filesystem asset model is retired.
+  const [{ id: mediaOwnerA }] = (await pool.query(
+    'SELECT id FROM users WHERE email = $1', [userA.email],
+  )).rows;
+  const [{ id: mediaOwnerB }] = (await pool.query(
+    'SELECT id FROM users WHERE email = $1', [userB.email],
+  )).rows;
+  const ownedMediaId = randomUUID();
+  const foreignMediaId = randomUUID();
+  for (const [id, ownerId] of [
+    [ownedMediaId, mediaOwnerA],
+    [foreignMediaId, mediaOwnerB],
+  ]) {
+    await pool.query(
+      `INSERT INTO media (id, user_id, public_id, resource_type, extension, meta)
+       VALUES ($1, $2, $3, 'image', 'webp', $4::jsonb)`,
+      [id, ownerId, `users/${ownerId}/learning-${id}`,
+        JSON.stringify({ bytes: 12, width: 1, height: 1 })],
+    );
+  }
   const rejectedMissingImage = await request(server).put(mathPath)
     .set(headers).set('Cookie', userA.cookie)
     .send({
       expectedContentRevision: refreshedContent.body.contentRevision,
       operationId: randomUUID(),
       blocks: [...activityBlocks, { type: 'image', payload: {
-        assetId: randomUUID(), altText: 'Microcontroller pin diagram',
+        mediaId: randomUUID(), altText: 'Microcontroller pin diagram',
       } }],
     });
-  check(rejectedMissingImage.status === 409 &&
+  check(rejectedMissingImage.status === 404 &&
     rejectedMissingImage.body.code === 'LEARNING_IMAGE_NOT_FOUND',
-    'Image references must resolve to assets owned by the authored guide');
+    'Unknown mediaId cannot be linked to a guide');
 
-  const imageForeignGuide = await createGuide(server, userA.cookie, 'Other guide image ownership');
-  const foreignAssetId = randomUUID();
-  await pool.query(
-    `INSERT INTO learning_image_assets
-      (id, guide_id, storage_key, mime_type, byte_size, sha256, width, height, alt_text)
-     VALUES ($1, $2, $3, 'image/webp', 12, $4, 1, 1, 'Private diagram')`,
-    [foreignAssetId, imageForeignGuide.guideId, randomUUID().replaceAll('-', ''), 'a'.repeat(64)],
-  );
   const rejectedForeignImage = await request(server).put(mathPath)
     .set(headers).set('Cookie', userA.cookie)
     .send({
       expectedContentRevision: refreshedContent.body.contentRevision,
       operationId: randomUUID(),
       blocks: [...activityBlocks, { type: 'image', payload: {
-        assetId: foreignAssetId, altText: 'Foreign private diagram',
+        mediaId: foreignMediaId, altText: 'Foreign media',
       } }],
     });
-  check(rejectedForeignImage.status === 409 &&
+  check(rejectedForeignImage.status === 404 &&
     rejectedForeignImage.body.code === 'LEARNING_IMAGE_NOT_FOUND',
-    'Even owner-created images from another guide cannot be attached');
+    'A guide cannot reference media belonging to another account');
+
   const afterRejectedImages = await request(server).get(mathPath)
     .set(headers).set('Cookie', userA.cookie).expect(200);
   check(afterRejectedImages.body.contentRevision === refreshedContent.body.contentRevision,
-    'Rejected image references do not mutate content revision or authored blocks');
+    'Rejected image links do not change the authored content revision');
 
-  // The DB trigger retains filesystem cleanup metadata through cascading
-  // hard deletion. The outbox has no guide/user foreign key.
-  const durableImageKey = randomUUID().replaceAll('-', '');
-  const durableGuide = await createGuide(server, userA.cookie, 'Image hard-delete outbox');
-  await pool.query(
-    `INSERT INTO learning_image_assets
-       (guide_id, storage_key, mime_type, byte_size, sha256, width, height, alt_text)
-     VALUES ($1, $2, 'image/webp', 12, $3, 1, 1, 'Disposable asset')`,
-    [durableGuide.guideId, durableImageKey, 'a'.repeat(64)],
-  );
-  // An aborted hard delete must not publish cleanup work.
-  const rollbackClient = await pool.connect();
-  try {
-    await rollbackClient.query('BEGIN');
-    await rollbackClient.query('DELETE FROM learning_guides WHERE id = $1', [durableGuide.guideId]);
-    await rollbackClient.query('ROLLBACK');
-  } finally {
-    rollbackClient.release();
-  }
-  const notQueuedAfterRollback = await pool.query(
-    'SELECT id FROM learning_image_cleanup_outbox WHERE storage_key = $1',
-    [durableImageKey],
-  );
-  check(notQueuedAfterRollback.rows.length === 0,
-    'Rolled-back hard delete cannot publish orphan cleanup work');
-  await pool.query('DELETE FROM learning_guides WHERE id = $1', [durableGuide.guideId]);
-  const queuedDeletedImage = await pool.query(
-    'SELECT storage_key FROM learning_image_cleanup_outbox WHERE storage_key = $1',
-    [durableImageKey],
-  );
-  check(queuedDeletedImage.rows.length === 1,
-    'Hard-deleted guide image key survives cascading metadata removal in the durable outbox');
-
-  // An old private image referenced in a recoverable lesson is not abandoned.
-  // An equally old unreferenced image is eligible for a maintenance preview.
-  const { LearningAbandonedImageService } = await import(
-    '../dist/modules/learning/learning-abandoned-image.service.js'
-  );
-  const abandonedService = app.get(LearningAbandonedImageService);
-  const retentionGuide = await createGuide(server, userA.cookie, 'Abandoned image retention');
-  const retentionTree = await request(server)
-    .get(`/learning/guides/${retentionGuide.guideId}/tree`)
+  const imageGuide = await createGuide(server, userA.cookie, 'Cloudinary image references');
+  const imageTree = await request(server)
+    .get(`/learning/guides/${imageGuide.guideId}/tree`)
     .set(headers).set('Cookie', userA.cookie).expect(200);
-  await createNode(server, userA.cookie, retentionGuide.guideId,
-    retentionTree.body.structureRevision, 'Recoverable image');
-  const createdRetentionTree = await request(server)
-    .get(`/learning/guides/${retentionGuide.guideId}/tree`)
+  await createNode(server, userA.cookie, imageGuide.guideId,
+    imageTree.body.structureRevision, 'Media references');
+  const imageTreeWithNode = await request(server)
+    .get(`/learning/guides/${imageGuide.guideId}/tree`)
     .set(headers).set('Cookie', userA.cookie).expect(200);
-  const retentionNodeId = createdRetentionTree.body.nodes[0].id;
-  const retainedImageId = randomUUID();
-  const abandonedImageId = randomUUID();
-  for (const id of [retainedImageId, abandonedImageId]) {
-    await pool.query(
-      `INSERT INTO learning_image_assets
-        (id, guide_id, storage_key, mime_type, byte_size, sha256,
-         width, height, alt_text, created_at)
-       VALUES ($1, $2, $3, 'image/webp', 12, $4, 1, 1, 'Reference',
-               now() - interval '35 days')`,
-      [id, retentionGuide.guideId, randomUUID().replaceAll('-', ''), 'a'.repeat(64)],
-    );
-  }
-  const retentionContentPath = `/learning/guides/${retentionGuide.guideId}/nodes/${retentionNodeId}/content`;
-  const firstRetentionContent = await request(server).get(retentionContentPath)
+  const imageNodeId = imageTreeWithNode.body.nodes[0].id;
+  const imagePath = `/learning/guides/${imageGuide.guideId}/nodes/${imageNodeId}/content`;
+  const initialImageContent = await request(server).get(imagePath)
     .set(headers).set('Cookie', userA.cookie).expect(200);
-  await request(server).put(retentionContentPath)
+  await request(server).put(imagePath)
     .set(headers).set('Cookie', userA.cookie)
     .send({
-      expectedContentRevision: firstRetentionContent.body.contentRevision,
+      expectedContentRevision: initialImageContent.body.contentRevision,
       operationId: randomUUID(),
       blocks: [{ type: 'image', payload: {
-        assetId: retainedImageId, altText: 'Reference',
+        mediaId: ownedMediaId, altText: 'Circuit diagram',
       } }],
     }).expect(200);
+  const savedImage = await request(server).get(imagePath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(savedImage.body.blocks[0]?.payload.mediaId === ownedMediaId,
+    'Saved image blocks retain only their mediaId reference');
+
+  const linkCount = async () => Number((await pool.query(
+    'SELECT count(*)::int AS total FROM learning_media_links WHERE media_id = $1',
+    [ownedMediaId],
+  )).rows[0].total);
+  check(await linkCount() === 1, 'Saving a lesson creates a durable shared media link');
+
+  const imageDelivery = await request(server)
+    .get(`/learning/guides/${imageGuide.guideId}/images/${ownedMediaId}`)
+    .set(headers).set('Cookie', userA.cookie);
+  check(imageDelivery.status === 302 &&
+    imageDelivery.headers.location?.startsWith('https://res.cloudinary.com/'),
+    'Guide-owned referenced image redirects to the normal Cloudinary URL');
   await request(server)
-    .delete(`/learning/guides/${retentionGuide.guideId}/nodes/${retentionNodeId}`)
+    .get(`/learning/guides/${imageGuide.guideId}/images/${ownedMediaId}`)
+    .set(headers).set('Cookie', userB.cookie).expect(404);
+  await request(server).get(`/media/${ownedMediaId}`)
+    .set(headers).set('Cookie', userB.cookie).expect(404);
+
+  const deletionClient = await pool.connect();
+  let protectedFromDeletion = false;
+  try {
+    await deletionClient.query('BEGIN');
+    try {
+      await deletionClient.query('DELETE FROM media WHERE id = $1', [ownedMediaId]);
+    } catch (error) {
+      protectedFromDeletion = error?.code === '23503';
+    }
+    await deletionClient.query('ROLLBACK');
+  } finally {
+    deletionClient.release();
+  }
+  check(protectedFromDeletion, 'Referenced shared media cannot be deleted');
+
+  await request(server)
+    .delete(`/learning/guides/${imageGuide.guideId}/nodes/${imageNodeId}`)
     .set(headers).set('Cookie', userA.cookie)
-    .set('X-Expected-Revision', createdRetentionTree.body.structureRevision)
+    .set('X-Expected-Revision', imageTreeWithNode.body.structureRevision)
     .set('X-Operation-Id', randomUUID()).expect(204);
-  const retentionPreview = await abandonedService.preview(new Date());
-  check(retentionPreview.eligibleInBatch === 1 &&
-    retentionPreview.retentionDays === 30,
-    'Only the unreferenced old image is eligible; soft-deleted lesson image stays protected');
+  check(await linkCount() === 1,
+    'Soft-deleted recoverable nodes retain shared media references');
+
+  await pool.query('DELETE FROM learning_nodes WHERE id = $1', [imageNodeId]);
+  check(await linkCount() === 0,
+    'Permanent node deletion releases shared media references');
 
   // A content edit cannot silently orphan a saved private draft.
   const removeWithDraft = await request(server).put(mathPath)
