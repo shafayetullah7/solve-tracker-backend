@@ -15969,6 +15969,118 @@
           }
         }
       }
+    },
+    "/learning/guides/{guideId}/images": {
+      "post": {
+        "tags": [
+          "Learning"
+        ],
+        "operationId": "LearningImageUploadsController_upload",
+        "summary": "Upload a privately stored image (disabled by default)",
+        "description": "Requires LEARNING_IMAGE_UPLOAD_ENABLED=true, LEARNING_IMAGE_DECODER=sharp, a verified Sharp native dependency and private storage.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guideId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "altText"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "altText": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Private image metadata receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "assetId",
+                    "guideId",
+                    "mimeType",
+                    "byteSize",
+                    "width",
+                    "height",
+                    "altText"
+                  ],
+                  "properties": {
+                    "assetId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "guideId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "mimeType": {
+                      "type": "string",
+                      "enum": [
+                        "image/webp"
+                      ]
+                    },
+                    "byteSize": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 5242880
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8192
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8192
+                    },
+                    "altText": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid file or alt text"
+          },
+          "404": {
+            "description": "Feature disabled or guide inaccessible"
+          },
+          "429": {
+            "description": "Upload rate or capacity limit"
+          }
+        }
+      }
     }
   },
   "info": {
