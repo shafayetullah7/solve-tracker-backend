@@ -48,6 +48,49 @@ node scripts/test-auth-integration.mjs
 | `test-backend-restart-persistence.mjs` | Restart persistence |
 
 
+## Drizzle learning migration consolidation — decision gate
+
+**Do not delete SQL-only migrations based on their missing snapshots alone.**
+The installed Drizzle Kit migration journal in PostgreSQL is the source of
+truth for what has been applied; GitHub timestamps are not proof.
+
+The following command reads the journal and schema objects in a PostgreSQL
+`READ ONLY` transaction. It does not execute migrations, DDL, DML, cleanup
+or any provider operations:
+
+```bash
+MIGRATION_INSPECT_DATABASE_URL="$DATABASE_URL" \
+  node scripts/inspect-learning-migration-history.mjs
+```
+
+If `DATABASE_URL` is not loaded into your interactive shell, set
+`MIGRATION_INSPECT_DATABASE_URL` directly to the connection URL of your
+existing development database; the inspection is still read-only. Do not
+paste connection URLs, passwords, or journal hashes into public tickets.
+
+Compare the journal count/order and schema-object inventory with the last
+registered Drizzle migration at
+`20261130190000_learning_activity`. **An absent table alone is not proof
+that no later migration was applied**: verify the journal as well.
+
+- **All later SQL-only folders confirmed unapplied:** preserve a Git
+  backup/branch, retire the unused local-filesystem schema and runtime code,
+  remove *only* those unapplied migration folders, then generate one
+  reviewed migration using the pinned `pnpm db:generate` command. Review the
+  SQL and generated snapshot together; apply only on a disposable `*_test`
+  PostgreSQL database first.
+- **Any later folder already applied, or journal cannot be reconciled:**
+  preserve that folder and applied migration history. Generate forward
+  corrective migrations, not a replacement of history. Never delete legacy
+  image records until their count and every `assetId` reference are known
+  and any necessary Cloudinary backfill is verified.
+
+The inspector **does not automatically authorize consolidation**. Empty
+`learning_image_assets` and zero legacy `assetId` blocks reduce the
+backfill scope, but do not establish migration application history.
+The rollback-only `test-learning-media-references.mjs` remains the
+required PostgreSQL relationship regression gate.
+
 ## Learning images: Cloudinary/shared-media integration
 
 Study-guide images reuse the existing `POST /media` Cloudinary upload
