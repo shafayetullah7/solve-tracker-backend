@@ -6,6 +6,7 @@ import type { LearningPrivateImageStore } from './learning-private-image-store.j
 
 const guideId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ownerId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const requestId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
 const webpOutput = Uint8Array.from([82, 73, 70, 70, 4, 0, 0, 0, 87, 69, 66, 80]);
 const fakeDecoder: LearningImageDecoder = {
@@ -20,7 +21,8 @@ function fixture(owned = true, assetCount = 0, commitFails = false) {
     select: vi.fn(() => ({
       from: () => ({
         where: () => {
-          const value = selects++ === 0 ? (owned ? [{ id: guideId }] : []) : [{ total: assetCount }];
+          const index = selects++;
+          const value = index === 0 ? (owned ? [{ id: guideId }] : []) : index === 1 ? [] : [{ total: assetCount }];
           return { limit: async () => value, then: (resolve: (value: unknown) => void) => resolve(value) };
         },
       }),
@@ -58,7 +60,7 @@ describe('internal image ingestion boundary', () => {
       storage as unknown as LearningPrivateImageStore,
       new DisabledLearningImageDecoder(),
     );
-    await expect(disabled.ingestOwned(ownerId, guideId, png, 'image/png', 'Board'))
+    await expect(disabled.ingestOwned(ownerId, guideId, png, 'image/png', 'Board', requestId))
       .rejects.toThrow();
     expect(storage.putVerified).not.toHaveBeenCalled();
     expect(service).toBeDefined();
@@ -66,8 +68,8 @@ describe('internal image ingestion boundary', () => {
 
   it('rejects malformed requests before storage or ownership transactions', async () => {
     const { service, storage, accounts } = fixture();
-    await expect(service.ingestOwned(ownerId, guideId, png, 'image/jpeg', 'Board')).rejects.toThrow();
-    await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', '  ')).rejects.toThrow();
+    await expect(service.ingestOwned(ownerId, guideId, png, 'image/jpeg', 'Board', requestId)).rejects.toThrow();
+    await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', '  ', requestId)).rejects.toThrow();
     expect(storage.putVerified).not.toHaveBeenCalled();
     expect(accounts.withLockedUser).not.toHaveBeenCalled();
   });
@@ -75,14 +77,14 @@ describe('internal image ingestion boundary', () => {
   it('keeps non-owned or over-limit guides from writing any files', async () => {
     for (const state of [[false, 0], [true, 100]] as const) {
       const { service, storage } = fixture(...state);
-      await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board')).rejects.toThrow();
+      await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board', requestId)).rejects.toThrow();
       expect(storage.putVerified).not.toHaveBeenCalled();
     }
   });
 
   it('stores verified server-derived metadata and never returns storage keys', async () => {
     const { service, storage, tx } = fixture();
-    const receipt = await service.ingestOwned(ownerId, guideId, png, 'image/png', ' Board ');
+    const receipt = await service.ingestOwned(ownerId, guideId, png, 'image/png', ' Board ', requestId);
     expect(receipt).toMatchObject({ guideId, mimeType: 'image/webp', altText: 'Board' });
     expect(receipt).not.toHaveProperty('storageKey');
     expect(tx.insert).toHaveBeenCalled();
@@ -102,7 +104,7 @@ describe('internal image ingestion boundary', () => {
       storage as unknown as LearningPrivateImageStore,
       decoder,
     );
-    const result = await service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board');
+    const result = await service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board', requestId);
     expect(result?.mimeType).toBe('image/webp');
     expect(storage.putVerified).toHaveBeenCalledWith(webp, 'image/webp');
   });
@@ -118,7 +120,7 @@ describe('internal image ingestion boundary', () => {
       accounts as unknown as UserLockRepository,
       storage as unknown as LearningPrivateImageStore, unnormalized,
     );
-    await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board'))
+    await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board', requestId))
       .rejects.toThrow();
     expect(accounts.withLockedUser).not.toHaveBeenCalled();
     expect(storage.putVerified).not.toHaveBeenCalled();
@@ -126,7 +128,7 @@ describe('internal image ingestion boundary', () => {
 
   it('attempts file cleanup when the database commit fails', async () => {
     const { service, storage } = fixture(true, 0, true);
-    await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board'))
+    await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board', requestId))
       .rejects.toThrow('database commit failed');
     expect(storage.delete).toHaveBeenCalledWith('a'.repeat(32));
   });
