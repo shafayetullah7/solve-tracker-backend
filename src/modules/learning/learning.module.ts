@@ -3,6 +3,7 @@ import { DatabaseModule } from '../../database/database.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { AssessmentsModule } from '../assessments/assessments.module.js';
 import { ProblemsModule } from '../problems/problems.module.js';
+import { MediaModule } from '../media/media.module.js';
 import { LearningImagesController } from './learning-images.controller.js';
 import { LearningImageUploadsController } from './learning-image-uploads.controller.js';
 import { LearningImageUploadGuard } from './learning-image-upload.guard.js';
@@ -27,7 +28,7 @@ import { LearningGatedCompletionService } from './learning-gated-completion.serv
 import { LearningRateLimitModule } from './learning-rate-limit.module.js';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, AssessmentsModule, ProblemsModule, LearningRateLimitModule],
+  imports: [DatabaseModule, AuthModule, AssessmentsModule, ProblemsModule, MediaModule, LearningRateLimitModule],
   exports: [LearningRateLimitModule],
   controllers: [LearningGuidesController, LearningPortabilityController, LearningActivityResponsesController, LearningImagesController, LearningImageUploadsController],
   providers: [
