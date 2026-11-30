@@ -7,9 +7,10 @@ import type { LearningPrivateImageStore } from './learning-private-image-store.j
 const guideId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ownerId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+const webpOutput = Uint8Array.from([82, 73, 70, 70, 4, 0, 0, 0, 87, 69, 66, 80]);
 const fakeDecoder: LearningImageDecoder = {
   decodeAndReencode: vi.fn(async () => ({
-    bytes: png, mimeType: 'image/png' as const, width: 1, height: 1,
+    bytes: webpOutput, mimeType: 'image/webp' as const, width: 1, height: 1,
   })),
 };
 
@@ -37,7 +38,7 @@ function fixture(owned = true, assetCount = 0, commitFails = false) {
   }) };
   const storage = {
     putVerified: vi.fn(async () => ({
-      storageKey: 'a'.repeat(32), byteSize: png.length, sha256: 'a'.repeat(64),
+      storageKey: 'a'.repeat(32), byteSize: webpOutput.length, sha256: 'a'.repeat(64),
     })),
     delete: vi.fn(async () => {}),
   };
@@ -82,7 +83,7 @@ describe('internal image ingestion boundary', () => {
   it('stores verified server-derived metadata and never returns storage keys', async () => {
     const { service, storage, tx } = fixture();
     const receipt = await service.ingestOwned(ownerId, guideId, png, 'image/png', ' Board ');
-    expect(receipt).toMatchObject({ guideId, mimeType: 'image/png', altText: 'Board' });
+    expect(receipt).toMatchObject({ guideId, mimeType: 'image/webp', altText: 'Board' });
     expect(receipt).not.toHaveProperty('storageKey');
     expect(tx.insert).toHaveBeenCalled();
     expect(storage.putVerified).toHaveBeenCalled();
@@ -104,6 +105,23 @@ describe('internal image ingestion boundary', () => {
     const result = await service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board');
     expect(result?.mimeType).toBe('image/webp');
     expect(storage.putVerified).toHaveBeenCalledWith(webp, 'image/webp');
+  });
+
+  it('refuses an unnormalized decoder result before ownership or storage work', async () => {
+    const { accounts, storage } = fixture();
+    const unnormalized: LearningImageDecoder = {
+      decodeAndReencode: async () => ({
+        bytes: png, mimeType: 'image/png', width: 1, height: 1,
+      }),
+    };
+    const service = new LearningImageIngestionService(
+      accounts as unknown as UserLockRepository,
+      storage as unknown as LearningPrivateImageStore, unnormalized,
+    );
+    await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board'))
+      .rejects.toThrow();
+    expect(accounts.withLockedUser).not.toHaveBeenCalled();
+    expect(storage.putVerified).not.toHaveBeenCalled();
   });
 
   it('attempts file cleanup when the database commit fails', async () => {
