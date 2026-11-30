@@ -51,7 +51,19 @@ export const replaceNodeContentSchema = z.strictObject({
   operationId: z.uuid(),
   blocks: z.array(blockInputSchema).max(200).superRefine((blocks, ctx) => {
     const seen = new Set<string>();
+    const checklistIds = new Set<string>();
     for (const [index, block] of blocks.entries()) {
+      if (block.type === learningBlockType.Checklist) {
+        for (const [itemIndex, item] of block.payload.items.entries()) {
+          const id = item.id.trim();
+          if (checklistIds.has(id)) ctx.addIssue({
+            code: 'custom',
+            path: [index, 'payload', 'items', itemIndex, 'id'],
+            message: 'Checklist item identities must be unique within a step.',
+          });
+          checklistIds.add(id);
+        }
+      }
       if (block.type !== learningBlockType.Activity || !block.payload.activityId) continue;
       if (seen.has(block.payload.activityId)) ctx.addIssue({
         code: 'custom',
