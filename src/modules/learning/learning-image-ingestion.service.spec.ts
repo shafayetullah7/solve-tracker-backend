@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from 'vitest';
+import { LearningImageIngestionService } from './learning-image-ingestion.service.js';
+import { DisabledLearningImageDecoder, type LearningImageDecoder } from './learning-image-decoder.js';
+import type { UserLockRepository } from '../../database/user-lock.repository.js';
+import type { LearningPrivateImageStore } from './learning-private-image-store.js';
+
+const guideId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const ownerId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+const fakeDecoder: LearningImageDecoder = {
+  decodeAndReencode: vi.fn(async () => ({
+    bytes: png, mimeType: 'image/png' as const, width: 1, height: 1,
+  })),
+};
+
+function fixture(owned = true, assetCount = 0, commitFails = false) {
+  let selects = 0;
+  const tx = {
+    select: vi.fn(() => ({
+      from: () => ({
+        where: () => {
+          const value = selects++ === 0 ? (owned ? [{ id: guideId }] : []) : [{ total: assetCount }];
+          return { limit: async () => value, then: (resolve: (value: unknown) => void) => resolve(value) };
+        },
+      }),
+    })),
+    insert: vi.fn(() => ({
+      values: () => ({
+        returning: async () => [{ id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' }],
+      }),
+    })),
+  };
+  const accounts = { withLockedUser: vi.fn(async (_id: string, work: (tx: unknown) => Promise<unknown>) => {
+    const result = await work(tx);
+    if (commitFails) throw new Error('database commit failed');
+    return result;
+  }) };
+  const storage = {
+    putVerified: vi.fn(async () => ({
+      storageKey: 'a'.repeat(32), byteSize: png.length, sha256: 'a'.repeat(64),
+    })),
+    delete: vi.fn(async () => {}),
+  };
+  const service = new LearningImageIngestionService(
+    accounts as unknown as UserLockRepository,
+    storage as unknown as LearningPrivateImageStore,
+    fakeDecoder,
+  );
+  return { tx, accounts, storage, service };
+}
+
+describe('internal image ingestion boundary', () => {
+  it('fails closed without a configured decoder', async () => {
+    const { service, storage } = fixture();
+    const disabled = new LearningImageIngestionService(
+      { withLockedUser: vi.fn() } as unknown as UserLockRepository,
+      storage as unknown as LearningPrivateImageStore,
+      new DisabledLearningImageDecoder(),
+    );
+    await expect(disabled.ingestOwned(ownerId, guideId, png, 'image/png', 'Board'))
+      .rejects.toThrow();
+    expect(storage.putVerified).not.toHaveBeenCalled();
+    expect(service).toBeDefined();
+  });
+
+  it('rejects malformed requests before storage or ownership transactions', async () => {
+    const { service, storage, accounts } = fixture();
+    await expect(service.ingestOwned(ownerId, guideId, png, 'image/jpeg', 'Board')).rejects.toThrow();
+    await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', '  ')).rejects.toThrow();
+    expect(storage.putVerified).not.toHaveBeenCalled();
+    expect(accounts.withLockedUser).not.toHaveBeenCalled();
+  });
+
+  it('keeps non-owned or over-limit guides from writing any files', async () => {
+    for (const state of [[false, 0], [true, 100]] as const) {
+      const { service, storage } = fixture(...state);
+      await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board')).rejects.toThrow();
+      expect(storage.putVerified).not.toHaveBeenCalled();
+    }
+  });
+
+  it('stores verified server-derived metadata and never returns storage keys', async () => {
+    const { service, storage, tx } = fixture();
+    const receipt = await service.ingestOwned(ownerId, guideId, png, 'image/png', ' Board ');
+    expect(receipt).toMatchObject({ guideId, mimeType: 'image/png', altText: 'Board' });
+    expect(receipt).not.toHaveProperty('storageKey');
+    expect(tx.insert).toHaveBeenCalled();
+    expect(storage.putVerified).toHaveBeenCalled();
+  });
+
+  it('attempts file cleanup when the database commit fails', async () => {
+    const { service, storage } = fixture(true, 0, true);
+    await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board'))
+      .rejects.toThrow('database commit failed');
+    expect(storage.delete).toHaveBeenCalledWith('a'.repeat(32));
+  });
+});
