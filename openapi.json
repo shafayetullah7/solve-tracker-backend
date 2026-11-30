@@ -15749,6 +15749,79 @@
           }
         }
       }
+    },
+    "/learning/guides/{guideId}/activities/{blockId}/response/history": {
+      "get": {
+        "tags": [
+          "Learning"
+        ],
+        "operationId": "LearningActivityResponsesController_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guideId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "blockId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent saved private activity versions, latest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "revision",
+                          "body",
+                          "savedAt"
+                        ],
+                        "properties": {
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]*$"
+                          },
+                          "body": {
+                            "type": "string",
+                            "maxLength": 16000
+                          },
+                          "savedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "info": {
