@@ -5,11 +5,6 @@ import { AssessmentsModule } from '../assessments/assessments.module.js';
 import { ProblemsModule } from '../problems/problems.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { LearningImagesController } from './learning-images.controller.js';
-import { LearningImageUploadsController } from './learning-image-uploads.controller.js';
-import { LearningImageUploadGuard } from './learning-image-upload.guard.js';
-import { LEARNING_IMAGE_DECODER, DisabledLearningImageDecoder } from './learning-image-decoder.js';
-import { SharpLearningImageDecoder } from './learning-sharp-image-decoder.js';
-import { LearningImageIngestionService } from './learning-image-ingestion.service.js';
 import { LearningImagesService } from './learning-images.service.js';
 import { LearningImageDeletionService } from './learning-image-deletion.service.js';
 import { LearningImageReconciliationService } from './learning-image-reconciliation.service.js';
@@ -30,7 +25,7 @@ import { LearningRateLimitModule } from './learning-rate-limit.module.js';
 @Module({
   imports: [DatabaseModule, AuthModule, AssessmentsModule, ProblemsModule, MediaModule, LearningRateLimitModule],
   exports: [LearningRateLimitModule],
-  controllers: [LearningGuidesController, LearningPortabilityController, LearningActivityResponsesController, LearningImagesController, LearningImageUploadsController],
+  controllers: [LearningGuidesController, LearningPortabilityController, LearningActivityResponsesController, LearningImagesController],
   providers: [
     LearningActivityResponsesService,
     LearningImagesService,
@@ -38,20 +33,6 @@ import { LearningRateLimitModule } from './learning-rate-limit.module.js';
     LearningImageReconciliationService,
     LearningAbandonedImageService,
     LearningImageCleanupOutboxService,
-    LearningImageIngestionService,
-    LearningImageUploadGuard,
-    {
-      provide: LEARNING_IMAGE_DECODER,
-      useFactory: () => {
-        // Explicit opt-in only. The Sharp dependency and native binaries must
-        // be pinned and installed before this setting is enabled.
-        if (process.env.LEARNING_IMAGE_DECODER === 'sharp') {
-          SharpLearningImageDecoder.assertAvailable();
-          return new SharpLearningImageDecoder();
-        }
-        return new DisabledLearningImageDecoder();
-      },
-    },
     LearningPrivateImageStore,
     LearningGuidesRepository,
     LearningGuidesService,
