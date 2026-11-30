@@ -13,7 +13,5 @@ export const learningImageCleanupOutbox = pgTable('learning_image_cleanup_outbox
 }, (t) => [
   index('learning_image_cleanup_outbox_queued_idx').on(t.queuedAt),
   check('learning_image_cleanup_outbox_attempts_check', sql`${t.attempts} >= 0`),
-  check('learning_image_cleanup_outbox_key_check', sql`${t.storageKey} ~ '^[a-f0-9]{32}),
-]);
-`),
+  check('learning_image_cleanup_outbox_key_check', sql`${t.storageKey} ~ '^[a-f0-9]{32}$'`),
 ]);
