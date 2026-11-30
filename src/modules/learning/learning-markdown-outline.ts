@@ -193,13 +193,13 @@ export function portableToMarkdown(guide: {
         for (const node of block.payload.nodes) {
           if (node && typeof node === 'object' && 'id' in node && 'label' in node &&
               typeof node.id === 'string' && typeof node.label === 'string') {
-            lines.push('- Node ' + node.id + ': ' + node.label);
+            lines.push('- Node ' + node.id + ': ' + node.label.replace(/\s+/g, ' ').trim());
           }
         }
         for (const edge of block.payload.edges) {
           if (edge && typeof edge === 'object' && 'from' in edge && 'to' in edge &&
               typeof edge.from === 'string' && typeof edge.to === 'string') {
-            const label = 'label' in edge && typeof edge.label === 'string' ? ' (' + edge.label + ')' : '';
+            const label = 'label' in edge && typeof edge.label === 'string' ? ' (' + edge.label.replace(/\s+/g, ' ').trim() + ')' : '';
             lines.push('- Connection: ' + edge.from + ' -> ' + edge.to + label);
           }
         }
