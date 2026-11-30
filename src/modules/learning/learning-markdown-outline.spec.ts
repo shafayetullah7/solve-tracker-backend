@@ -94,6 +94,29 @@ describe('parseMarkdownOutline', () => {
     expect(parsed.nodes[0]?.blocks.some((block) => block.type === 'code' && block.payload.body === tex)).toBe(true);
   });
 
+  it('preserves diagram relationships as readable Markdown without inventing headings', () => {
+    const markdown = portableToMarkdown({
+      title: 'Architecture',
+      nodes: [{
+        localKey: 'graph', parentLocalKey: null, title: 'Request pipeline',
+        blocks: [{ type: 'diagram', payload: {
+          title: 'HTTP request flow',
+          nodes: [
+            { id: 'begin', label: 'Start', shape: 'terminal', x: 200, y: 100 },
+            { id: 'auth', label: 'Authenticated?', shape: 'decision', x: 500, y: 300 },
+          ],
+          edges: [{ from: 'begin', to: 'auth', label: 'Next' }],
+        } }],
+      }],
+    });
+    expect(markdown).toContain('Diagram: HTTP request flow');
+    expect(markdown).toContain('- Node begin: Start');
+    expect(markdown).toContain('- Connection: begin -> auth (Next)');
+    const parsed = parseMarkdownOutline(markdown);
+    expect(parsed.nodes).toHaveLength(1);
+    expect(parsed.nodes[0]?.title).toBe('Request pipeline');
+  });
+
   it('does not turn code-fence headings into curriculum steps', () => {
     const source = [
       '# Study',
