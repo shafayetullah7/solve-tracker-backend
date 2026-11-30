@@ -10,6 +10,7 @@ export const learningBlockType = {
   Problem: 'problem',
   Callout: 'callout',
   Math: 'math',
+  Diagram: 'diagram',
 } as const;
 
 export const LEARNING_BLOCK_TYPES = [
@@ -21,6 +22,7 @@ export const LEARNING_BLOCK_TYPES = [
   learningBlockType.Problem,
   learningBlockType.Callout,
   learningBlockType.Math,
+  learningBlockType.Diagram,
 ] as const;
 
 export type LearningBlockType = (typeof LEARNING_BLOCK_TYPES)[number];
