@@ -1,6 +1,5 @@
 import {
   Controller,
-  NotFoundException,
   HttpCode,
   Post,
   Req,
@@ -16,6 +15,7 @@ import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
 import { AVATAR_MAX_BYTES } from './avatar-upload-limits.js';
 import { LEARNING_IMAGE_MAX_BYTES } from '../learning/learning-image-policy.js';
 import { MediaService } from './media.service.js';
+import { PrivateMediaUploadGuard } from './private-media-upload.guard.js';
 import {
   errorSchema,
   mediaUploadResponseSchema,
@@ -34,6 +34,7 @@ export class MediaController {
    * Never enable the legacy guide-local filesystem upload endpoint.
    */
   @Post('private')
+  @UseGuards(PrivateMediaUploadGuard)
   @HttpCode(201)
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -54,8 +55,6 @@ export class MediaController {
     @Req() req: AuthenticatedRequest,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
-    if (process.env.PRIVATE_MEDIA_UPLOAD_ENABLED !== 'true')
-      throw new NotFoundException('Private media upload is unavailable.');
     return this.media.uploadAuthenticatedImage(req.auth.user.id, file);
   }
 
