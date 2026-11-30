@@ -88,6 +88,24 @@ describe('internal image ingestion boundary', () => {
     expect(storage.putVerified).toHaveBeenCalled();
   });
 
+  it('accepts a trusted decoder normalizing PNG input into private WebP output', async () => {
+    const { accounts, storage } = fixture();
+    const webp = Uint8Array.from([82, 73, 70, 70, 4, 0, 0, 0, 87, 69, 66, 80]);
+    const decoder: LearningImageDecoder = {
+      decodeAndReencode: async () => ({
+        bytes: webp, mimeType: 'image/webp', width: 1, height: 1,
+      }),
+    };
+    const service = new LearningImageIngestionService(
+      accounts as unknown as UserLockRepository,
+      storage as unknown as LearningPrivateImageStore,
+      decoder,
+    );
+    const result = await service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board');
+    expect(result?.mimeType).toBe('image/webp');
+    expect(storage.putVerified).toHaveBeenCalledWith(webp, 'image/webp');
+  });
+
   it('attempts file cleanup when the database commit fails', async () => {
     const { service, storage } = fixture(true, 0, true);
     await expect(service.ingestOwned(ownerId, guideId, png, 'image/png', 'Board'))
