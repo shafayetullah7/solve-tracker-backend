@@ -47,6 +47,75 @@ node scripts/test-auth-integration.mjs
 | `test-user-handle-schema.mjs` | Handle schema (no build) |
 | `test-backend-restart-persistence.mjs` | Restart persistence |
 
+
+## Learning images: release preflight (uploads remain disabled)
+
+The normal `pnpm build`, `pnpm lint`, and `pnpm test` checks do **not** prove
+that image migrations were applied to PostgreSQL or that the Sharp native
+binary works on the deployment platform. Treat these as separate release gates.
+
+1. **Dependency and source checks** (no database access):
+
+   ```bash
+   pnpm learning:images:check-migrations
+   pnpm learning:images:readiness
+   ```
+
+   The first command only compares authored SQL and Drizzle schema source. It
+   does not establish migration registration, generated snapshots, or database
+   state. The second intentionally reports pending release prerequisites and
+   must not be bypassed by setting certification flags speculatively. Pin
+   `sharp` to an exact version in **both** `package.json` and the committed
+   `pnpm-lock.yaml`; a local `pnpm add --save-exact sharp` is not shared until
+   those files are committed. Reinstall with `pnpm install --frozen-lockfile`
+   after pulling the dependency commit.
+
+2. **Dedicated PostgreSQL test database** (operator action; migration may
+   write to the explicitly selected database): configure and independently
+   verify a disposable database with a name ending in `_test`. Do **not**
+   point `DATABASE_URL` at a production or shared database for migration.
+   Run migrations using the normal project workflow with `DATABASE_URL`
+   deliberately set to that test database, and only then inspect its catalog:
+
+   ```bash
+   # After setting DATABASE_URL to the dedicated test database:
+   pnpm db:check
+   pnpm db:migrate
+   # TEST_DATABASE_URL must point to the same dedicated test database:
+   pnpm learning:images:inspect-schema
+   ```
+
+   `inspect-schema` is read-only and requires `TEST_DATABASE_URL` whose
+   database name ends in `_test`. It checks image tables, columns, enum,
+   indexes, constraints, and cleanup trigger. It cannot prove that historical
+   migrations ran in order. Verify upgrade/rollback behavior separately on a
+   disposable database before certifying migrations. This project uses
+   corrective forward migrations rather than automatic down migrations.
+
+3. **Native image checks** (local CPU/native binaries, no database):
+
+   ```bash
+   pnpm build
+   pnpm learning:images:check-native
+   ```
+
+   The native smoke exercises PNG/JPEG/WebP decoding, re-encoding to WebP,
+   metadata omission, and invalid-input rejection. Run it on the actual target
+   architecture or equivalent deployment image, not only a developer laptop.
+
+4. **Remaining operator checks:** verify authenticated multipart/CSRF/quotas
+   and cross-account ownership using a test environment; verify the private
+   image storage is persistent, backed up and cleanable; regenerate OpenAPI
+   and frontend types and check compatibility. Only set the five
+   `LEARNING_IMAGE_*_VERIFIED` certification variables after their respective
+   checks have genuinely passed. Re-run `pnpm learning:images:readiness` with
+   `LEARNING_IMAGE_UPLOAD_ENABLED` disabled and `LEARNING_IMAGE_DECODER`
+   not set to `sharp`; the gate must be ready **before** enabling uploads.
+
+**Current known release gap:** The branch's dependency manifest does not
+currently declare `sharp`, even if it is installed on a developer machine.
+The source check alone is not approval to enable uploads.
+
 ## Static / fast verifiers
 
 | Script | Notes |
