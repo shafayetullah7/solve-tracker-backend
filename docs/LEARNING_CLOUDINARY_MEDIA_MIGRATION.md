@@ -1,3 +1,15 @@
+> **Active code state — November 30, 2026:** The legacy private filesystem
+> image services, controller, decoder, cleanup workers, and associated Drizzle
+> table definitions have been removed from the active branch. NestJS now
+> registers only the shared Cloudinary media/read services for Study Guides;
+> Drizzle's active schema includes `learning_media_links` and the activity
+> response tables, not `learning_image_assets` or the local cleanup outbox.
+> Historical SQL-only migration folders were deliberately preserved because
+> the applied-migration journal has not yet been inspected. **The source
+> refactor is complete at the architectural level, but migration generation
+> and OpenAPI/client code generation remain pending.** The chronology below
+> describes earlier work and must not be used to re-enable local storage.
+
 # Learning image storage: Cloudinary/shared media migration
 
 Status: shared-media block schema, ownership-checked transactional link writes,
