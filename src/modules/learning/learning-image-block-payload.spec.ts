@@ -5,16 +5,16 @@ import { learningBlockType } from '../../database/schema/learning/learning-block
 import { replaceNodeContentSchema } from './schemas/learning-blocks.schema.js';
 import { portableGuideSchema } from './schemas/learning-portable.schema.js';
 
-const assetId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const valid = { assetId, altText: 'Diagram of a microcontroller', caption: 'Board layout' };
+const mediaId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const valid = { mediaId, altText: 'Diagram of a microcontroller', caption: 'Board layout' };
 
 describe('learning image content contract', () => {
-  it('accepts only private asset IDs with meaningful alt text', () => {
+  it('accepts only owned media IDs with meaningful alt text', () => {
     expect(learningImageBlockPayloadSchema.parse(valid)).toEqual(valid);
     expect(normalizeBlockPayload(learningBlockType.Image, valid)).toEqual(valid);
     for (const invalid of [
-      { ...valid, assetId: '../private.jpg' },
-      { ...valid, assetId: 'https://example.com/image.png' },
+      { ...valid, mediaId: '../private.jpg' },
+      { ...valid, mediaId: 'https://example.com/image.png' },
       { ...valid, altText: '  ' },
       { ...valid, altText: 'x'.repeat(501) },
       { ...valid, caption: 'x'.repeat(501) },
@@ -32,7 +32,7 @@ describe('learning image content contract', () => {
     expect(replaceNodeContentSchema.safeParse(request).success).toBe(true);
   });
 
-  it('rejects private images in portable v1 instead of exporting dangling references', () => {
+  it('rejects media references in portable v1 instead of exporting dangling references', () => {
     const portable = {
       schemaVersion: 1, title: 'Board lessons',
       nodes: [{
