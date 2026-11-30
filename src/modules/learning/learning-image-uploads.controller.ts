@@ -1,5 +1,5 @@
 import {
-  Body, Controller, HttpCode, Param, Post, Req, UploadedFile,
+  Body, Controller, Headers, HttpCode, Param, Post, Req, UploadedFile,
   UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -61,15 +61,18 @@ export class LearningImageUploadsController {
     @Param('guideId') guideId: string,
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body('altText') altText: unknown,
+    @Headers('x-upload-request-id') requestId: string | undefined,
   ) {
     if (!z.uuid().safeParse(guideId).success)
       throw learningError(404, 'NOT_FOUND', 'Guide was not found.');
     if (!file?.buffer || !file.size)
       throw learningError(400, 'VALIDATION_ERROR', 'An image file is required.');
+    if (!requestId || !z.uuid().safeParse(requestId).success)
+      throw learningError(400, 'VALIDATION_ERROR', 'Upload request ID is required.');
     if (typeof altText !== 'string')
       throw learningError(400, 'VALIDATION_ERROR', 'Descriptive alternative text is required.');
     return this.ingestion.ingestOwned(
-      req.auth.user.id, guideId, file.buffer, file.mimetype, altText,
+      req.auth.user.id, guideId, file.buffer, file.mimetype, altText, requestId,
     );
   }
 }
