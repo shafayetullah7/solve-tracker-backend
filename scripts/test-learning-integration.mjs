@@ -2060,6 +2060,30 @@ try {
     persistedResponse.body.revision === '2',
     'Learner draft survives author content replacement through stable activityId');
 
+  const privateDraftNotExported = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/export?format=json')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(!JSON.stringify(privateDraftNotExported.body).includes('Updated private exercise notes.'),
+    'Portable guide export cannot leak a learner private activity response');
+
+  const duplicateAfterResponse = await request(server)
+    .post('/learning/guides/' + importedLesson.body.resourceId + '/copies')
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ operationId: randomUUID() }).expect(201);
+  const duplicateContentTree = await request(server)
+    .get('/learning/guides/' + duplicateAfterResponse.body.resourceId + '/tree')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const duplicatedStep = duplicateContentTree.body.nodes.find((node) => node.title === 'Rust foundations');
+  const duplicatedContent = await request(server)
+    .get('/learning/guides/' + duplicateAfterResponse.body.resourceId + '/nodes/' + duplicatedStep.id + '/content')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const duplicatedActivityId = duplicatedContent.body.blocks[5]?.id;
+  const privateCopyResponse = await request(server)
+    .get('/learning/guides/' + duplicateAfterResponse.body.resourceId + '/activities/' + duplicatedActivityId + '/response')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(privateCopyResponse.body.revision === '0' && privateCopyResponse.body.body === '',
+    'Duplicating a guide copies activity instructions but never private learner drafts');
+
   // This regression exercises the mutation repository directly because
   // the public import endpoint intentionally rate-limits both previews and commits.
   const { LearningGuideMutationsRepository } = await import(
