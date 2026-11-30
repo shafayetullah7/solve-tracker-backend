@@ -146,8 +146,8 @@ describe('parseMarkdownOutline', () => {
         localKey: 'step', parentLocalKey: null, title: 'Practice',
         blocks: [{ type: 'activity', payload: {
           title: 'Read an interrupt register',
-          instructions: 'Follow these steps:\\n# This is an instruction, not a step',
-          expectedOutcome: 'A valid value.\\n## Still an outcome',
+          instructions: 'Follow these steps:\n# This is an instruction, not a step',
+          expectedOutcome: 'A valid value.\n## Still an outcome',
           estimatedMinutes: 20,
         } }],
       }],
