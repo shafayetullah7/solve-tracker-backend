@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LearningImagesController } from './learning-images.controller.js';
 import type { LearningImagesService } from './learning-images.service.js';
+import type { LearningImageDeletionService } from './learning-image-deletion.service.js';
 import type { AuthenticatedRequest } from '../auth/access.guard.js';
 import type { Response } from 'express';
 
@@ -17,7 +18,8 @@ describe('private image retrieval response', () => {
     const response = { setHeader: (key: string, value: string) => {
       headers.set(key, value);
     }, send } as unknown as Response;
-    const controller = new LearningImagesController({ readOwned } as unknown as LearningImagesService);
+    const controller = new LearningImagesController({ readOwned } as unknown as LearningImagesService,
+      { deleteOwned: vi.fn() } as unknown as LearningImageDeletionService);
     const req = { auth: { user: { id: userId } } } as AuthenticatedRequest;
     await controller.get(req, guideId, assetId, response);
     expect(readOwned).toHaveBeenCalledWith(userId, guideId, assetId);
@@ -28,9 +30,23 @@ describe('private image retrieval response', () => {
     expect(send).toHaveBeenCalledWith(bytes);
   });
 
+  it('delegates deletion with authenticated identity and validated IDs', async () => {
+    const deleteOwned = vi.fn().mockResolvedValue({ deleted: true });
+    const controller = new LearningImagesController(
+      { readOwned: vi.fn() } as unknown as LearningImagesService,
+      { deleteOwned } as unknown as LearningImageDeletionService,
+    );
+    const req = { auth: { user: { id: userId } } } as AuthenticatedRequest;
+    await expect(controller.delete(req, guideId, assetId)).resolves.toEqual({ deleted: true });
+    expect(deleteOwned).toHaveBeenCalledWith(userId, guideId, assetId);
+    await expect(controller.delete(req, guideId, '../bad')).rejects.toThrow();
+    expect(deleteOwned).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects malformed guide and asset IDs without accessing private storage', async () => {
     const readOwned = vi.fn();
-    const controller = new LearningImagesController({ readOwned } as unknown as LearningImagesService);
+    const controller = new LearningImagesController({ readOwned } as unknown as LearningImagesService,
+      { deleteOwned: vi.fn() } as unknown as LearningImageDeletionService);
     const req = { auth: { user: { id: userId } } } as AuthenticatedRequest;
     const response = {} as Response;
     await expect(controller.get(req, '../bad', assetId, response)).rejects.toThrow();
