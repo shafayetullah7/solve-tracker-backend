@@ -87,6 +87,43 @@ export const portableGuideSchema = z.strictObject({
     localKey: z.string(),
     missing: z.boolean().optional(),
   })).max(1000).default([]),
+}).superRefine((guide, ctx) => {
+  // localKey is the identity used by the importer's parent-reference map.
+  // Duplicate keys or orphaned/cyclic ancestors must never reach persistence.
+  const byKey = new Map<string, number>();
+  for (const [index, node] of guide.nodes.entries()) {
+    if (byKey.has(node.localKey)) ctx.addIssue({
+      code: 'custom', path: ['nodes', index, 'localKey'],
+      message: 'Curriculum step keys must be unique.',
+    });
+    else byKey.set(node.localKey, index);
+  }
+  // A duplicate-key error makes ancestry ambiguous; avoid noisy follow-ups.
+  if (byKey.size !== guide.nodes.length) return;
+  const state = new Uint8Array(guide.nodes.length);
+  for (const [index, node] of guide.nodes.entries()) {
+    if (node.parentLocalKey !== null && !byKey.has(node.parentLocalKey)) ctx.addIssue({
+      code: 'custom', path: ['nodes', index, 'parentLocalKey'],
+      message: 'Parent step does not exist.',
+    });
+  }
+  // Iterative traversal avoids recursive stack growth for deep curricula.
+  for (let i = 0; i < guide.nodes.length; i++) {
+    if (state[i]) continue;
+    const chain: number[] = [];
+    let current: number | undefined = i;
+    while (current !== undefined && state[current] === 0) {
+      state[current] = 1;
+      chain.push(current);
+      const parent = guide.nodes[current]?.parentLocalKey;
+      current = parent === null || parent === undefined ? undefined : byKey.get(parent);
+    }
+    if (current !== undefined && state[current] === 1) ctx.addIssue({
+      code: 'custom', path: ['nodes', current, 'parentLocalKey'],
+      message: 'Curriculum parent references contain a cycle.',
+    });
+    for (const index of chain) state[index] = 2;
+  }
 });
 
 export type PortableGuide = z.infer<typeof portableGuideSchema>;
