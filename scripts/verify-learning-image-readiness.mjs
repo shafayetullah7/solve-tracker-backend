@@ -41,8 +41,7 @@ note(env.LEARNING_IMAGE_UPLOAD_ENABLED !== 'true',
   'Do not run readiness checks with image uploading enabled.');
 note(env.LEARNING_IMAGE_DECODER !== 'sharp',
   'Do not activate Sharp until pinned binaries and native fixtures are verified.');
-if (!process.argv.includes('--report-only')) {
-  // These are manual release certifications; never infer them from a file name.
+// These are manual release certifications; never infer them from a file name.
   for (const [flag, label] of [
     ['LEARNING_IMAGE_MIGRATIONS_VERIFIED', 'Test database migrations, triggers and rollback'],
     ['LEARNING_IMAGE_NATIVE_FIXTURES_VERIFIED', 'Real-file Sharp decode and metadata stripping'],
@@ -50,7 +49,6 @@ if (!process.argv.includes('--report-only')) {
     ['LEARNING_IMAGE_STORAGE_VERIFIED', 'Persistent private volume, backup and cleanup'],
     ['LEARNING_IMAGE_TYPES_VERIFIED', 'Generated OpenAPI and frontend type compatibility'],
   ]) note(env[flag] === 'true', `Pending operator verification: ${label} (${flag})`);
-}
 console.log(JSON.stringify({
   ready: problems.length === 0,
   sharpPinned: Boolean(sharpVersion && /^\d+\.\d+\.\d+$/.test(sharpVersion)),
