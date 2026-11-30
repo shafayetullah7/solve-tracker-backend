@@ -1,4 +1,4 @@
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import pg from 'pg';
 
@@ -23,11 +23,22 @@ for (const name of newer) {
   try { snapshot = (await stat(resolve(drizzleDir, name, 'snapshot.json'))).isFile(); } catch {}
   files.push({ name, sql, snapshot });
 }
+const sqlBodies = await Promise.all(files.filter(file => file.sql)
+  .map(file => readFile(resolve(drizzleDir, file.name, 'migration.sql'), 'utf8')));
+const consolidatedSql = sqlBodies.join('\n');
+const missingRequiredChanges = [
+  [/CREATE TABLE\s+"learning_activity_responses"/i, 'learning_activity_responses'],
+  [/CREATE TABLE\s+"learning_activity_response_versions"/i, 'learning_activity_response_versions'],
+  [/CREATE TABLE\s+"learning_media_links"/i, 'learning_media_links'],
+  [/ADD VALUE(?: IF NOT EXISTS)? 'image'/i, 'learning block image enum'],
+].filter(([pattern]) => !pattern.test(consolidatedSql)).map(([, name]) => name);
+
 
 const report = {
   source: {
     laterMigrations: files,
     missingSnapshots: files.filter(file => !file.snapshot).map(file => file.name),
+    missingRequiredChanges,
   },
   database: null,
 };
@@ -121,7 +132,8 @@ if (url) {
   }
 }
 console.log(JSON.stringify(report, null, 2));
-if (report.source.missingSnapshots.length > 0)
+if (report.source.missingSnapshots.length > 0 ||
+    report.source.missingRequiredChanges.length > 0)
   process.exitCode = 1;
 if (report.database?.blockReferences?.legacy_image_blocks > 0)
   process.exitCode = 1;
