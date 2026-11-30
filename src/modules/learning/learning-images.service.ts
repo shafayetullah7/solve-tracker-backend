@@ -31,6 +31,7 @@ export class LearningImagesService {
       .where(and(
         eq(learningImageAssets.guideId, guideId),
         eq(learningImageAssets.id, assetId),
+        isNull(learningImageAssets.deletingAt),
       )).limit(1);
     if (!record || !LEARNING_IMAGE_MIME_TYPES.some(mime => mime === record.mimeType))
       throw learningError(404, 'NOT_FOUND', 'Image was not found.');
