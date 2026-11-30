@@ -58,7 +58,7 @@ const expectedFormat: Record<LearningImageMimeType, string> = {
 
 @Injectable()
 export class SharpLearningImageDecoder implements LearningImageDecoder {
-  constructor(private readonly factory: SharpFactory = loadSharp) {}
+  constructor(private readonly factory?: SharpFactory) {}
 
   async decodeAndReencode(
     input: Uint8Array,
@@ -75,7 +75,7 @@ export class SharpLearningImageDecoder implements LearningImageDecoder {
       limitInputChannels: 4,
     };
     const bytes = Buffer.from(input);
-    const sharp = this.factory;
+    const sharp = this.factory ?? loadSharp();
     const metadata = await sharp(bytes, options).metadata();
 
     if (metadata.format !== expectedFormat[sourceMime] ||
