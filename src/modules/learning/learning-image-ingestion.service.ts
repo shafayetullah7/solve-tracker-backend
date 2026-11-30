@@ -48,8 +48,8 @@ export class LearningImageIngestionService {
       validateLearningImageHeader(input, declaredMime);
       decoded = await this.decoder.decodeAndReencode(input, declaredMime);
       validateLearningImageHeader(decoded.bytes, decoded.mimeType);
-      if (decoded.mimeType !== declaredMime)
-        throw new Error('Output MIME mismatch');
+      // A trusted decoder intentionally normalizes PNG/JPEG/WebP inputs to
+      // fresh, metadata-free WebP output. Its output MIME need not match input.
       if (!Number.isInteger(decoded.width) || !Number.isInteger(decoded.height) ||
         decoded.width < 1 || decoded.height < 1 ||
         decoded.width > 8192 || decoded.height > 8192)
