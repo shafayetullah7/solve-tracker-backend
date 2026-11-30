@@ -12,6 +12,7 @@ import { LearningImageIngestionService } from './learning-image-ingestion.servic
 import { LearningImagesService } from './learning-images.service.js';
 import { LearningImageDeletionService } from './learning-image-deletion.service.js';
 import { LearningImageReconciliationService } from './learning-image-reconciliation.service.js';
+import { LearningAbandonedImageService } from './learning-abandoned-image.service.js';
 import { LearningImageCleanupOutboxService } from './learning-image-cleanup-outbox.service.js';
 import { LearningPrivateImageStore } from './learning-private-image-store.js';
 import { LearningActivityResponsesController } from './learning-activity-responses.controller.js';
@@ -34,6 +35,7 @@ import { LearningRateLimitModule } from './learning-rate-limit.module.js';
     LearningImagesService,
     LearningImageDeletionService,
     LearningImageReconciliationService,
+    LearningAbandonedImageService,
     LearningImageCleanupOutboxService,
     LearningImageIngestionService,
     LearningImageUploadGuard,
