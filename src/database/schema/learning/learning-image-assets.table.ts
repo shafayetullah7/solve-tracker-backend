@@ -3,7 +3,7 @@ import { bigint, check, index, pgTable, text, timestamp, uniqueIndex, uuid, varc
 import { learningGuides } from './learning-guides.table.js';
 
 /**
- * Metadata only. No upload or read endpoint is enabled yet.
+ * Metadata only. Private owner-scoped reads exist; upload is still disabled.
  * Provider object keys are private and must never be exposed to clients.
  */
 export const learningImageAssets = pgTable('learning_image_assets', {
