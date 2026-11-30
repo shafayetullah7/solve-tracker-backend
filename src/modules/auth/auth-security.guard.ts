@@ -81,7 +81,10 @@ export class AuthSecurityGuard implements CanActivate {
         'Request origin or protection header is invalid.',
       );
     const allowsMultipart =
-      resourcePath === '/media' && req.method === 'POST';
+      req.method === 'POST' && (
+        resourcePath === '/media' ||
+        /^\/learning\/guides\/[0-9a-f-]{36}\/images$/i.test(resourcePath)
+      );
     if (
       req.headers['content-length'] !== '0' &&
       (req.headers['content-length'] || req.headers['transfer-encoding']) &&
