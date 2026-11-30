@@ -1,0 +1,32 @@
+name: Learning refactor checks
+
+on:
+  push:
+    branches:
+      - feature/learning-experience
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Enable declared pnpm version
+        run: corepack enable
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Lint
+        run: pnpm lint
+      - name: Unit tests
+        run: pnpm test
+      - name: Inspect unsnapshotted migrations (read-only)
+        run: node scripts/audit-learning-media-transition.mjs
