@@ -60,7 +60,6 @@ async function insertBlockLinkRows(
           eq(learningGuides.id, guideId),
           eq(media.id, payload.mediaId),
           eq(media.provider, 'cloudinary'),
-          eq(media.deliveryType, 'authenticated'),
           eq(media.resourceType, 'image'),
         )).limit(1);
       if (!owned) throw learningError(404, 'LEARNING_IMAGE_NOT_FOUND',
