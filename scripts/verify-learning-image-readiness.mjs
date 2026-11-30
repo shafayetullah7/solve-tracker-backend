@@ -8,7 +8,11 @@ import { resolve } from 'node:path';
  */
 const root = resolve(import.meta.dirname, '..');
 const file = (relative) => readFile(resolve(root, relative), 'utf8');
-const problems = [];
+const problems = [
+  // This verifier was written for the deprecated private-filesystem design.
+  // Historical operator flags must never certify the new shared-media flow.
+  'Legacy local-image readiness is superseded by Cloudinary/shared-media integration; do not enable guide image uploads.',
+];
 const note = (ok, message) => {
   if (!ok) problems.push(message);
 };
