@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checklistProgressSchema, setChecklistItemSchema } from './learning-checklist-progress.schema.js';
 import { replaceNodeContentSchema } from './learning-blocks.schema.js';
+import { portableGuideSchema } from './learning-portable.schema.js';
 
 const id = '11111111-1111-4111-8111-111111111111';
 
@@ -25,6 +26,21 @@ describe('learner checklist progress contracts', () => {
     expect(setChecklistItemSchema.safeParse({
       itemId: 'item-a', complete: 'yes', expectedContentRevision: '1',
     }).success).toBe(false);
+  });
+
+  it('rejects duplicate checklist IDs when importing a portable guide', () => {
+    const guide = {
+      schemaVersion: 1, title: 'Study guide', description: '',
+      nodes: [{
+        localKey: 'step-a', parentLocalKey: null, title: 'Study step',
+        required: true, completionMode: 'manual',
+        blocks: [
+          { type: 'checklist', payload: { items: [{ id: 'same', label: 'First' }] } },
+          { type: 'checklist', payload: { items: [{ id: 'same', label: 'Second' }] } },
+        ],
+      }],
+    };
+    expect(portableGuideSchema.safeParse(guide).success).toBe(false);
   });
 
   it('prevents two checklist items in a node from sharing progress identity', () => {
