@@ -2112,6 +2112,52 @@ try {
   check(privateCopyResponse.body.revision === '0' && privateCopyResponse.body.body === '',
     'Duplicating a guide copies activity instructions but never private learner drafts');
 
+  // A content edit cannot silently orphan a saved private draft.
+  const removeWithDraft = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: refreshedContent.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: diagramBlocks,
+    });
+  check(removeWithDraft.status === 409 &&
+    removeWithDraft.body.code === 'LEARNING_ACTIVITY_RESPONSE_EXISTS',
+    'Cannot remove an activity while a saved private response remains');
+  const afterProtectedRemoval = await request(server).get(mathPath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(afterProtectedRemoval.body.contentRevision === refreshedContent.body.contentRevision &&
+    afterProtectedRemoval.body.blocks[5]?.payload.activityId === activityPayload.activityId,
+    'Rejected activity removal leaves its content and revision intact');
+
+  const staleDraftDeletion = await request(server).delete(activityResponsePath(replacementActivityBlockId))
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ expectedRevision: '2' });
+  check(staleDraftDeletion.status === 409, 'Stale revision cannot erase private response history');
+
+  const foreignDraftDeletion = await request(server).delete(activityResponsePath(replacementActivityBlockId))
+    .set(headers).set('Cookie', userB.cookie)
+    .send({ expectedRevision: '3' });
+  check(foreignDraftDeletion.status === 404, 'Another user cannot delete private activity history');
+
+  const deletedDraft = await request(server).delete(activityResponsePath(replacementActivityBlockId))
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ expectedRevision: '3' }).expect(200);
+  check(deletedDraft.body.deleted === true, 'Owner explicitly deletes saved response and history');
+  const historyAfterDeletion = await request(server)
+    .get(activityResponsePath(replacementActivityBlockId) + '/history')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(historyAfterDeletion.body.items.length === 0, 'Private response versions cascade on deletion');
+
+  const removedActivity = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({
+      expectedContentRevision: refreshedContent.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: diagramBlocks,
+    });
+  check(removedActivity.status === 200,
+    'Activity can be removed safely after response and history are explicitly deleted');
+
   // This regression exercises the mutation repository directly because
   // the public import endpoint intentionally rate-limits both previews and commits.
   const { LearningGuideMutationsRepository } = await import(
