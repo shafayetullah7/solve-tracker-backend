@@ -1924,6 +1924,7 @@ try {
 
   // Phase 2C4B: activity lifecycle, exact portable contents and safe revisions.
   const activityPayload = {
+    activityId: randomUUID(),
     title: 'Build a sensor driver',
     instructions: '1. Read the register.\\n2. Explain the result.',
     expectedOutcome: 'The driver returns the expected value.',
@@ -2009,6 +2010,48 @@ try {
     copiedActivityStep?.blocks[5]?.type === 'activity' &&
     JSON.stringify(copiedActivityStep.blocks[5].payload) === JSON.stringify(activityPayload),
     'Guide copy retains activity content independently of the original');
+
+  const activityResponsePath = (id) =>
+    '/learning/guides/' + importedLesson.body.resourceId + '/activities/' + id + '/response';
+  const firstActivityBlockId = activityRead.body.blocks[5].id;
+  const initialResponse = await request(server).get(activityResponsePath(firstActivityBlockId))
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(initialResponse.body.revision === '0' && initialResponse.body.body === '',
+    'Activity response begins empty with revision zero');
+
+  const firstResponse = await request(server).put(activityResponsePath(firstActivityBlockId))
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ expectedRevision: '0', body: 'Read 0x10 and verified the bit mask.' }).expect(200);
+  check(firstResponse.body.revision === '1', 'First private activity draft saved');
+  const conflictingResponse = await request(server).put(activityResponsePath(firstActivityBlockId))
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ expectedRevision: '0', body: 'Stale overwrite' });
+  check(conflictingResponse.status === 409, 'Concurrent activity draft creation is rejected');
+
+  const refreshedResponse = await request(server).put(activityResponsePath(firstActivityBlockId))
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ expectedRevision: '1', body: 'Updated private exercise notes.' }).expect(200);
+  check(refreshedResponse.body.revision === '2', 'Activity response supports revision-aware updates');
+
+  // Content saves currently recreate learning block rows. A response must
+  // remain attached to authored activityId, not the deleted block UUID.
+  const replaceWithStableId = await request(server).put(mathPath)
+    .set(headers).set('Cookie', userA.cookie).send({
+      expectedContentRevision: activityRead.body.contentRevision,
+      operationId: randomUUID(),
+      blocks: activityBlocks,
+    });
+  check(replaceWithStableId.status === 200, 'Activity content save can replace block rows');
+  const refreshedContent = await request(server).get(mathPath)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const replacementActivityBlockId = refreshedContent.body.blocks[5]?.id;
+  check(replacementActivityBlockId !== firstActivityBlockId,
+    'Activity content replacement recreated the database block ID');
+  const persistedResponse = await request(server).get(activityResponsePath(replacementActivityBlockId))
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(persistedResponse.body.body === 'Updated private exercise notes.' &&
+    persistedResponse.body.revision === '2',
+    'Learner draft survives author content replacement through stable activityId');
 
   // This regression exercises the mutation repository directly because
   // the public import endpoint intentionally rate-limits both previews and commits.
