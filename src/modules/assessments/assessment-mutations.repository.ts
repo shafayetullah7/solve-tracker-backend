@@ -14,7 +14,7 @@ import { DRAFT_REVISION_NUMBER } from '../../database/schema/learning/learning-a
 import type { LearningAssessmentFeedbackPolicy } from '../../database/schema/learning/learning-assessment-feedback-policy.enum.js';
 import { learningError } from '../learning/learning.errors.js';
 import { validateAddQuestionInput } from './assessment-question.validation.js';
-import type { AddQuestionInput } from './schemas/assessment-question.schema.js';
+import type { AddQuestionInput, ReplaceDraftQuestionsInput } from './schemas/assessment-question.schema.js';
 
 const DAY = 86400000;
 const MAX_RECEIPTS = 10000;
@@ -186,6 +186,54 @@ export class AssessmentMutationsRepository {
         });
         await tx
           .update(learningAssessments)
+          .set({ updatedAt: new Date() })
+          .where(eq(learningAssessments.id, assessmentId));
+        return assessmentId;
+      },
+    );
+  }
+
+  async replaceDraftQuestions(
+    ownerId: string, guideId: string, assessmentId: string,
+    input: ReplaceDraftQuestionsInput,
+  ): Promise<AssessmentMutationReceipt> {
+    return this.execute(ownerId, guideId, input.operationId,
+      ['replace-draft-questions', guideId, assessmentId, input.expectedFingerprint, input.questions],
+      async (tx) => {
+        await this.lockOwnedAssessment(tx, ownerId, guideId, assessmentId);
+        const [draft] = await tx.select({ id: learningAssessmentRevisions.id })
+          .from(learningAssessmentRevisions)
+          .where(and(
+            eq(learningAssessmentRevisions.guideId, guideId),
+            eq(learningAssessmentRevisions.assessmentId, assessmentId),
+            eq(learningAssessmentRevisions.revisionNumber, DRAFT_REVISION_NUMBER),
+          )).limit(1);
+        if (!draft) throw learningError(409, 'ASSESSMENT_DRAFT_MISSING', 'Assessment draft was not found.');
+        const existing = await tx.select().from(learningQuestions)
+          .where(eq(learningQuestions.revisionId, draft.id))
+          .orderBy(asc(learningQuestions.position));
+        const currentFingerprint = createHash('sha256').update(JSON.stringify(existing.map(q => ({
+          id: q.id, position: q.position, kind: q.kind, prompt: q.prompt,
+          gradingConfig: q.gradingConfig, points: q.points,
+        })))).digest('hex');
+        if (currentFingerprint !== input.expectedFingerprint)
+          throw learningError(409, 'ASSESSMENT_DRAFT_CONFLICT',
+            'Draft questions were edited in another session. Review the latest draft before saving.');
+        for (const question of input.questions) {
+          if (validateAddQuestionInput(question))
+            throw learningError(400, 'VALIDATION_ERROR', 'Question grading does not match the available options.');
+        }
+        // Only the mutable draft revision is replaced; published revision IDs,
+        // questions and previously recorded attempt answers stay unchanged.
+        await tx.delete(learningQuestions).where(eq(learningQuestions.revisionId, draft.id));
+        if (input.questions.length) {
+          await tx.insert(learningQuestions).values(input.questions.map((question, position) => ({
+            guideId, assessmentId, revisionId: draft.id, position,
+            kind: question.kind, prompt: question.prompt,
+            gradingConfig: question.gradingConfig, points: question.points,
+          })));
+        }
+        await tx.update(learningAssessments)
           .set({ updatedAt: new Date() })
           .where(eq(learningAssessments.id, assessmentId));
         return assessmentId;
