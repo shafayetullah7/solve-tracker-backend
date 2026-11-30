@@ -1947,6 +1947,24 @@ try {
     'Portable JSON math export and import round trip preserves the equation');
 
 
+
+  const importedDiagramReceipt = await app.get(LearningGuideMutationsRepository)
+    .importPortableGuide(ownerId, randomUUID(), exportedDiagramGuide.body);
+  const importedDiagramExport = await request(server)
+    .get('/learning/guides/' + importedDiagramReceipt.resourceId + '/export?format=json')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const importedDiagramNode = importedDiagramExport.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(importedDiagramNode?.blocks[4]?.type === 'diagram' &&
+    JSON.stringify(importedDiagramNode.blocks[4]?.payload) === JSON.stringify(diagramPayload),
+    'Portable JSON import recreates the same diagram graph in a distinct guide');
+
+  const importedDiagramTree = await request(server)
+    .get('/learning/guides/' + importedDiagramReceipt.resourceId + '/tree')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const importedDiagramStep = importedDiagramTree.body.nodes.find((node) => node.title === 'Rust foundations');
+  check(importedDiagramStep && importedDiagramStep.id !== importedRoot.id,
+    'Import remaps guide step IDs without rewriting the embedded diagram node IDs');
+
   const changedMarkdown = '# Rust foundations\nA different body\n## Borrowing\nChanged exercises.';
   const changedNodes = parseMarkdownOutline(changedMarkdown).nodes;
   check(changedNodes.length === 2, 'Changed import fixture retains the original title and node count');
