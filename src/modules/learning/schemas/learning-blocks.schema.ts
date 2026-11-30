@@ -47,7 +47,18 @@ const blockInputSchema = z.discriminatedUnion('type', [
 export const replaceNodeContentSchema = z.strictObject({
   expectedContentRevision: revisionSchema,
   operationId: z.uuid(),
-  blocks: z.array(blockInputSchema).max(200),
+  blocks: z.array(blockInputSchema).max(200).superRefine((blocks, ctx) => {
+    const seen = new Set<string>();
+    for (const [index, block] of blocks.entries()) {
+      if (block.type !== learningBlockType.Activity || !block.payload.activityId) continue;
+      if (seen.has(block.payload.activityId)) ctx.addIssue({
+        code: 'custom',
+        path: [index, 'payload', 'activityId'],
+        message: 'An activity identity can appear only once within a step.',
+      });
+      seen.add(block.payload.activityId);
+    }
+  }),
 });
 export type ReplaceNodeContentInput = z.infer<typeof replaceNodeContentSchema>;
 
