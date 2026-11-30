@@ -20,18 +20,20 @@ note(typeof sharpVersion === 'string' && /^\d+\.\d+\.\d+$/.test(sharpVersion),
 // Only the root importer declares direct dependencies. Searching the whole
 // lockfile for a matching string can incorrectly accept transitive packages.
 const importer = lock.split(/^packages:|^snapshots:/m)[0] ?? '';
-const importerLines = importer.split('\\n');
+const importerLines = importer.split('\n');
 const rootStart = importerLines.indexOf('  .:');
 const nextImporter = importerLines.findIndex((line, i) =>
   i > rootStart && /^  [^ ]/.test(line));
 const rootImporter = rootStart < 0 ? '' : importerLines.slice(
   rootStart + 1,
   nextImporter < 0 ? undefined : nextImporter,
-).join('\\n');
+).join('\n');
 const importerDependencyBlock = rootImporter.match(
-  /^    dependencies:\\s*\\n((?:(?:      |        ).*\\n?)*)/m,
+  /^    dependencies:\s*\n((?:(?:      |        ).*\n?)*)/m,
 )?.[1] ?? '';
-const sharpImport = importerDependencyBlock.match(/^      sharp:\\s*\\n        specifier: ([^\\n]+)\\n        version: ([^\\n]+)/m);
+const sharpImport = importerDependencyBlock.match(
+  /^      sharp:\s*\n        specifier: ([^\n]+)\n        version: ([^\n]+)/m,
+);
 note(Boolean(rootImporter && importerDependencyBlock),
   'pnpm-lock.yaml is missing the root importer dependency map; regenerate it with pnpm.');
 if (sharpVersion) {
