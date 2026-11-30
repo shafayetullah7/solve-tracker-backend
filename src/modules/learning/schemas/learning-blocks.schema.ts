@@ -15,6 +15,7 @@ import {
   textPayloadSchema,
   calloutPayloadSchema,
 } from '../learning-block-payload.js';
+import { activityPayloadSchema } from '../learning-activity-payload.js';
 import { diagramPayloadSchema } from '../learning-diagram-payload.js';
 import { mathPayloadSchema } from '../learning-math-payload.js';
 import { problemResolutionSchema } from '../learning-problem-resolution.js';
@@ -27,6 +28,7 @@ const blockInputSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal(learningBlockType.Callout), payload: calloutPayloadSchema }),
   z.strictObject({ type: z.literal(learningBlockType.Math), payload: mathPayloadSchema }),
   z.strictObject({ type: z.literal(learningBlockType.Diagram), payload: diagramPayloadSchema }),
+  z.strictObject({ type: z.literal(learningBlockType.Activity), payload: activityPayloadSchema }),
   z.strictObject({
     type: z.literal(learningBlockType.Checklist),
     payload: checklistPayloadSchema,
@@ -103,7 +105,7 @@ export function toBlockResponse(
 }
 
 export function parseStoredPayload(
-  type: typeof learningBlockType.Text | typeof learningBlockType.Code | typeof learningBlockType.Checklist | typeof learningBlockType.Callout | typeof learningBlockType.Math | typeof learningBlockType.Diagram,
+  type: typeof learningBlockType.Text | typeof learningBlockType.Code | typeof learningBlockType.Checklist | typeof learningBlockType.Callout | typeof learningBlockType.Math | typeof learningBlockType.Diagram | typeof learningBlockType.Activity,
   payload: unknown,
 ) {
   return normalizeBlockPayload(type, payload);
