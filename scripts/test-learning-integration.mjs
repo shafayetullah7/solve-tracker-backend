@@ -2112,6 +2112,67 @@ try {
   check(privateCopyResponse.body.revision === '0' && privateCopyResponse.body.body === '',
     'Duplicating a guide copies activity instructions but never private learner drafts');
 
+  // Copy a curriculum subtree with its authored content, never learner data.
+  const treeBeforeSubtreeCopy = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/tree')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const copySubtreeRequest = {
+    expectedStructureRevision: treeBeforeSubtreeCopy.body.structureRevision,
+    parentId: null,
+    beforeNodeId: null,
+    operationId: randomUUID(),
+  };
+  const copiedSubtree = await request(server)
+    .post('/learning/guides/' + importedLesson.body.resourceId + '/nodes/' + importedRoot.id + '/copy')
+    .set(headers).set('Cookie', userA.cookie).send(copySubtreeRequest).expect(201);
+  const copiedSubtreeReplay = await request(server)
+    .post('/learning/guides/' + importedLesson.body.resourceId + '/nodes/' + importedRoot.id + '/copy')
+    .set(headers).set('Cookie', userA.cookie).send(copySubtreeRequest).expect(201);
+  check(copiedSubtreeReplay.body.replayed === true &&
+    copiedSubtreeReplay.body.resourceId === copiedSubtree.body.resourceId,
+    'Subtree copy replays idempotently');
+
+  const subtreeAfterCopy = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId + '/tree')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const copiedSubtreeRoot = subtreeAfterCopy.body.nodes.find(
+    (node) => node.id === copiedSubtree.body.resourceId,
+  );
+  const copiedSubtreeChild = subtreeAfterCopy.body.nodes.find(
+    (node) => node.parentId === copiedSubtree.body.resourceId,
+  );
+  check(copiedSubtreeRoot && copiedSubtreeChild && copiedSubtreeChild.id !== importedChild.id,
+    'Subtree copy creates independent parent and child nodes');
+
+  const copiedRootContent = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId +
+      '/nodes/' + copiedSubtreeRoot.id + '/content')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(copiedRootContent.body.blocks.length === activityBlocks.length &&
+    copiedRootContent.body.blocks.map((block) => block.type).join(',') ===
+      activityBlocks.map((block) => block.type).join(','),
+    'Subtree copy preserves every authored block type and ordering');
+  const originalActivityId = activityPayload.activityId;
+  const copiedActivity = copiedRootContent.body.blocks.find((block) => block.type === 'activity');
+  check(copiedActivity?.payload.title === activityPayload.title &&
+    copiedActivity.payload.activityId !== originalActivityId &&
+    copiedActivity.id !== replacementActivityBlockId,
+    'Copied activity retains instructions but receives fresh authored and database identities');
+  const copiedChildContent = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId +
+      '/nodes/' + copiedSubtreeChild.id + '/content')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(copiedChildContent.body.blocks.length === importedChildContent.body.blocks.length,
+    'Descendant authored blocks are copied as well');
+
+  const copiedNodePrivateDraft = await request(server)
+    .get('/learning/guides/' + importedLesson.body.resourceId +
+      '/activities/' + copiedActivity.id + '/response')
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(copiedNodePrivateDraft.body.revision === '0' &&
+    copiedNodePrivateDraft.body.body === '',
+    'Subtree copy does not carry over private learner responses');
+
   // A content edit cannot silently orphan a saved private draft.
   const removeWithDraft = await request(server).put(mathPath)
     .set(headers).set('Cookie', userA.cookie)
