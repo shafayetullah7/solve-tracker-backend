@@ -48,73 +48,82 @@ node scripts/test-auth-integration.mjs
 | `test-backend-restart-persistence.mjs` | Restart persistence |
 
 
-## Learning images: release preflight (uploads remain disabled)
+## Learning images: Cloudinary/shared-media integration
 
-The normal `pnpm build`, `pnpm lint`, and `pnpm test` checks do **not** prove
-that image migrations were applied to PostgreSQL or that the Sharp native
-binary works on the deployment platform. Treat these as separate release gates.
+Study-guide images reuse the existing `POST /media` Cloudinary upload
+endpoint and `media` table. Image blocks store `mediaId` and references
+are recorded in `learning_media_links`. No dedicated private filesystem
+or Sharp decoder is part of the active upload path.
 
-1. **Dependency and source checks** (no database access):
+**Do not run `pnpm db:migrate:docker` on your current database until
+migration history is reconciled.** Timestamped migration folders after
+`20261130190000_learning_activity` were authored with SQL but are
+missing their required Drizzle Kit 1.0 RC `snapshot.json` files.
+A successful SQL-source inspection alone is insufficient.
 
-   ```bash
-   pnpm learning:images:check-migrations
-   pnpm learning:images:readiness
-   ```
+### Read-only checks (safe before DB changes)
 
-   The first command only compares authored SQL and Drizzle schema source. It
-   does not establish migration registration, generated snapshots, or database
-   state. The second intentionally reports pending release prerequisites and
-   must not be bypassed by setting certification flags speculatively. Pin
-   `sharp` to an exact version in **both** `package.json` and the committed
-   `pnpm-lock.yaml`; a local `pnpm add --save-exact sharp` is not shared until
-   those files are committed. Reinstall with `pnpm install --frozen-lockfile`
-   after pulling the dependency commit.
+```bash
+pnpm build
+pnpm lint
+pnpm test
+node scripts/audit-learning-media-transition.mjs
+pnpm learning:images:check-migrations
+```
 
-2. **Dedicated PostgreSQL test database** (operator action; migration may
-   write to the explicitly selected database): configure and independently
-   verify a disposable database with a name ending in `_test`. Do **not**
-   point `DATABASE_URL` at a production or shared database for migration.
-   Run migrations using the normal project workflow with `DATABASE_URL`
-   deliberately set to that test database, and only then inspect its catalog:
+The audit reports exactly which timestamped folders lack snapshots and
+exits nonzero until the metadata is complete. It does not repair or
+register migrations. The retired local-filesystem readiness and
+native-decoder scripts are not release criteria for shared Cloudinary
+media; do not set historical `LEARNING_IMAGE_*_VERIFIED` flags.
 
-   ```bash
-   # After setting DATABASE_URL to the dedicated test database:
-   pnpm db:check
-   pnpm db:migrate
-   # TEST_DATABASE_URL must point to the same dedicated test database:
-   pnpm learning:images:inspect-schema
-   ```
+### Test-database inventory and integration
 
-   `inspect-schema` is read-only and requires `TEST_DATABASE_URL` whose
-   database name ends in `_test`. It checks image tables, columns, enum,
-   indexes, constraints, and cleanup trigger. It cannot prove that historical
-   migrations ran in order. Verify upgrade/rollback behavior separately on a
-   disposable database before certifying migrations. This project uses
-   corrective forward migrations rather than automatic down migrations.
+Use the existing Docker PostgreSQL container but create a **separate,
+disposable database whose name ends in `_test`**. Set
+`TEST_DATABASE_URL` to that database explicitly. The audit opens a
+read-only transaction and reports any legacy `assetId` blocks and the
+number of retained `learning_image_assets` records:
 
-3. **Native image checks** (local CPU/native binaries, no database):
+```bash
+node scripts/audit-learning-media-transition.mjs
+```
 
-   ```bash
-   pnpm build
-   pnpm learning:images:check-native
-   ```
+The following test intentionally writes fixtures and rolls them back.
+**Run it only after a reviewed, registered migration history has been
+applied to that test database**, not on the regular development database:
 
-   The native smoke exercises PNG/JPEG/WebP decoding, re-encoding to WebP,
-   metadata omission, and invalid-input rejection. Run it on the actual target
-   architecture or equivalent deployment image, not only a developer laptop.
+```bash
+node scripts/test-learning-media-references.mjs
+```
 
-4. **Remaining operator checks:** verify authenticated multipart/CSRF/quotas
-   and cross-account ownership using a test environment; verify the private
-   image storage is persistent, backed up and cleanable; regenerate OpenAPI
-   and frontend types and check compatibility. Only set the five
-   `LEARNING_IMAGE_*_VERIFIED` certification variables after their respective
-   checks have genuinely passed. Re-run `pnpm learning:images:readiness` with
-   `LEARNING_IMAGE_UPLOAD_ENABLED` disabled and `LEARNING_IMAGE_DECODER`
-   not set to `sharp`; the gate must be ready **before** enabling uploads.
+It checks that multiple image blocks can refer to one media row, that
+media deletion is blocked while referenced, that soft-deleted nodes
+retain links, and that hard deletion releases the references.
 
-**Current known release gap:** The branch's dependency manifest does not
-currently declare `sharp`, even if it is installed on a developer machine.
-The source check alone is not approval to enable uploads.
+### Final acceptance sequence (not yet certified)
+
+1. Reconcile the actual database migration journal and legacy image rows.
+   Regenerate missing Drizzle snapshots using the installed pinned
+   `drizzle-kit` and reviewed schema history. Do not fabricate snapshots,
+   delete applied migration folders, or blindly regenerate the whole
+   historical schema.
+2. Apply and check migrations on the disposable test database; rerun
+   the audit and the media reference integration test.
+3. Decide whether legacy filesystem assets exist. If so, migrate them
+   to Cloudinary and rewrite `assetId` payloads to `mediaId` with
+   a verified data-preserving backfill. Retain the old files until
+   checksums and references match.
+4. Check the shared media API (`POST /media`, `GET /media/:mediaId`),
+   guide image linking and retrieval, duplicate/copy/recovery behavior,
+   and owner isolation end to end.
+5. Regenerate OpenAPI and frontend types, then verify the frontend reader
+   and editor against the backend. Run the full backend and frontend
+   exit checks before retiring legacy maintenance code and SQL tables.
+
+The ordinary Cloudinary delivery URL is public to anyone who knows it.
+This is the current intentional product tradeoff; it does not make the
+study guide's other data public.
 
 ## Static / fast verifiers
 
