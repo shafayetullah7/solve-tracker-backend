@@ -15895,6 +15895,80 @@
           }
         }
       }
+    },
+    "/learning/guides/{guideId}/images/{assetId}": {
+      "get": {
+        "tags": [
+          "Learning"
+        ],
+        "operationId": "LearningImagesController_get",
+        "description": "Authenticated owner-only raster image. Local private storage must be configured; no upload endpoint exists yet.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "guideId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private image data",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "private, no-store"
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "nosniff"
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned"
+          },
+          "503": {
+            "description": "Private image storage unavailable"
+          }
+        }
+      }
     }
   },
   "info": {
