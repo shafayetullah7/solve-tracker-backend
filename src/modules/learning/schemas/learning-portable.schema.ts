@@ -114,7 +114,7 @@ export const portableGuideSchema = z.strictObject({
     while (current !== undefined && state[current] === 0) {
       state[current] = 1;
       chain.push(current);
-      const parent = guide.nodes[current]?.parentLocalKey;
+      const parent: string | null | undefined = guide.nodes[current]?.parentLocalKey;
       current = parent === null || parent === undefined ? undefined : byKey.get(parent);
     }
     if (current !== undefined && state[current] === 1) ctx.addIssue({
