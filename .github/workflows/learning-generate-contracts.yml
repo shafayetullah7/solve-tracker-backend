@@ -65,6 +65,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Generate migration and snapshot using pinned Drizzle Kit
         run: pnpm db:generate --name=learning-shared-media
+      - name: Validate generated migration metadata and required schema changes
+        run: |
+          pnpm db:check
+          node scripts/audit-learning-media-transition.mjs
       - name: Generate NestJS OpenAPI contract
         run: pnpm api:export
       - name: Commit generated artifacts to feature branch
