@@ -5,6 +5,7 @@ import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
 import { learningErrorSchema } from './schemas/learning-guides.schema.js';
 import {
   activityResponseSchema,
+  activityResponseHistorySchema,
   saveActivityResponseSchema,
   type SaveActivityResponseInput,
 } from './schemas/learning-activity-responses.schema.js';
@@ -22,6 +23,13 @@ export class LearningActivityResponsesController {
   read(@Req() req: AuthenticatedRequest, @Param('guideId') guideId: string,
     @Param('blockId') blockId: string) {
     return this.responses.read(req.auth.user.id, guideId, blockId);
+  }
+
+  @Get('history')
+  @ApiResponse({ status: 200, standardSchema: activityResponseHistorySchema })
+  history(@Req() req: AuthenticatedRequest, @Param('guideId') guideId: string,
+    @Param('blockId') blockId: string) {
+    return this.responses.history(req.auth.user.id, guideId, blockId);
   }
 
   @Put()
