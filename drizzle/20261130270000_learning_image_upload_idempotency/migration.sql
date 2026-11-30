@@ -9,3 +9,6 @@ CREATE UNIQUE INDEX "learning_image_assets_request_uniq"
 ALTER TABLE "learning_image_assets"
   ADD CONSTRAINT "learning_image_assets_request_pair_check"
   CHECK (("upload_request_id" IS NULL) = ("upload_request_hash" IS NULL));
+ALTER TABLE "learning_image_assets"
+  ADD CONSTRAINT "learning_image_assets_request_hash_check"
+  CHECK ("upload_request_hash" IS NULL OR "upload_request_hash" ~ '^[a-f0-9]{64}$');
