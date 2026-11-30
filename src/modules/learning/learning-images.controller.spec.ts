@@ -10,7 +10,7 @@ const userId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 describe('learning Cloudinary delivery', () => {
   it('requires an owned guide reference and redirects without caching', async () => {
-    const url = 'https://res.cloudinary.com/demo/image/upload/users%2Ftest.webp';
+    const url = 'https://api.cloudinary.com/v1_1/demo/image/download?signed=short-lived';
     const deliveryUrlOwned = vi.fn().mockResolvedValue(url);
     const headers = new Map<string, string>();
     const redirect = vi.fn();
