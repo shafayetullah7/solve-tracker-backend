@@ -17,10 +17,19 @@ const lock = await file('pnpm-lock.yaml');
 const sharpVersion = manifest.dependencies?.sharp;
 note(typeof sharpVersion === 'string' && /^\d+\.\d+\.\d+$/.test(sharpVersion),
   'Pin sharp to an exact semver in package.json (not a range).');
+// Only the root importer declares direct dependencies. Searching the whole
+// lockfile for a matching string can incorrectly accept transitive packages.
+const importer = lock.match(/^importers:\\s*\\n([\\s\\S]*?)(?=^packages:|^snapshots:|\\Z)/m)?.[1] ?? '';
+const rootImporter = importer.match(/^  \\.:(?:\\s*\\n)([\\s\\S]*?)(?=^  [^ ]|\\Z)/m)?.[1] ?? '';
+const importerDependencyBlock = rootImporter.match(/^    dependencies:\\s*\\n([\\s\\S]*?)(?=^    [^ ]|\\Z)/m)?.[1] ?? '';
+const sharpImport = importerDependencyBlock.match(/^      sharp:\\s*\\n        specifier: ([^\\n]+)\\n        version: ([^\\n]+)/m);
+note(Boolean(rootImporter && importerDependencyBlock),
+  'pnpm-lock.yaml is missing the root importer dependency map; regenerate it with pnpm.');
 if (sharpVersion) {
-  note(lock.includes(`sharp@${sharpVersion}`) &&
-    lock.includes(`sharp:\n        specifier: ${sharpVersion}`),
-  'pnpm-lock.yaml must contain the exact matching Sharp dependency and resolution.');
+  note(Boolean(sharpImport && sharpImport[1].trim() === sharpVersion &&
+    sharpImport[2].trim().startsWith(sharpVersion) &&
+    lock.includes(`sharp@${sharpVersion}`)),
+  'Regenerate pnpm-lock.yaml with an exact direct Sharp specifier and a resolved package.');
 }
 const migrations = [
   'drizzle/20261130230000_learning_image_assets/migration.sql',
