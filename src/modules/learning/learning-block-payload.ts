@@ -27,7 +27,7 @@ export const codePayloadSchema = z.strictObject({
 });
 
 export const checklistItemSchema = z.strictObject({
-  id: z.string().min(1).max(64),
+  id: z.string().min(1).max(64).refine(id => id.trim().length > 0),
   label: z.string().min(1).max(500),
 });
 
