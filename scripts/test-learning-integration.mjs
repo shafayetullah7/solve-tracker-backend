@@ -927,14 +927,69 @@ try {
     })
     .expect(200);
 
-  const unsupportedJson = await request(server)
+  const portableQuizExport = await request(server)
     .get(`/learning/guides/${guideId}/export?format=json`)
     .set(headers)
-    .set('Cookie', userA.cookie);
-  check(
-    unsupportedJson.status === 409 && unsupportedJson.body.code === 'LEARNING_PORTABILITY_UNSUPPORTED',
-    'Export with assessment reference fails explicitly rather than returning 500',
-  );
+    .set('Cookie', userA.cookie).expect(200);
+  const exportedQuizBlock = portableQuizExport.body.nodes
+    .flatMap(node => node.blocks).find(block => block.type === 'assessment');
+  check(exportedQuizBlock?.payload.assessmentKey === assessmentId &&
+    portableQuizExport.body.assessments.some(definition =>
+      definition.localKey === assessmentId && definition.revisions.length >= 2),
+    'Portable JSON contains assessment definitions and stable source-local block keys');
+  check(!JSON.stringify(portableQuizExport.body).includes('enrollmentId') &&
+    !JSON.stringify(portableQuizExport.body).includes('attemptId') &&
+    !JSON.stringify(portableQuizExport.body).includes('learnerId'),
+    'Portable JSON never includes personal assessment attempts or enrollment data');
+
+  // Cross-account import remaps all authored identities in a transaction.
+  const quizPreview = await request(server)
+    .post('/learning/imports/preview')
+    .set(headers).set('Cookie', userB.cookie)
+    .send({ format: 'json', content: JSON.stringify(portableQuizExport.body) }).expect(201);
+  const importedQuizGuide = await request(server)
+    .post(`/learning/imports/${quizPreview.body.importId}/commit`)
+    .set(headers).set('Cookie', userB.cookie)
+    .send({ operationId: randomUUID() }).expect(201);
+  const importedQuizId = importedQuizGuide.body.resourceId;
+  const importedQuizTree = await request(server)
+    .get(`/learning/guides/${importedQuizId}/tree`)
+    .set(headers).set('Cookie', userB.cookie).expect(200);
+  const importedQuizNode = importedQuizTree.body.nodes.find(node => node.completionMode === 'gated');
+  check(Boolean(importedQuizNode) &&
+    importedQuizTree.body.nodes.every(node => !node.completed),
+    'Imported curriculum has no copied learner progress');
+  const importedQuizContent = await request(server)
+    .get(`/learning/guides/${importedQuizId}/nodes/${importedQuizNode.id}/content`)
+    .set(headers).set('Cookie', userB.cookie).expect(200);
+  const importedAssessmentId = importedQuizContent.body.blocks
+    .find(block => block.type === 'assessment')?.payload.assessmentId;
+  check(Boolean(importedAssessmentId) && importedAssessmentId !== assessmentId,
+    'Imported quiz reference is remapped to a different owner-owned assessment ID');
+  const importedQuizDraft = await request(server)
+    .get(`/learning/guides/${importedQuizId}/assessments/${importedAssessmentId}/draft`)
+    .set(headers).set('Cookie', userB.cookie).expect(200);
+  check(importedQuizDraft.body.draftQuestions.length === 2,
+    'Portable import restores editable assessment questions');
+  const importedQuizAttempt = await request(server)
+    .post(`/learning/guides/${importedQuizId}/assessments/${importedAssessmentId}/attempts`)
+    .set(headers).set('Cookie', userB.cookie).expect(201);
+  check(importedQuizAttempt.body.questions.length === 2 &&
+    importedQuizAttempt.body.assessmentId === importedAssessmentId,
+    'Portable import restores a usable published assessment');
+  await request(server)
+    .get(`/learning/guides/${importedQuizId}/tree`)
+    .set(headers).set('Cookie', userA.cookie).expect(404);
+  const tamperedPortableQuiz = structuredClone(portableQuizExport.body);
+  tamperedPortableQuiz.nodes.find(node =>
+    node.blocks.some(block => block.type === 'assessment')).blocks
+    .find(block => block.type === 'assessment').payload.assessmentKey = randomUUID();
+  const invalidPortablePreview = await request(server)
+    .post('/learning/imports/preview')
+    .set(headers).set('Cookie', userB.cookie)
+    .send({ format: 'json', content: JSON.stringify(tamperedPortableQuiz) });
+  check(invalidPortablePreview.status === 400,
+    'Portable import rejects missing assessment definitions before creating a guide');
   const unsupportedMarkdown = await request(server)
     .get(`/learning/guides/${guideId}/export?format=markdown`)
     .set(headers)
