@@ -66,14 +66,6 @@ const portableBlockSchema = z.discriminatedUnion('type', [
       label: z.string().max(200).optional(),
     }),
   }),
-  z.strictObject({
-    type: z.literal(learningBlockType.Image),
-    payload: z.strictObject({
-      mediaKey: z.uuid(),
-      altText: z.string().trim().min(1).max(500),
-      caption: z.string().trim().max(500).optional(),
-    }),
-  }),
 ]);
 
 // Portable keys are source-local identities, never new guide database IDs.
@@ -154,37 +146,14 @@ const portableNodeSchema = z.strictObject({
   }),
 });
 
-export const MAX_PORTABLE_IMAGE_BYTES = 2 * 1024 * 1024;
-export const MAX_PORTABLE_IMAGE_TOTAL_BYTES = 5 * 1024 * 1024;
-const portableImageSchema = z.strictObject({
-  localKey: z.uuid(),
-  mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
-  sha256: z.string().regex(/^[a-f0-9]{64}$/),
-  // The importer validates the decoded signature and digest, not just syntax.
-  dataBase64: z.string().min(4).max(Math.ceil(MAX_PORTABLE_IMAGE_BYTES / 3) * 4 + 4)
-    .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/),
-});
-
 export const portableGuideSchema = z.strictObject({
   schemaVersion: z.literal(PORTABLE_SCHEMA_VERSION),
   title: z.string().min(1).max(200),
   description: z.string().max(4000).default(''),
   nodes: z.array(portableNodeSchema).max(2000),
   assessments: z.array(portableAssessmentSchema).max(200).default([]),
-  mediaManifest: z.array(portableImageSchema).max(12).default([]),
+  mediaManifest: z.array(z.never()).length(0).default([]),
 }).superRefine((guide, ctx) => {
-  const mediaKeys = new Set<string>();
-  let imageByteEstimate = 0;
-  for (const [index, item] of guide.mediaManifest.entries()) {
-    if (mediaKeys.has(item.localKey)) ctx.addIssue({
-      code: 'custom', path: ['mediaManifest', index, 'localKey'], message: 'Media keys must be unique.',
-    });
-    mediaKeys.add(item.localKey);
-    imageByteEstimate += Math.floor(item.dataBase64.length * 3 / 4);
-  }
-  if (imageByteEstimate > MAX_PORTABLE_IMAGE_TOTAL_BYTES) ctx.addIssue({
-    code: 'custom', path: ['mediaManifest'], message: 'Portable images exceed the total size limit.',
-  });
   const assessmentKeys = new Set<string>();
   for (const [index, assessment] of guide.assessments.entries()) {
     if (assessmentKeys.has(assessment.localKey)) ctx.addIssue({
@@ -194,12 +163,6 @@ export const portableGuideSchema = z.strictObject({
   }
   for (const [nodeIndex, node] of guide.nodes.entries()) {
     for (const [blockIndex, block] of node.blocks.entries()) {
-      if (block.type === learningBlockType.Image) {
-        if (!mediaKeys.has(block.payload.mediaKey)) ctx.addIssue({
-          code: 'custom', path: ['nodes', nodeIndex, 'blocks', blockIndex, 'payload', 'mediaKey'],
-          message: 'Image block references a missing portable media asset.',
-        });
-      }
       if (block.type !== learningBlockType.Assessment) continue;
       if (!assessmentKeys.has(block.payload.assessmentKey)) ctx.addIssue({
         code: 'custom', path: ['nodes', nodeIndex, 'blocks', blockIndex, 'payload', 'assessmentKey'],
