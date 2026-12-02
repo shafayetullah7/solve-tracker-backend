@@ -943,15 +943,50 @@ try {
     unsupportedMarkdown.status === 409 && unsupportedMarkdown.body.code === 'LEARNING_PORTABILITY_UNSUPPORTED',
     'Lossy Markdown export cannot silently drop assessment references',
   );
-  const unsupportedDuplicate = await request(server)
+  const assessmentCopyOp = randomUUID();
+  const copiedAssessmentGuide = await request(server)
     .post(`/learning/guides/${guideId}/copies`)
     .set(headers)
     .set('Cookie', userA.cookie)
-    .send({ operationId: randomUUID() });
-  check(
-    unsupportedDuplicate.status === 409 && unsupportedDuplicate.body.code === 'LEARNING_PORTABILITY_UNSUPPORTED',
-    'Guide duplication cannot retain invalid assessment references',
-  );
+    .send({ operationId: assessmentCopyOp }).expect(201);
+  const assessmentCopyReplay = await request(server)
+    .post(`/learning/guides/${guideId}/copies`)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({ operationId: assessmentCopyOp }).expect(201);
+  check(assessmentCopyReplay.body.replayed === true &&
+    assessmentCopyReplay.body.resourceId === copiedAssessmentGuide.body.resourceId,
+    'Copying a guide with assessments is idempotent');
+  const assessmentCopyId = copiedAssessmentGuide.body.resourceId;
+  const copiedQuizTree = await request(server)
+    .get(`/learning/guides/${assessmentCopyId}/tree`)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const copiedQuizNode = copiedQuizTree.body.nodes.find((node) => node.completionMode === 'gated');
+  check(Boolean(copiedQuizNode) && copiedQuizNode.id !== childId &&
+    copiedQuizNode.completed === false,
+    'Guide copy retains gated curriculum without copying private progress');
+  const copiedQuizContent = await request(server)
+    .get(`/learning/guides/${assessmentCopyId}/nodes/${copiedQuizNode.id}/content`)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const copiedAssessmentId = copiedQuizContent.body.blocks.find(block => block.type === 'assessment')
+    ?.payload.assessmentId;
+  check(Boolean(copiedAssessmentId) && copiedAssessmentId !== assessmentId,
+    'Assessment blocks point to fresh guide-owned assessment IDs');
+  const copiedQuizDraft = await request(server)
+    .get(`/learning/guides/${assessmentCopyId}/assessments/${copiedAssessmentId}/draft`)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(copiedQuizDraft.body.draftQuestions.length === 2 &&
+    copiedQuizDraft.body.draftQuestions[0].id !== questionId,
+    'Duplicated assessment retains authored questions with independent database identities');
+  const copiedQuizAttempt = await request(server)
+    .post(`/learning/guides/${assessmentCopyId}/assessments/${copiedAssessmentId}/attempts`)
+    .set(headers).set('Cookie', userA.cookie).expect(201);
+  check(copiedQuizAttempt.body.questions.length === 2 &&
+    copiedQuizAttempt.body.assessmentId === copiedAssessmentId,
+    'Copied published assessment can start a new learner attempt');
+  await request(server)
+    .get(`/learning/guides/${assessmentCopyId}/tree`)
+    .set(headers).set('Cookie', userB.cookie).expect(404);
 
   const treeBeforePass = await request(server)
     .get(`/learning/guides/${guideId}/tree`)
