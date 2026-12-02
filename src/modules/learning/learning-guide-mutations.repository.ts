@@ -9,6 +9,9 @@ import {
   learningNodes,
   learningBlocks,
   learningAssessmentLinks,
+  learningAssessments,
+  learningAssessmentRevisions,
+  learningQuestions,
   learningProblemLinks,
   learningNodeProgress,
   learningActivityResponses,
@@ -736,14 +739,6 @@ export class LearningGuideMutationsRepository {
           .orderBy(learningBlocks.nodeId, learningBlocks.position)
         : [];
 
-      // Assessment references cannot point into another guide. Creating a
-      // valid copy requires duplicating assessment definitions and remapping
-      // their revision/answer identities, which this path does not yet do.
-      if (sourceBlocks.some(block => block.type === learningBlockType.Assessment)) {
-        throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
-          'Guide duplication with assessment references is not supported until assessment remapping is available.');
-      }
-
       const titleSuffix = ' (copy)';
       const [newGuide] = await tx.insert(learningGuides).values({
         ownerId,
@@ -755,6 +750,62 @@ export class LearningGuideMutationsRepository {
       await tx.insert(learningEnrollments).values({
         guideId: copiedGuideId, learnerId: ownerId,
       });
+
+      // Clone authored assessment definitions and immutable question revisions.
+      // Never copy attempts, submitted answers, enrollment progress or notes.
+      // Every copied assessment and revision has a fresh database identity so
+      // new blocks cannot accidentally reference the original guide's quiz.
+      const sourceAssessments = await tx.select().from(learningAssessments)
+        .where(eq(learningAssessments.guideId, sourceGuideId));
+      const assessmentIds = new Map<string, string>();
+      for (const assessment of sourceAssessments) {
+        const [copy] = await tx.insert(learningAssessments).values({
+          guideId: copiedGuideId,
+          title: assessment.title,
+          archivedAt: assessment.archivedAt,
+        }).returning({ id: learningAssessments.id });
+        if (!copy) throw new Error('Assessment copy insert failed.');
+        assessmentIds.set(assessment.id, copy.id);
+
+        const oldRevisions = await tx.select().from(learningAssessmentRevisions)
+          .where(eq(learningAssessmentRevisions.assessmentId, assessment.id))
+          .orderBy(learningAssessmentRevisions.revisionNumber);
+        const revisionIds = new Map<string, string>();
+        for (const revision of oldRevisions) {
+          const [newRevision] = await tx.insert(learningAssessmentRevisions).values({
+            guideId: copiedGuideId,
+            assessmentId: copy.id,
+            revisionNumber: revision.revisionNumber,
+            passingBasisPoints: revision.passingBasisPoints,
+            gradingPolicyVersion: revision.gradingPolicyVersion,
+            feedbackPolicy: revision.feedbackPolicy,
+          }).returning({ id: learningAssessmentRevisions.id });
+          if (!newRevision) throw new Error('Assessment revision copy insert failed.');
+          revisionIds.set(revision.id, newRevision.id);
+          const questions = await tx.select().from(learningQuestions)
+            .where(eq(learningQuestions.revisionId, revision.id))
+            .orderBy(learningQuestions.position);
+          if (questions.length) {
+            await tx.insert(learningQuestions).values(questions.map(question => ({
+              guideId: copiedGuideId,
+              assessmentId: copy.id,
+              revisionId: newRevision.id,
+              position: question.position,
+              kind: question.kind,
+              prompt: question.prompt,
+              gradingConfig: question.gradingConfig,
+              points: question.points,
+            })));
+          }
+        }
+        if (assessment.activeRevisionId) {
+          const activeRevisionId = revisionIds.get(assessment.activeRevisionId);
+          if (!activeRevisionId) throw new Error('Published assessment revision was not copied.');
+          await tx.update(learningAssessments)
+            .set({ activeRevisionId })
+            .where(eq(learningAssessments.id, copy.id));
+        }
+      }
 
       const idMap = new Map(activeNodes.map(node => [node.id, randomUUID()]));
       const nextPositionByParent = new Map<string | null, number>();
@@ -777,11 +828,18 @@ export class LearningGuideMutationsRepository {
           const nodeId = idMap.get(block.nodeId);
           if (!nodeId) throw new Error('Missing copied block destination.');
           const payload = normalizeBlockPayload(block.type, block.payload);
-          const copiedPayload = block.type === learningBlockType.Activity &&
+          let copiedPayload = payload;
+          if (block.type === learningBlockType.Activity &&
             payload && typeof payload === 'object' && 'activityId' in payload &&
-            typeof payload.activityId === 'string'
-            ? { ...payload, activityId: randomUUID() }
-            : payload;
+            typeof payload.activityId === 'string') {
+            copiedPayload = { ...payload, activityId: randomUUID() };
+          }
+          if (block.type === learningBlockType.Assessment) {
+            const oldAssessmentId = (payload as { assessmentId?: string }).assessmentId;
+            const copiedAssessmentId = oldAssessmentId ? assessmentIds.get(oldAssessmentId) : undefined;
+            if (!copiedAssessmentId) throw new Error('Missing assessment referenced by guide block.');
+            copiedPayload = { ...payload, assessmentId: copiedAssessmentId };
+          }
           return {
             guideId: copiedGuideId,
             nodeId,
