@@ -1354,6 +1354,134 @@ try {
     .expect(201);
   check(typesRetake.body.id !== typesAttemptId, 'Retake starts new attempt after finalize');
 
+  // Draft replacement and republishing must never rewrite an in-progress
+  // learner attempt or its immutable published question snapshot.
+  const originalAttemptRevisionId = typesRetake.body.revisionId;
+  check(
+    originalAttemptRevisionId === typesStart.body.revisionId &&
+      typesRetake.body.questions.length === 2,
+    'Retake begins against the original published revision',
+  );
+  const typesDraftUrl = `/learning/guides/${guideId}/assessments/${typesAssessmentId}/draft`;
+  const typesReplaceUrl = `/learning/guides/${guideId}/assessments/${typesAssessmentId}/draft/questions`;
+  const typesRevisionUrl = `/learning/guides/${guideId}/assessments/${typesAssessmentId}/revisions`;
+  const beforeReplacement = await request(server)
+    .get(typesDraftUrl)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(200);
+  const staleFingerprint = beforeReplacement.body.draftFingerprint;
+  const replacementQuestions = [{
+    kind: 'true_false',
+    prompt: { stem: 'A newly published question' },
+    gradingConfig: { correctValue: true },
+    points: 2,
+  }];
+  const foreignReplacement = await request(server)
+    .put(typesReplaceUrl)
+    .set(headers)
+    .set('Cookie', userB.cookie)
+    .send({
+      expectedFingerprint: staleFingerprint,
+      questions: replacementQuestions,
+      operationId: randomUUID(),
+    });
+  check(foreignReplacement.status === 404, 'Another account cannot replace private assessment drafts');
+
+  const replaced = await request(server)
+    .put(typesReplaceUrl)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({
+      expectedFingerprint: staleFingerprint,
+      questions: replacementQuestions,
+      operationId: randomUUID(),
+    })
+    .expect(200);
+  check(
+    replaced.body.draftQuestions.length === 1 &&
+      replaced.body.draftQuestions[0].kind === 'true_false' &&
+      replaced.body.draftFingerprint !== staleFingerprint,
+    'Replacing a draft updates its questions and fingerprint',
+  );
+
+  const conflictingReplace = await request(server)
+    .put(typesReplaceUrl)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({
+      expectedFingerprint: staleFingerprint,
+      questions: replacementQuestions,
+      operationId: randomUUID(),
+    });
+  check(
+    conflictingReplace.status === 409 &&
+      conflictingReplace.body.code === 'ASSESSMENT_DRAFT_CONFLICT',
+    'Stale draft replacement is rejected without overwriting newer questions',
+  );
+  const conflictingPublish = await request(server)
+    .post(typesRevisionUrl)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({
+      passingBasisPoints: 6000,
+      feedbackPolicy: 'after_submit',
+      expectedFingerprint: staleFingerprint,
+      operationId: randomUUID(),
+    });
+  check(
+    conflictingPublish.status === 409 &&
+      conflictingPublish.body.code === 'ASSESSMENT_DRAFT_CONFLICT',
+    'Stale fingerprint cannot publish an outdated assessment draft',
+  );
+  const publishedUpdated = await request(server)
+    .post(typesRevisionUrl)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({
+      passingBasisPoints: 6000,
+      feedbackPolicy: 'after_submit',
+      expectedFingerprint: replaced.body.draftFingerprint,
+      operationId: randomUUID(),
+    })
+    .expect(201);
+  check(
+    publishedUpdated.body.activeRevisionId !== originalAttemptRevisionId,
+    'Republishing creates a new active revision rather than mutating the previous revision',
+  );
+
+  const oldAttemptAfterPublish = await request(server)
+    .get(`/learning/guides/${guideId}/assessments/${typesAssessmentId}/attempts/${typesRetake.body.id}`)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(200);
+  check(
+    oldAttemptAfterPublish.body.revisionId === originalAttemptRevisionId &&
+      oldAttemptAfterPublish.body.questions.length === 2 &&
+      oldAttemptAfterPublish.body.questions.some(q => q.kind === 'multiple_choice') &&
+      oldAttemptAfterPublish.body.questions.some(q => q.kind === 'numerical'),
+    'An in-progress attempt retains the original revision and original question types after republish',
+  );
+
+  await request(server)
+    .post(`/learning/guides/${guideId}/assessments/${typesAssessmentId}/attempts/${typesRetake.body.id}/submit`)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .send({ operationId: randomUUID() })
+    .expect(201);
+  const newRevisionAttempt = await request(server)
+    .post(`/learning/guides/${guideId}/assessments/${typesAssessmentId}/attempts`)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(201);
+  check(
+    newRevisionAttempt.body.revisionId === publishedUpdated.body.activeRevisionId &&
+      newRevisionAttempt.body.id !== typesRetake.body.id &&
+      newRevisionAttempt.body.questions.length === 1 &&
+      newRevisionAttempt.body.questions[0].kind === 'true_false',
+    'A new attempt after republish uses only the new active revision',
+  );
+
   const guideDetail = await request(server)
     .get(`/learning/guides/${guideId}`)
     .set(headers)
