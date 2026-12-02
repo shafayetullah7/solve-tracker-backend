@@ -706,6 +706,100 @@ export class LearningGuideMutationsRepository {
     }, guideId);
   }
 
+  /**
+   * Copy a complete guide within the same account without attempting to
+   * serialize Cloudinary media into the portable interchange format.
+   * Referenced image media stay user-owned and are safely FK-linked from new
+   * blocks. Learner progress, private notes and activity responses never copy.
+   */
+  async copyOwnedGuide(ownerId: string, sourceGuideId: string, operationId: string): Promise<Receipt> {
+    return this.execute(ownerId, operationId, ['guide.copy', sourceGuideId], async (tx, now) => {
+      const sourceGuide = await this.lockGuide(tx, ownerId, sourceGuideId);
+      if (sourceGuide.deletedAt) throw learningError(404, 'NOT_FOUND', 'Guide was not found.');
+      const [usage] = await tx.select({ total: count() }).from(learningGuides)
+        .where(eq(learningGuides.ownerId, ownerId));
+      if ((usage?.total ?? 0) >= MAX_GUIDES)
+        throw learningError(409, 'LEARNING_GUIDE_LIMIT', 'Retained guide limit reached.');
+
+      const sourceNodes = await tx.select().from(learningNodes)
+        .where(and(eq(learningNodes.guideId, sourceGuideId), isNull(learningNodes.deletedAt)))
+        .limit(MAX_NODES + 1);
+      const hierarchy = buildHierarchy(sourceNodes);
+      const activeNodes = hierarchy.preorder;
+      const nodeIds = activeNodes.map(node => node.id);
+      const sourceBlocks = nodeIds.length
+        ? await tx.select().from(learningBlocks)
+          .where(and(eq(learningBlocks.guideId, sourceGuideId),
+            inArray(learningBlocks.nodeId, nodeIds)))
+          .orderBy(learningBlocks.nodeId, learningBlocks.position)
+        : [];
+
+      // Assessment references cannot point into another guide. Creating a
+      // valid copy requires duplicating assessment definitions and remapping
+      // their revision/answer identities, which this path does not yet do.
+      if (sourceBlocks.some(block => block.type === learningBlockType.Assessment)) {
+        throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
+          'Guide duplication with assessment references is not supported until assessment remapping is available.');
+      }
+
+      const titleSuffix = ' (copy)';
+      const [newGuide] = await tx.insert(learningGuides).values({
+        ownerId,
+        title: sourceGuide.title.slice(0, 200 - titleSuffix.length) + titleSuffix,
+        description: sourceGuide.description,
+      }).returning({ id: learningGuides.id });
+      if (!newGuide) throw new Error('Guide copy insert failed.');
+      const copiedGuideId = newGuide.id;
+      await tx.insert(learningEnrollments).values({
+        guideId: copiedGuideId, learnerId: ownerId,
+      });
+
+      const idMap = new Map(activeNodes.map(node => [node.id, randomUUID()]));
+      for (const node of activeNodes) {
+        const id = idMap.get(node.id);
+        const parentId = node.parentId === null ? null : idMap.get(node.parentId);
+        if (!id || parentId === undefined) throw new Error('Invalid copied curriculum ancestry.');
+        await tx.insert(learningNodes).values({
+          id, guideId: copiedGuideId, parentId,
+          position: node.position, title: node.title,
+          required: node.required, completionMode: node.completionMode,
+        });
+      }
+      if (sourceBlocks.length) {
+        const copies = sourceBlocks.map(block => {
+          const nodeId = idMap.get(block.nodeId);
+          if (!nodeId) throw new Error('Missing copied block destination.');
+          const payload = normalizeBlockPayload(block.type, block.payload);
+          const copiedPayload = block.type === learningBlockType.Activity &&
+            payload && typeof payload === 'object' && 'activityId' in payload &&
+            typeof payload.activityId === 'string'
+            ? { ...payload, activityId: randomUUID() }
+            : payload;
+          return {
+            guideId: copiedGuideId,
+            nodeId,
+            position: block.position,
+            type: block.type,
+            payload: copiedPayload,
+            schemaVersion: block.schemaVersion,
+          };
+        });
+        const inserted = await tx.insert(learningBlocks).values(copies)
+          .returning({ id: learningBlocks.id, type: learningBlocks.type, payload: learningBlocks.payload });
+        // Image links are validated against the same locked account. Reused
+        // media references keep the original CDN asset and add an independent
+        // FK to prevent deletion while either guide still needs the image.
+        await insertBlockLinkRows(tx, copiedGuideId, inserted);
+      }
+      if (activeNodes.length) {
+        await tx.update(learningGuides)
+          .set({ structureRevision: sql`${learningGuides.structureRevision} + 1`, updatedAt: now })
+          .where(eq(learningGuides.id, copiedGuideId));
+      }
+      return copiedGuideId;
+    });
+  }
+
   async importPortableGuide(ownerId: string, operationId: string, guide: PortableGuide): Promise<Receipt> {
     return this.execute(ownerId, operationId, ['import', guide], async (tx, now) => {
       const [usage] = await tx.select({ total: count() }).from(learningGuides)
