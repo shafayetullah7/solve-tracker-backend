@@ -76,7 +76,22 @@ const portableAssessmentRevisionSchema = z.strictObject({
   passingBasisPoints: z.number().int().min(0).max(10000),
   gradingPolicyVersion: z.number().int().positive(),
   feedbackPolicy: z.enum(LEARNING_ASSESSMENT_FEEDBACK_POLICIES),
-  questions: z.array(addQuestionSchema).max(100),
+  questions: z.array(addQuestionSchema).max(100).superRefine((questions, ctx) => {
+    for (const [index, question] of questions.entries()) {
+      if (question.kind !== 'single_choice' && question.kind !== 'multiple_choice') continue;
+      const ids = question.prompt.options.map(option => option.id);
+      const valid = new Set(ids);
+      const correct = question.kind === 'single_choice'
+        ? [question.gradingConfig.correctOptionId]
+        : question.gradingConfig.correctOptionIds;
+      if (ids.length !== valid.size ||
+          correct.some(id => !valid.has(id)) || new Set(correct).size !== correct.length)
+        ctx.addIssue({
+          code: 'custom', path: [index, 'gradingConfig'],
+          message: 'Answer keys must refer to distinct options in the same question.',
+        });
+    }
+  }),
 });
 const portableAssessmentSchema = z.strictObject({
   localKey: z.uuid(),
