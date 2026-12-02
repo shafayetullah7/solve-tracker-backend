@@ -67,22 +67,27 @@ jobs:
         run: |
           npm install --global pnpm@12.18.0
           pnpm install --frozen-lockfile
-      - name: Verify backend contract
-        run: |
-          pnpm lint
-          pnpm build
-          pnpm test
-          pnpm test:e2e
-          pnpm db:check
-          pnpm learning:images:check-migrations
+      - name: Lint backend
+        run: pnpm lint
+      - name: Build backend
+        run: pnpm build
+      - name: Unit tests
+        run: pnpm test
+      - name: End-to-end tests
+        run: pnpm test:e2e
+      - name: Validate Drizzle migration history
+        run: pnpm db:check
+      - name: Validate learning image migration metadata
+        run: pnpm learning:images:check-migrations
       - name: Verify assessment authoring through PostgreSQL and HTTP
         run: node scripts/test-learning-integration.mjs
       - name: Verify shared-image reference integrity against migrated PostgreSQL
         run: node scripts/test-learning-media-references.mjs
-      - name: Verify learning operations, data rights and privacy
-        run: |
-          node scripts/test-learning-ops-integration.mjs
-          node scripts/test-learning-data-rights-integration.mjs
-          node scripts/test-learning-privacy-integration.mjs
+      - name: Verify learning operations
+        run: node scripts/test-learning-ops-integration.mjs
+      - name: Verify data rights
+        run: node scripts/test-learning-data-rights-integration.mjs
+      - name: Verify account isolation and privacy
+        run: node scripts/test-learning-privacy-integration.mjs
       - name: Verify generated API contract
         run: pnpm api:check
