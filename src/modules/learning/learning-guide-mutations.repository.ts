@@ -903,6 +903,41 @@ export class LearningGuideMutationsRepository {
       if (!inserted) throw new Error('Guide insert failed.');
       const guideId = inserted.id;
       await tx.insert(learningEnrollments).values({ guideId, learnerId: ownerId });
+      // Restore authored assessments before inserting curriculum blocks so
+      // their guide-scoped foreign keys are remapped in this transaction.
+      const importedAssessmentIds = new Map<string, string>();
+      for (const assessment of guide.assessments) {
+        const [created] = await tx.insert(learningAssessments).values({
+          guideId,
+          title: assessment.title,
+        }).returning({ id: learningAssessments.id });
+        if (!created) throw new Error('Portable assessment insert failed.');
+        importedAssessmentIds.set(assessment.localKey, created.id);
+        let activeRevisionId: string | undefined;
+        for (const revision of assessment.revisions) {
+          const [newRevision] = await tx.insert(learningAssessmentRevisions).values({
+            guideId, assessmentId: created.id,
+            revisionNumber: revision.revisionNumber,
+            passingBasisPoints: revision.passingBasisPoints,
+            gradingPolicyVersion: revision.gradingPolicyVersion,
+            feedbackPolicy: revision.feedbackPolicy,
+          }).returning({ id: learningAssessmentRevisions.id });
+          if (!newRevision) throw new Error('Portable assessment revision insert failed.');
+          if (revision.revisionNumber === assessment.activeRevisionNumber)
+            activeRevisionId = newRevision.id;
+          if (revision.questions.length) {
+            await tx.insert(learningQuestions).values(revision.questions.map((question, position) => ({
+              guideId, assessmentId: created.id, revisionId: newRevision.id, position,
+              kind: question.kind, prompt: question.prompt, gradingConfig: question.gradingConfig,
+              points: question.points,
+            })));
+          }
+        }
+        if (activeRevisionId) {
+          await tx.update(learningAssessments).set({ activeRevisionId })
+            .where(eq(learningAssessments.id, created.id));
+        }
+      }
       for (const row of staged) {
         const id = idByKey.get(row.node.localKey)!;
         await tx.insert(learningNodes).values({
@@ -918,14 +953,22 @@ export class LearningGuideMutationsRepository {
           const inserted = await tx
             .insert(learningBlocks)
             .values(
-              row.node.blocks.map((block, position) => ({
-                guideId,
-                nodeId: id,
-                position,
-                type: block.type,
-                payload: normalizeBlockPayload(block.type, block.payload),
-                schemaVersion: 1,
-              })),
+              row.node.blocks.map((block, position) => {
+                const payload = block.type === learningBlockType.Assessment
+                  ? {
+                    assessmentId: importedAssessmentIds.get(block.payload.assessmentKey),
+                    ...(block.payload.label ? { label: block.payload.label } : {}),
+                  }
+                  : block.payload;
+                return {
+                  guideId,
+                  nodeId: id,
+                  position,
+                  type: block.type,
+                  payload: normalizeBlockPayload(block.type, payload),
+                  schemaVersion: 1,
+                };
+              }),
             )
             .returning({ id: learningBlocks.id, type: learningBlocks.type, payload: learningBlocks.payload });
           await insertBlockLinkRows(tx, guideId, inserted);
