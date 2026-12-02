@@ -27,7 +27,7 @@ import {
 import { toBlockResponse } from './schemas/learning-blocks.schema.js';
 import { CloudinaryService } from '../media/cloudinary.service.js';
 import { MediaService } from '../media/media.service.js';
-import { encodePortableImage } from './learning-portable-image.js';
+import { decodePortableImage, encodePortableImage } from './learning-portable-image.js';
 import { MAX_PORTABLE_IMAGE_BYTES, MAX_PORTABLE_IMAGE_TOTAL_BYTES } from './schemas/learning-portable.schema.js';
 
 const PREVIEW_TTL_MS = 60 * 60 * 1000;
@@ -205,6 +205,9 @@ export class LearningPortabilityService {
       const title = parsed.nodes[0]?.title ?? 'Imported guide';
       normalized = portableGuideSchema.parse(outlineToPortable(title, parsed.nodes));
     }
+    // Reject tampered bytes at preview time, before storing any portable
+    // payload for later transactional import.
+    for (const image of normalized.mediaManifest) decodePortableImage(image);
     const active = await this.database.db.select({ id: learningImportPreviews.id })
       .from(learningImportPreviews)
       .where(and(eq(learningImportPreviews.ownerId, ownerId), gt(learningImportPreviews.expiresAt, new Date())));
