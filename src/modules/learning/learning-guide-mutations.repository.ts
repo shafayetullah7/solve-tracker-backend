@@ -724,6 +724,8 @@ export class LearningGuideMutationsRepository {
       const sourceNodes = await tx.select().from(learningNodes)
         .where(and(eq(learningNodes.guideId, sourceGuideId), isNull(learningNodes.deletedAt)))
         .limit(MAX_NODES + 1);
+      if (sourceNodes.length > MAX_NODES)
+        throw learningError(409, 'LEARNING_NODE_LIMIT', 'Node limit exceeded.');
       const hierarchy = buildHierarchy(sourceNodes);
       const activeNodes = hierarchy.preorder;
       const nodeIds = activeNodes.map(node => node.id);
