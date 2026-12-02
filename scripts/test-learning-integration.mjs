@@ -42,7 +42,7 @@ const check = (condition, message) => {
 };
 
 async function registerAndLogin(server, label) {
-  const email = `learning-${label}-${randomUUID()}@example.test`;
+  const email = `learning-${label}-${randomUUID()}@example.test`.toLowerCase();
   const password = 'a long testing passphrase 🌱';
   emails.push(email);
   await request(server)
