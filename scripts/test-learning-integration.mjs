@@ -942,7 +942,9 @@ try {
     !JSON.stringify(portableQuizExport.body).includes('learnerId'),
     'Portable JSON never includes personal assessment attempts or enrollment data');
 
-  // Cross-account import remaps identities; use a separate account so the\n  // existing user-B rate-limiting and cross-user denial tests remain isolated.\n  const portableRecipient = await registerAndLogin(server, 'Portable');
+  // Use a separate account for cross-account import so user-B rate-limit
+  // and privacy assertions remain isolated.
+  const portableRecipient = await registerAndLogin(server, 'Portable');
   const quizPreview = await request(server)
     .post('/learning/imports/preview')
     .set(headers).set('Cookie', portableRecipient.cookie)
