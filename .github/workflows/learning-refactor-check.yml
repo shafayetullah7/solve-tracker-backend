@@ -63,6 +63,8 @@ jobs:
         run: |
           node scripts/audit-learning-media-transition.mjs
           pnpm db:check
+      - name: Build backend for HTTP integration tests
+        run: pnpm build
       - name: Migrate disposable test database
         run: pnpm db:migrate
       - name: Verify shared media reference lifecycle
