@@ -972,11 +972,14 @@ try {
     ?.payload.assessmentId;
   check(Boolean(copiedAssessmentId) && copiedAssessmentId !== assessmentId,
     'Assessment blocks point to fresh guide-owned assessment IDs');
+  const sourceQuizDraft = await request(server)
+    .get(`/learning/guides/${guideId}/assessments/${assessmentId}/draft`)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
   const copiedQuizDraft = await request(server)
     .get(`/learning/guides/${assessmentCopyId}/assessments/${copiedAssessmentId}/draft`)
     .set(headers).set('Cookie', userA.cookie).expect(200);
   check(copiedQuizDraft.body.draftQuestions.length === 2 &&
-    copiedQuizDraft.body.draftQuestions[0].id !== questionId,
+    copiedQuizDraft.body.draftQuestions[0].id !== sourceQuizDraft.body.draftQuestions[0].id,
     'Duplicated assessment retains authored questions with independent database identities');
   const copiedQuizAttempt = await request(server)
     .post(`/learning/guides/${assessmentCopyId}/assessments/${copiedAssessmentId}/attempts`)
