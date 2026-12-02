@@ -71,5 +71,23 @@ jobs:
         run: node scripts/test-learning-media-references.mjs
       - name: Exercise complete learning PostgreSQL HTTP regression suite
         run: node scripts/test-learning-integration.mjs
+      - name: Rehearse PostgreSQL logical backup and isolated restore
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$POSTGRES_CONTAINER"
+          docker exec "$POSTGRES_CONTAINER" pg_dump -U postgres -Fc -d learning_refactor_test -f /tmp/learning-refactor.dump
+          docker exec "$POSTGRES_CONTAINER" createdb -U postgres learning_restore_test
+          docker exec "$POSTGRES_CONTAINER" pg_restore -U postgres --exit-on-error --no-owner -d learning_restore_test /tmp/learning-refactor.dump
+          for table in learning_guides learning_nodes learning_blocks learning_assessments learning_assessment_revisions learning_questions learning_attempts; do
+            original=$(docker exec "$POSTGRES_CONTAINER" psql -U postgres -d learning_refactor_test -Atc "SELECT count(*) FROM $table")
+            restored=$(docker exec "$POSTGRES_CONTAINER" psql -U postgres -d learning_restore_test -Atc "SELECT count(*) FROM $table")
+            if [ "$original" != "$restored" ]; then
+              echo "Restore validation failed for $table: original=$original restored=$restored" >&2
+              exit 1
+            fi
+            echo "$table: $restored records preserved"
+          done
       - name: Re-run read-only database audit after migration
         run: node scripts/audit-learning-media-transition.mjs
