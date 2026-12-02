@@ -757,13 +757,18 @@ export class LearningGuideMutationsRepository {
       });
 
       const idMap = new Map(activeNodes.map(node => [node.id, randomUUID()]));
+      const nextPositionByParent = new Map<string | null, number>();
       for (const node of activeNodes) {
         const id = idMap.get(node.id);
         const parentId = node.parentId === null ? null : idMap.get(node.parentId);
         if (!id || parentId === undefined) throw new Error('Invalid copied curriculum ancestry.');
+        // Reindex retained siblings without gaps from archived/deleted nodes,
+        // matching the existing portable-import copy semantics.
+        const position = nextPositionByParent.get(parentId) ?? 0;
+        nextPositionByParent.set(parentId, position + 1);
         await tx.insert(learningNodes).values({
           id, guideId: copiedGuideId, parentId,
-          position: node.position, title: node.title,
+          position, title: node.title,
           required: node.required, completionMode: node.completionMode,
         });
       }
