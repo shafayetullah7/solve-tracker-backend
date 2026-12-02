@@ -25,6 +25,10 @@ import {
   PORTABLE_SCHEMA_VERSION,
 } from './schemas/learning-portable.schema.js';
 import { toBlockResponse } from './schemas/learning-blocks.schema.js';
+import { CloudinaryService } from '../media/cloudinary.service.js';
+import { MediaService } from '../media/media.service.js';
+import { encodePortableImage } from './learning-portable-image.js';
+import { MAX_PORTABLE_IMAGE_BYTES, MAX_PORTABLE_IMAGE_TOTAL_BYTES } from './schemas/learning-portable.schema.js';
 
 const PREVIEW_TTL_MS = 60 * 60 * 1000;
 const MAX_ACTIVE_PREVIEWS = 2;
@@ -35,6 +39,8 @@ export class LearningPortabilityService {
     private readonly database: DatabaseService,
     private readonly repository: LearningGuidesRepository,
     private readonly mutations: LearningGuideMutationsRepository,
+    private readonly media: MediaService,
+    private readonly cloudinary: CloudinaryService,
   ) {}
 
   async exportGuide(
@@ -85,9 +91,12 @@ export class LearningPortabilityService {
       });
     }
     const portableNodes: PortableGuide['nodes'] = [];
+    const mediaManifest: PortableGuide['mediaManifest'] = [];
+    const exportedMedia = new Set<string>();
+    let totalMediaBytes = 0;
     for (const node of hierarchy.preorder) {
       const content = await this.repository.findNodeBlocks(ownerId, guideId, node.id);
-      const blocks = (content?.blocks ?? []).map((row) => {
+      const blocks = await Promise.all((content?.blocks ?? []).map(async (row) => {
         const response = toBlockResponse({
           id: row.id,
           position: row.position,
@@ -96,9 +105,38 @@ export class LearningPortabilityService {
           schemaVersion: row.schemaVersion,
         });
         if (response.type === learningBlockType.Image) {
-          // Portable v1 cannot package Cloudinary image files or remap media IDs.
-          throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
-            'Image assets cannot yet be exported or copied to another guide.');
+          if (format === 'markdown') throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
+            'Markdown cannot package image assets; use JSON export.');
+          const payload = response.payload as { mediaId: string; altText: string; caption?: string };
+          if (!exportedMedia.has(payload.mediaId)) {
+            const owned = await this.media.findOwnedRecord(ownerId, payload.mediaId);
+            if (!owned || owned.provider !== 'cloudinary' || owned.resourceType !== 'image')
+              throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
+                'An image reference cannot be exported because its source is unavailable.');
+            let buffer: Buffer;
+            try {
+              buffer = await this.cloudinary.downloadImage(
+                owned.publicId, owned.extension, MAX_PORTABLE_IMAGE_BYTES,
+              );
+            } catch {
+              throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
+                'A Cloudinary image could not be downloaded within the portable size limit.');
+            }
+            totalMediaBytes += buffer.length;
+            if (totalMediaBytes > MAX_PORTABLE_IMAGE_TOTAL_BYTES)
+              throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
+                'The guide contains more than 5 MiB of portable images.');
+            mediaManifest.push(encodePortableImage(payload.mediaId, buffer));
+            exportedMedia.add(payload.mediaId);
+          }
+          return {
+            type: learningBlockType.Image,
+            payload: {
+              mediaKey: payload.mediaId,
+              altText: payload.altText,
+              ...(payload.caption ? { caption: payload.caption } : {}),
+            },
+          };
         }
         if (response.type === learningBlockType.Assessment) {
           if (format === 'markdown') throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
@@ -125,7 +163,7 @@ export class LearningPortabilityService {
           };
         }
         return { type: response.type, payload: response.payload } as PortableGuide['nodes'][number]['blocks'][number];
-      });
+      }));
       portableNodes.push({
         localKey: node.id,
         parentLocalKey: node.parentId,
@@ -142,7 +180,7 @@ export class LearningPortabilityService {
       description: guide.description,
       nodes: portableNodes,
       assessments,
-      mediaManifest: [],
+      mediaManifest,
     });
     if (format === 'json') return { format, body: portable };
     if (portable.assessments.length) throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
