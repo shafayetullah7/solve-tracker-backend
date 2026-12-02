@@ -172,12 +172,8 @@ export class LearningPortabilityService {
   }
 
   async copyGuide(ownerId: string, guideId: string, operationId: string) {
-    const exported = await this.exportGuide(ownerId, guideId, 'json');
-    if (exported.format !== 'json') throw new Error('Expected JSON export.');
-    const clone = portableGuideSchema.parse({
-      ...exported.body,
-      title: `${exported.body.title} (copy)`,
-    });
-    return this.mutations.importPortableGuide(ownerId, operationId, clone);
+    // Same-owner copies can share Cloudinary media records safely. Portable
+    // JSON still cannot carry external image assets across accounts.
+    return this.mutations.copyOwnedGuide(ownerId, guideId, operationId);
   }
 }
