@@ -2622,12 +2622,87 @@ try {
   await request(server)
     .get(`/learning/guides/${copiedImageGuide.body.resourceId}/tree`)
     .set(headers).set('Cookie', userB.cookie).expect(404);
-  const imageExportStillUnsupported = await request(server)
-    .get(`/learning/guides/${copiedImageGuide.body.resourceId}/export?format=json`)
-    .set(headers).set('Cookie', userA.cookie);
-  check(imageExportStillUnsupported.status === 409 &&
-    imageExportStillUnsupported.body.code === 'LEARNING_PORTABILITY_UNSUPPORTED',
-    'Same-owner image duplication does not falsely claim self-contained portable JSON export');
+  // Cloudinary IO is mocked; the same real HTTP, Drizzle transactions and
+  // ownership checks are exercised against the disposable PostgreSQL database.
+  const { CloudinaryService } = await import('../dist/modules/media/cloudinary.service.js');
+  const cloudinaryAdapter = app.get(CloudinaryService);
+  const realDownloadImage = cloudinaryAdapter.downloadImage.bind(cloudinaryAdapter);
+  const realUploadImage = cloudinaryAdapter.uploadImage.bind(cloudinaryAdapter);
+  const realDestroyImage = cloudinaryAdapter.destroyImage.bind(cloudinaryAdapter);
+  const sourceBytes = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR3sAAAAASUVORK5CYII=',
+    'base64',
+  );
+  const createdUploads = [];
+  cloudinaryAdapter.downloadImage = async (_publicId, _extension, maxBytes) => {
+    check(sourceBytes.length <= maxBytes, 'Portable export caps downloaded bytes');
+    return sourceBytes;
+  };
+  cloudinaryAdapter.uploadImage = async (buffer, folder) => {
+    check(folder.startsWith('users/'), 'Portable images upload to an owner-scoped Cloudinary folder');
+    const publicId = folder + '/portable-' + randomUUID();
+    createdUploads.push({ publicId, bytes: Buffer.from(buffer) });
+    return { publicId, bytes: buffer.length, width: 1, height: 1, format: 'png' };
+  };
+  const cleanedAssets = [];
+  cloudinaryAdapter.destroyImage = async publicId => { cleanedAssets.push(publicId); };
+  try {
+    const imagePortableExport = await request(server)
+      .get(`/learning/guides/${copiedImageGuide.body.resourceId}/export?format=json`)
+      .set(headers).set('Cookie', userA.cookie).expect(200);
+    const imageAsset = imagePortableExport.body.mediaManifest[0];
+    check(imagePortableExport.body.mediaManifest.length === 1 &&
+      imageAsset.localKey === ownedMediaId &&
+      imageAsset.mimeType === 'image/png' &&
+      imageAsset.dataBase64 === sourceBytes.toString('base64'),
+      'Portable export includes bounded image bytes, MIME and media key');
+    const tamperedImage = structuredClone(imagePortableExport.body);
+    tamperedImage.mediaManifest[0].sha256 = '0'.repeat(64);
+    const recipient = await registerAndLogin(server, 'ImagePortable');
+    const badPreview = await request(server)
+      .post('/learning/imports/preview')
+      .set(headers).set('Cookie', recipient.cookie)
+      .send({ format: 'json', content: JSON.stringify(tamperedImage) });
+    check(badPreview.status === 400 && createdUploads.length === 0,
+      'Bad asset checksum fails before any Cloudinary upload');
+    const goodPreview = await request(server)
+      .post('/learning/imports/preview')
+      .set(headers).set('Cookie', recipient.cookie)
+      .send({ format: 'json', content: JSON.stringify(imagePortableExport.body) }).expect(201);
+    const importedImage = await request(server)
+      .post(`/learning/imports/${goodPreview.body.importId}/commit`)
+      .set(headers).set('Cookie', recipient.cookie)
+      .send({ operationId: randomUUID() }).expect(201);
+    const importedImageId = importedImage.body.resourceId;
+    const importedTree = await request(server)
+      .get(`/learning/guides/${importedImageId}/tree`)
+      .set(headers).set('Cookie', recipient.cookie).expect(200);
+    const importedContent = await request(server)
+      .get(`/learning/guides/${importedImageId}/nodes/${importedTree.body.nodes[0].id}/content`)
+      .set(headers).set('Cookie', recipient.cookie).expect(200);
+    const importedMediaId = importedContent.body.blocks[0]?.payload.mediaId;
+    check(importedMediaId && importedMediaId !== ownedMediaId &&
+      createdUploads.length === 1 &&
+      createdUploads[0].bytes.equals(sourceBytes),
+      'Cross-account import stores independent image media and remaps block ID');
+    const [ownedImported] = (await pool.query(
+      'SELECT user_id, public_id FROM media WHERE id = $1', [importedMediaId],
+    )).rows;
+    const [{ id: recipientOwnerId }] = (await pool.query(
+      'SELECT id FROM users WHERE email = $1', [recipient.email],
+    )).rows;
+    check(ownedImported.user_id === recipientOwnerId &&
+      ownedImported.public_id === createdUploads[0].publicId,
+      'Imported media belongs to recipient and points to newly uploaded asset');
+    await request(server)
+      .get(`/learning/guides/${importedImageId}/tree`)
+      .set(headers).set('Cookie', userA.cookie).expect(404);
+    check(cleanedAssets.length === 0, 'Successful portable import does not delete new assets');
+  } finally {
+    cloudinaryAdapter.downloadImage = realDownloadImage;
+    cloudinaryAdapter.uploadImage = realUploadImage;
+    cloudinaryAdapter.destroyImage = realDestroyImage;
+  }
 
   const imageDelivery = await request(server)
     .get(`/learning/guides/${imageGuide.guideId}/images/${ownedMediaId}`)
