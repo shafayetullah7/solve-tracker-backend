@@ -145,6 +145,8 @@ export class LearningPortabilityService {
       mediaManifest: [],
     });
     if (format === 'json') return { format, body: portable };
+    if (portable.assessments.length) throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
+      'Markdown cannot preserve authored assessment definitions; use JSON export.');
     return { format, body: portableToMarkdown(portable) };
   }
 
