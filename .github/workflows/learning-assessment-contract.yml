@@ -74,8 +74,11 @@ jobs:
           pnpm test
           pnpm test:e2e
           pnpm db:check
+          pnpm learning:images:check-migrations
       - name: Verify assessment authoring through PostgreSQL and HTTP
         run: node scripts/test-learning-integration.mjs
+      - name: Verify shared-image reference integrity against migrated PostgreSQL
+        run: node scripts/test-learning-media-references.mjs
       - name: Verify learning operations, data rights and privacy
         run: |
           node scripts/test-learning-ops-integration.mjs
