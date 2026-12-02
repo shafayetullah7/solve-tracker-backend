@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary } from 'cloudinary';
 import type { Environment } from '../../config/environment.js';
 import type { UploadApiResponse } from 'cloudinary';
+import { buildCloudinaryImageUrl } from './media-delivery.js';
 
 export type CloudinaryUploadResult = {
   publicId: string;

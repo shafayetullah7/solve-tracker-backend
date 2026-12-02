@@ -1,12 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AccessGuard, type AuthenticatedRequest } from '../auth/access.guard.js';
 import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
 import { learningErrorSchema } from '../learning/schemas/learning-guides.schema.js';
 import { AssessmentsService } from './assessments.service.js';
-import { addQuestionSchema } from './schemas/assessment-question.schema.js';
+import { addQuestionRequestSchema, replaceDraftQuestionsSchema, type ReplaceDraftQuestionsInput, type AddQuestionRequest, type AddQuestionInput } from './schemas/assessment-question.schema.js';
 import {
-  addQuestionOperationSchema,
   assessmentListSchema,
   assessmentResponseSchema,
   createAssessmentSchema,
@@ -16,10 +15,6 @@ import {
   type PatchAssessmentInput,
   type PublishAssessmentInput,
 } from './schemas/assessment.schema.js';
-import type { AddQuestionInput } from './schemas/assessment-question.schema.js';
-import { z } from 'zod';
-
-const addQuestionBodySchema = addQuestionSchema.and(addQuestionOperationSchema);
 
 @ApiTags('Learning assessments (author)')
 @ApiResponse({ status: '4XX', standardSchema: learningErrorSchema })
@@ -75,13 +70,24 @@ export class AssessmentsController {
     return this.assessments.patch(req.auth.user.id, guideId, assessmentId, body);
   }
 
+  @Put(':assessmentId/draft/questions')
+  @ApiResponse({ status: 200, standardSchema: assessmentResponseSchema })
+  replaceDraftQuestions(
+    @Req() req: AuthenticatedRequest,
+    @Param('guideId') guideId: string,
+    @Param('assessmentId') assessmentId: string,
+    @Body({ schema: replaceDraftQuestionsSchema }) body: ReplaceDraftQuestionsInput,
+  ) {
+    return this.assessments.replaceDraftQuestions(req.auth.user.id, guideId, assessmentId, body);
+  }
+
   @Post(':assessmentId/questions')
   @ApiResponse({ status: 201, standardSchema: assessmentResponseSchema })
   addQuestion(
     @Req() req: AuthenticatedRequest,
     @Param('guideId') guideId: string,
     @Param('assessmentId') assessmentId: string,
-    @Body({ schema: addQuestionBodySchema }) body: AddQuestionInput & z.infer<typeof addQuestionOperationSchema>,
+    @Body({ schema: addQuestionRequestSchema }) body: AddQuestionRequest,
   ) {
     const { operationId, ...question } = body;
     return this.assessments.addQuestion(

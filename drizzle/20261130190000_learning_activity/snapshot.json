@@ -1,0 +1,45 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b4cc5fa1-d8f7-42d4-85d5-e21c078419a1",
+  "prevIds": [
+    "c55bd095-592b-4a46-8ae4-c4be62561de2"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "learning_block_type"
+      ],
+      "writes": [
+        "s|enum|public.learning_block_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"learning_block_type\"]",
+      "set": {
+        "values": [
+          "text",
+          "code",
+          "checklist",
+          "link",
+          "assessment",
+          "problem",
+          "callout",
+          "math",
+          "diagram",
+          "activity"
+        ]
+      }
+    }
+  ]
+}

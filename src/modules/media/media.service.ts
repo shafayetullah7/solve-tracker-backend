@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
 import { ConfigService } from '@nestjs/config';
 import type { Environment } from '../../config/environment.js';
 import {
@@ -32,6 +33,19 @@ export class MediaService {
 
   async findOwnedRecord(userId: string, mediaId: string) {
     return this.repo.findOwned(userId, mediaId);
+  }
+
+  /** The upload receipt can be resolved again before it is attached to a guide.
+   * Unlinked media is deliberately absent from the gallery, but remains
+   * accessible by ID to its owner during editing.
+   */
+  async resolveOwnedImage(userId: string, mediaId: string): Promise<MediaUploadResponse> {
+    if (!z.uuid().safeParse(mediaId).success)
+      throw mediaError(404, 'NOT_FOUND', 'Image was not found.');
+    const record = await this.repo.findOwned(userId, mediaId);
+    if (!record || record.provider !== 'cloudinary' || record.resourceType !== 'image')
+      throw mediaError(404, 'NOT_FOUND', 'Image was not found.');
+    return { id: record.id, url: this.deliveryUrl(record.publicId, record.extension) };
   }
 
   async uploadUserImage(

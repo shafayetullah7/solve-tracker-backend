@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { assessmentError } from './assessments.errors.js';
 import { AssessmentMutationsRepository } from './assessment-mutations.repository.js';
 import { AssessmentsRepository } from './assessments.repository.js';
 import { learningError } from '../learning/learning.errors.js';
 import { guideIdParamSchema, assessmentIdSchema } from './schemas/assessment.schema.js';
 import type { CreateAssessmentInput, PatchAssessmentInput } from './schemas/assessment.schema.js';
-import type { AddQuestionInput } from './schemas/assessment-question.schema.js';
+import type { AddQuestionInput, ReplaceDraftQuestionsInput } from './schemas/assessment-question.schema.js';
 import type { PublishAssessmentInput } from './schemas/assessment.schema.js';
 
 @Injectable()
@@ -130,6 +131,15 @@ export class AssessmentsService {
     return this.get(ownerId, guideId, assessmentId);
   }
 
+  async replaceDraftQuestions(ownerId: string, rawGuideId: string, rawAssessmentId: string,
+    input: ReplaceDraftQuestionsInput) {
+    const guideId = this.parseGuideId(rawGuideId);
+    const assessmentId = this.parseAssessmentId(rawAssessmentId);
+    await this.assertWritable(ownerId, guideId);
+    await this.mutations.replaceDraftQuestions(ownerId, guideId, assessmentId, input);
+    return this.get(ownerId, guideId, assessmentId);
+  }
+
   async publish(
     ownerId: string,
     rawGuideId: string,
@@ -149,6 +159,7 @@ export class AssessmentsService {
         input.passingBasisPoints,
         input.feedbackPolicy,
         input.operationId,
+        input.expectedFingerprint,
       );
     } catch (e) {
       if (e instanceof Error && e.message === 'NO_QUESTIONS') {
@@ -180,6 +191,10 @@ export class AssessmentsService {
     }[],
   ) {
     return {
+      draftFingerprint: createHash('sha256').update(JSON.stringify(questions.map(q => ({
+        id: q.id, position: q.position, kind: q.kind, prompt: q.prompt,
+        gradingConfig: q.gradingConfig, points: q.points,
+      })))).digest('hex'),
       id: assessment.id,
       guideId: assessment.guideId,
       title: assessment.title,

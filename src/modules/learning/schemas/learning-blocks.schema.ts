@@ -13,7 +13,12 @@ import {
   linkPayloadSchema,
   normalizeBlockPayload,
   textPayloadSchema,
+  calloutPayloadSchema,
 } from '../learning-block-payload.js';
+import { activityPayloadSchema } from '../learning-activity-payload.js';
+import { diagramPayloadSchema } from '../learning-diagram-payload.js';
+import { mathPayloadSchema } from '../learning-math-payload.js';
+import { learningImageBlockPayloadSchema } from '../learning-image-block-payload.js';
 import { problemResolutionSchema } from '../learning-problem-resolution.js';
 
 const blockTypeSchema = z.enum(LEARNING_BLOCK_TYPES);
@@ -21,6 +26,11 @@ const blockTypeSchema = z.enum(LEARNING_BLOCK_TYPES);
 const blockInputSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal(learningBlockType.Text), payload: textPayloadSchema }),
   z.strictObject({ type: z.literal(learningBlockType.Code), payload: codePayloadSchema }),
+  z.strictObject({ type: z.literal(learningBlockType.Callout), payload: calloutPayloadSchema }),
+  z.strictObject({ type: z.literal(learningBlockType.Math), payload: mathPayloadSchema }),
+  z.strictObject({ type: z.literal(learningBlockType.Diagram), payload: diagramPayloadSchema }),
+  z.strictObject({ type: z.literal(learningBlockType.Activity), payload: activityPayloadSchema }),
+  z.strictObject({ type: z.literal(learningBlockType.Image), payload: learningImageBlockPayloadSchema }),
   z.strictObject({
     type: z.literal(learningBlockType.Checklist),
     payload: checklistPayloadSchema,
@@ -39,7 +49,30 @@ const blockInputSchema = z.discriminatedUnion('type', [
 export const replaceNodeContentSchema = z.strictObject({
   expectedContentRevision: revisionSchema,
   operationId: z.uuid(),
-  blocks: z.array(blockInputSchema).max(200),
+  blocks: z.array(blockInputSchema).max(200).superRefine((blocks, ctx) => {
+    const seen = new Set<string>();
+    const checklistIds = new Set<string>();
+    for (const [index, block] of blocks.entries()) {
+      if (block.type === learningBlockType.Checklist) {
+        for (const [itemIndex, item] of block.payload.items.entries()) {
+          const id = item.id.trim();
+          if (checklistIds.has(id)) ctx.addIssue({
+            code: 'custom',
+            path: [index, 'payload', 'items', itemIndex, 'id'],
+            message: 'Checklist item identities must be unique within a step.',
+          });
+          checklistIds.add(id);
+        }
+      }
+      if (block.type !== learningBlockType.Activity || !block.payload.activityId) continue;
+      if (seen.has(block.payload.activityId)) ctx.addIssue({
+        code: 'custom',
+        path: [index, 'payload', 'activityId'],
+        message: 'An activity identity can appear only once within a step.',
+      });
+      seen.add(block.payload.activityId);
+    }
+  }),
 });
 export type ReplaceNodeContentInput = z.infer<typeof replaceNodeContentSchema>;
 
@@ -97,7 +130,7 @@ export function toBlockResponse(
 }
 
 export function parseStoredPayload(
-  type: typeof learningBlockType.Text | typeof learningBlockType.Code | typeof learningBlockType.Checklist,
+  type: typeof learningBlockType.Text | typeof learningBlockType.Code | typeof learningBlockType.Checklist | typeof learningBlockType.Callout | typeof learningBlockType.Math | typeof learningBlockType.Diagram | typeof learningBlockType.Activity | typeof learningBlockType.Image,
   payload: unknown,
 ) {
   return normalizeBlockPayload(type, payload);

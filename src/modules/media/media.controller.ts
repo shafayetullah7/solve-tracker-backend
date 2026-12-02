@@ -1,5 +1,7 @@
 import {
   Controller,
+  Get,
+  Param,
   HttpCode,
   Post,
   Req,
@@ -17,6 +19,7 @@ import { MediaService } from './media.service.js';
 import {
   errorSchema,
   mediaUploadResponseSchema,
+  mediaLookupResponseSchema,
 } from './schemas/media.schema.js';
 
 @ApiTags('Media')
@@ -25,6 +28,15 @@ import {
 @Controller('media')
 export class MediaController {
   constructor(private readonly media: MediaService) {}
+
+  @Get(':mediaId')
+  @ApiResponse({ status: 200, standardSchema: mediaLookupResponseSchema })
+  resolveOwned(
+    @Req() req: AuthenticatedRequest,
+    @Param('mediaId') mediaId: string,
+  ) {
+    return this.media.resolveOwnedImage(req.auth.user.id, mediaId);
+  }
 
   @Post()
   @HttpCode(201)

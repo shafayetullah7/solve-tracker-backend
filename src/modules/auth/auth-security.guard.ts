@@ -80,8 +80,8 @@ export class AuthSecurityGuard implements CanActivate {
         'CSRF_REJECTED',
         'Request origin or protection header is invalid.',
       );
-    const allowsMultipart =
-      resourcePath === '/media' && req.method === 'POST';
+    // The retired guide-specific local-image route no longer accepts uploads.
+    const allowsMultipart = req.method === 'POST' && resourcePath === '/media';
     if (
       req.headers['content-length'] !== '0' &&
       (req.headers['content-length'] || req.headers['transfer-encoding']) &&

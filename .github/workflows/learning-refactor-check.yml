@@ -1,0 +1,93 @@
+name: Learning refactor checks
+
+on:
+  push:
+    branches:
+      - feature/learning-experience
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned pnpm version
+        run: npm install --global pnpm@12.18.0
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Lint
+        run: pnpm lint
+      - name: Unit tests
+        run: pnpm test
+
+  migration-rehearsal:
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: learning_refactor_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d learning_refactor_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/learning_refactor_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/learning_refactor_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned pnpm version
+        run: npm install --global pnpm@12.18.0
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check migration sources and snapshot history
+        run: |
+          node scripts/audit-learning-media-transition.mjs
+          pnpm db:check
+      - name: Build backend for HTTP integration tests
+        run: pnpm build
+      - name: Migrate disposable test database
+        run: pnpm db:migrate
+      - name: Verify shared media reference lifecycle
+        run: node scripts/test-learning-media-references.mjs
+      - name: Exercise complete learning PostgreSQL HTTP regression suite
+        run: node scripts/test-learning-integration.mjs
+      - name: Rehearse PostgreSQL logical backup and isolated restore
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$POSTGRES_CONTAINER"
+          docker exec "$POSTGRES_CONTAINER" pg_dump -U postgres -Fc -d learning_refactor_test -f /tmp/learning-refactor.dump
+          docker exec "$POSTGRES_CONTAINER" createdb -U postgres learning_restore_test
+          docker exec "$POSTGRES_CONTAINER" pg_restore -U postgres --exit-on-error --no-owner -d learning_restore_test /tmp/learning-refactor.dump
+          for table in learning_guides learning_nodes learning_blocks learning_assessments learning_assessment_revisions learning_questions learning_attempts; do
+            original=$(docker exec "$POSTGRES_CONTAINER" psql -U postgres -d learning_refactor_test -Atc "SELECT count(*) FROM $table")
+            restored=$(docker exec "$POSTGRES_CONTAINER" psql -U postgres -d learning_restore_test -Atc "SELECT count(*) FROM $table")
+            if [ "$original" != "$restored" ]; then
+              echo "Restore validation failed for $table: original=$original restored=$restored" >&2
+              exit 1
+            fi
+            echo "$table: $restored records preserved"
+          done
+      - name: Re-run read-only database audit after migration
+        run: node scripts/audit-learning-media-transition.mjs

@@ -9,8 +9,15 @@ import {
   learningNodes,
   learningBlocks,
   learningAssessmentLinks,
+  learningAssessments,
+  learningAssessmentRevisions,
+  learningQuestions,
   learningProblemLinks,
   learningNodeProgress,
+  learningActivityResponses,
+  learningChecklistProgress,
+  learningMediaLinks,
+  media,
   type LearningGuide,
 } from '../../database/schema/index.js';
 import { learningError } from './learning.errors.js';
@@ -41,6 +48,30 @@ async function insertBlockLinkRows(
         blockId: row.id,
         guideId,
         assessmentId: payload.assessmentId,
+      });
+    }
+    if (row.type === learningBlockType.Image) {
+      const payload = row.payload as { mediaId?: string };
+      if (!payload.mediaId) {
+        throw learningError(400, 'VALIDATION_ERROR', 'Image block requires mediaId.');
+      }
+      // Ownership is checked while the guide owner is locked by the mutation.
+      // Media cannot be removed between this check and FK link insertion.
+      const [owned] = await tx.select({ id: media.id })
+        .from(media)
+        .innerJoin(learningGuides, eq(learningGuides.ownerId, media.userId))
+        .where(and(
+          eq(learningGuides.id, guideId),
+          eq(media.id, payload.mediaId),
+          eq(media.provider, 'cloudinary'),
+          eq(media.resourceType, 'image'),
+        )).limit(1);
+      if (!owned) throw learningError(404, 'LEARNING_IMAGE_NOT_FOUND',
+        'Image media was not found for this guide owner.');
+      await tx.insert(learningMediaLinks).values({
+        blockId: row.id,
+        guideId,
+        mediaId: payload.mediaId,
       });
     }
     if (row.type === learningBlockType.Problem) {
@@ -267,6 +298,44 @@ export class LearningGuideMutationsRepository {
         await tx.update(learningNodes).set({ position: sql`${learningNodes.position} - 999`, updatedAt: now }).where(scope);
       }
       await tx.insert(learningNodes).values(copies);
+
+      // Duplicate authored block content as new block rows, preserving order.
+      // Copying curriculum must never duplicate learner progress, responses,
+      // activity response history or assessment attempts.
+      const sourceIds = source.map(node => node.id);
+      const sourceBlocks = sourceIds.length
+        ? await tx.select().from(learningBlocks).where(and(
+          eq(learningBlocks.guideId, guideId),
+          inArray(learningBlocks.nodeId, sourceIds),
+        )).orderBy(learningBlocks.nodeId, learningBlocks.position)
+        : [];
+      const copiedBlocks = sourceBlocks.map((block) => {
+        const targetNodeId = ids.get(block.nodeId);
+        if (!targetNodeId) throw new Error('Missing copied block destination.');
+        const payload = normalizeBlockPayload(block.type, block.payload);
+        // Activity IDs are authored identity keys within a node. New copied
+        // activities receive new IDs, even though their instructions match.
+        const copiedPayload = block.type === learningBlockType.Activity &&
+          payload && typeof payload === 'object' && 'activityId' in payload &&
+          typeof payload.activityId === 'string'
+          ? { ...payload, activityId: randomUUID() }
+          : payload;
+        return {
+          guideId,
+          nodeId: targetNodeId,
+          position: block.position,
+          type: block.type,
+          payload: copiedPayload,
+          schemaVersion: block.schemaVersion,
+        };
+      });
+      // Shared-media ownership and FK links are validated for copied blocks
+      // in insertBlockLinkRows, within the same owner-locked transaction.
+      if (copiedBlocks.length) {
+        const insertedBlocks = await tx.insert(learningBlocks).values(copiedBlocks)
+          .returning({ id: learningBlocks.id, type: learningBlocks.type, payload: learningBlocks.payload });
+        await insertBlockLinkRows(tx, guideId, insertedBlocks);
+      }
       await tx.update(learningGuides).set({ structureRevision: guide.structureRevision + 1n, updatedAt: now })
         .where(and(eq(learningGuides.id, guideId), eq(learningGuides.ownerId, ownerId)));
       return copiedId;
@@ -496,7 +565,7 @@ export class LearningGuideMutationsRepository {
     input: ReplaceNodeContentInput,
   ): Promise<Receipt> {
     return this.execute(ownerId, input.operationId, [
-      'node.content', guideId, nodeId, input.expectedContentRevision, input.blocks.length,
+      'node.content', guideId, nodeId, input.expectedContentRevision, input.blocks,
     ], async (tx, now) => {
       const guide = await this.lockGuide(tx, ownerId, guideId);
       if (guide.deletedAt) throw learningError(404, 'NOT_FOUND', 'Guide was not found.');
@@ -511,6 +580,59 @@ export class LearningGuideMutationsRepository {
         throw learningError(409, 'LEARNING_REVISION_CONFLICT', 'Node content changed.');
       if (input.blocks.length > MAX_BLOCKS_PER_NODE)
         throw learningError(409, 'LEARNING_BLOCK_LIMIT', 'Block limit reached.');
+      // Do not detach a learner's private drafts by removing or reidentifying
+      // an activity during an author content replacement. The learner must
+      // explicitly delete the response (including history) first.
+      const existingActivityBlocks = await tx.select({ payload: learningBlocks.payload })
+        .from(learningBlocks).where(and(
+          eq(learningBlocks.guideId, guideId),
+          eq(learningBlocks.nodeId, nodeId),
+          eq(learningBlocks.type, learningBlockType.Activity),
+        ));
+      const retainedIds = new Set(input.blocks.flatMap((block) =>
+        block.type === learningBlockType.Activity && block.payload.activityId
+          ? [block.payload.activityId] : [],
+      ));
+      const removedIds = existingActivityBlocks.flatMap(({ payload }) => {
+        const id = (payload as { activityId?: unknown }).activityId;
+        return typeof id === 'string' && !retainedIds.has(id) ? [id] : [];
+      });
+      if (removedIds.length) {
+        const [response] = await tx.select({ id: learningActivityResponses.id })
+          .from(learningActivityResponses)
+          .where(and(
+            eq(learningActivityResponses.guideId, guideId),
+            eq(learningActivityResponses.nodeId, nodeId),
+            inArray(learningActivityResponses.activityId, removedIds),
+          )).limit(1);
+        if (response) throw learningError(409, 'LEARNING_ACTIVITY_RESPONSE_EXISTS',
+          'This activity has saved learner work. Delete the private response before removing or replacing the activity.');
+      }
+      // Preserve checkmarks only for item identities still authored in this step.
+      // Removing an item must not leave completion that can reappear if its ID
+      // is later reused. This runs in the same owner-locked content transaction.
+      const retainedChecklistIds = new Set(input.blocks.flatMap((block) =>
+        block.type === learningBlockType.Checklist
+          ? block.payload.items.map(item => item.id.trim()) : [],
+      ));
+      if (retainedChecklistIds.size === 0) {
+        await tx.delete(learningChecklistProgress).where(and(
+          eq(learningChecklistProgress.guideId, guideId),
+          eq(learningChecklistProgress.nodeId, nodeId),
+        ));
+      } else {
+        const savedChecks = await tx.select({
+          id: learningChecklistProgress.id, itemId: learningChecklistProgress.itemId,
+        }).from(learningChecklistProgress).where(and(
+          eq(learningChecklistProgress.guideId, guideId),
+          eq(learningChecklistProgress.nodeId, nodeId),
+        ));
+        const staleIds = savedChecks.filter(row => !retainedChecklistIds.has(row.itemId)).map(row => row.id);
+        if (staleIds.length) await tx.delete(learningChecklistProgress)
+          .where(inArray(learningChecklistProgress.id, staleIds));
+      }
+      // Authored media IDs are ownership-checked and FK-linked after insertion
+      // by insertBlockLinkRows, in this same owner-locked transaction.
       await tx.delete(learningBlocks).where(and(
         eq(learningBlocks.guideId, guideId),
         eq(learningBlocks.nodeId, nodeId),
@@ -587,8 +709,164 @@ export class LearningGuideMutationsRepository {
     }, guideId);
   }
 
+  /**
+   * Copy a complete guide within the same account without attempting to
+   * serialize Cloudinary media into the portable interchange format.
+   * Referenced image media stay user-owned and are safely FK-linked from new
+   * blocks. Learner progress, private notes and activity responses never copy.
+   */
+  async copyOwnedGuide(ownerId: string, sourceGuideId: string, operationId: string): Promise<Receipt> {
+    return this.execute(ownerId, operationId, ['guide.copy', sourceGuideId], async (tx, now) => {
+      const sourceGuide = await this.lockGuide(tx, ownerId, sourceGuideId);
+      if (sourceGuide.deletedAt) throw learningError(404, 'NOT_FOUND', 'Guide was not found.');
+      const [usage] = await tx.select({ total: count() }).from(learningGuides)
+        .where(eq(learningGuides.ownerId, ownerId));
+      if ((usage?.total ?? 0) >= MAX_GUIDES)
+        throw learningError(409, 'LEARNING_GUIDE_LIMIT', 'Retained guide limit reached.');
+
+      const sourceNodes = await tx.select().from(learningNodes)
+        .where(and(eq(learningNodes.guideId, sourceGuideId), isNull(learningNodes.deletedAt)))
+        .limit(MAX_NODES + 1);
+      if (sourceNodes.length > MAX_NODES)
+        throw learningError(409, 'LEARNING_NODE_LIMIT', 'Node limit exceeded.');
+      const hierarchy = buildHierarchy(sourceNodes);
+      const activeNodes = hierarchy.preorder;
+      const nodeIds = activeNodes.map(node => node.id);
+      const sourceBlocks = nodeIds.length
+        ? await tx.select().from(learningBlocks)
+          .where(and(eq(learningBlocks.guideId, sourceGuideId),
+            inArray(learningBlocks.nodeId, nodeIds)))
+          .orderBy(learningBlocks.nodeId, learningBlocks.position)
+        : [];
+
+      const titleSuffix = ' (copy)';
+      const [newGuide] = await tx.insert(learningGuides).values({
+        ownerId,
+        title: sourceGuide.title.slice(0, 200 - titleSuffix.length) + titleSuffix,
+        description: sourceGuide.description,
+      }).returning({ id: learningGuides.id });
+      if (!newGuide) throw new Error('Guide copy insert failed.');
+      const copiedGuideId = newGuide.id;
+      await tx.insert(learningEnrollments).values({
+        guideId: copiedGuideId, learnerId: ownerId,
+      });
+
+      // Clone authored assessment definitions and immutable question revisions.
+      // Never copy attempts, submitted answers, enrollment progress or notes.
+      // Every copied assessment and revision has a fresh database identity so
+      // new blocks cannot accidentally reference the original guide's quiz.
+      const sourceAssessments = await tx.select().from(learningAssessments)
+        .where(eq(learningAssessments.guideId, sourceGuideId));
+      const assessmentIds = new Map<string, string>();
+      for (const assessment of sourceAssessments) {
+        const [copy] = await tx.insert(learningAssessments).values({
+          guideId: copiedGuideId,
+          title: assessment.title,
+          archivedAt: assessment.archivedAt,
+        }).returning({ id: learningAssessments.id });
+        if (!copy) throw new Error('Assessment copy insert failed.');
+        assessmentIds.set(assessment.id, copy.id);
+
+        const oldRevisions = await tx.select().from(learningAssessmentRevisions)
+          .where(eq(learningAssessmentRevisions.assessmentId, assessment.id))
+          .orderBy(learningAssessmentRevisions.revisionNumber);
+        const revisionIds = new Map<string, string>();
+        for (const revision of oldRevisions) {
+          const [newRevision] = await tx.insert(learningAssessmentRevisions).values({
+            guideId: copiedGuideId,
+            assessmentId: copy.id,
+            revisionNumber: revision.revisionNumber,
+            passingBasisPoints: revision.passingBasisPoints,
+            gradingPolicyVersion: revision.gradingPolicyVersion,
+            feedbackPolicy: revision.feedbackPolicy,
+          }).returning({ id: learningAssessmentRevisions.id });
+          if (!newRevision) throw new Error('Assessment revision copy insert failed.');
+          revisionIds.set(revision.id, newRevision.id);
+          const questions = await tx.select().from(learningQuestions)
+            .where(eq(learningQuestions.revisionId, revision.id))
+            .orderBy(learningQuestions.position);
+          if (questions.length) {
+            await tx.insert(learningQuestions).values(questions.map(question => ({
+              guideId: copiedGuideId,
+              assessmentId: copy.id,
+              revisionId: newRevision.id,
+              position: question.position,
+              kind: question.kind,
+              prompt: question.prompt,
+              gradingConfig: question.gradingConfig,
+              points: question.points,
+            })));
+          }
+        }
+        if (assessment.activeRevisionId) {
+          const activeRevisionId = revisionIds.get(assessment.activeRevisionId);
+          if (!activeRevisionId) throw new Error('Published assessment revision was not copied.');
+          await tx.update(learningAssessments)
+            .set({ activeRevisionId })
+            .where(eq(learningAssessments.id, copy.id));
+        }
+      }
+
+      const idMap = new Map(activeNodes.map(node => [node.id, randomUUID()]));
+      const nextPositionByParent = new Map<string | null, number>();
+      for (const node of activeNodes) {
+        const id = idMap.get(node.id);
+        const parentId = node.parentId === null ? null : idMap.get(node.parentId);
+        if (!id || parentId === undefined) throw new Error('Invalid copied curriculum ancestry.');
+        // Reindex retained siblings without gaps from archived/deleted nodes,
+        // matching the existing portable-import copy semantics.
+        const position = nextPositionByParent.get(parentId) ?? 0;
+        nextPositionByParent.set(parentId, position + 1);
+        await tx.insert(learningNodes).values({
+          id, guideId: copiedGuideId, parentId,
+          position, title: node.title,
+          required: node.required, completionMode: node.completionMode,
+        });
+      }
+      if (sourceBlocks.length) {
+        const copies = sourceBlocks.map(block => {
+          const nodeId = idMap.get(block.nodeId);
+          if (!nodeId) throw new Error('Missing copied block destination.');
+          const payload = normalizeBlockPayload(block.type, block.payload);
+          let copiedPayload: unknown = payload;
+          if (block.type === learningBlockType.Activity &&
+            payload && typeof payload === 'object' && 'activityId' in payload &&
+            typeof payload.activityId === 'string') {
+            copiedPayload = { ...payload, activityId: randomUUID() };
+          }
+          if (block.type === learningBlockType.Assessment) {
+            const oldAssessmentId = (payload as { assessmentId?: string }).assessmentId;
+            const copiedAssessmentId = oldAssessmentId ? assessmentIds.get(oldAssessmentId) : undefined;
+            if (!copiedAssessmentId) throw new Error('Missing assessment referenced by guide block.');
+            copiedPayload = { ...payload, assessmentId: copiedAssessmentId };
+          }
+          return {
+            guideId: copiedGuideId,
+            nodeId,
+            position: block.position,
+            type: block.type,
+            payload: copiedPayload,
+            schemaVersion: block.schemaVersion,
+          };
+        });
+        const inserted = await tx.insert(learningBlocks).values(copies)
+          .returning({ id: learningBlocks.id, type: learningBlocks.type, payload: learningBlocks.payload });
+        // Image links are validated against the same locked account. Reused
+        // media references keep the original CDN asset and add an independent
+        // FK to prevent deletion while either guide still needs the image.
+        await insertBlockLinkRows(tx, copiedGuideId, inserted);
+      }
+      if (activeNodes.length) {
+        await tx.update(learningGuides)
+          .set({ structureRevision: sql`${learningGuides.structureRevision} + 1`, updatedAt: now })
+          .where(eq(learningGuides.id, copiedGuideId));
+      }
+      return copiedGuideId;
+    });
+  }
+
   async importPortableGuide(ownerId: string, operationId: string, guide: PortableGuide): Promise<Receipt> {
-    return this.execute(ownerId, operationId, ['import', guide.title, guide.nodes.length], async (tx, now) => {
+    return this.execute(ownerId, operationId, ['import', guide], async (tx, now) => {
       const [usage] = await tx.select({ total: count() }).from(learningGuides)
         .where(eq(learningGuides.ownerId, ownerId));
       if ((usage?.total ?? 0) >= MAX_GUIDES)
@@ -625,6 +903,41 @@ export class LearningGuideMutationsRepository {
       if (!inserted) throw new Error('Guide insert failed.');
       const guideId = inserted.id;
       await tx.insert(learningEnrollments).values({ guideId, learnerId: ownerId });
+      // Restore authored assessments before inserting curriculum blocks so
+      // their guide-scoped foreign keys are remapped in this transaction.
+      const importedAssessmentIds = new Map<string, string>();
+      for (const assessment of guide.assessments) {
+        const [created] = await tx.insert(learningAssessments).values({
+          guideId,
+          title: assessment.title,
+        }).returning({ id: learningAssessments.id });
+        if (!created) throw new Error('Portable assessment insert failed.');
+        importedAssessmentIds.set(assessment.localKey, created.id);
+        let activeRevisionId: string | undefined;
+        for (const revision of assessment.revisions) {
+          const [newRevision] = await tx.insert(learningAssessmentRevisions).values({
+            guideId, assessmentId: created.id,
+            revisionNumber: revision.revisionNumber,
+            passingBasisPoints: revision.passingBasisPoints,
+            gradingPolicyVersion: revision.gradingPolicyVersion,
+            feedbackPolicy: revision.feedbackPolicy,
+          }).returning({ id: learningAssessmentRevisions.id });
+          if (!newRevision) throw new Error('Portable assessment revision insert failed.');
+          if (revision.revisionNumber === assessment.activeRevisionNumber)
+            activeRevisionId = newRevision.id;
+          if (revision.questions.length) {
+            await tx.insert(learningQuestions).values(revision.questions.map((question, position) => ({
+              guideId, assessmentId: created.id, revisionId: newRevision.id, position,
+              kind: question.kind, prompt: question.prompt, gradingConfig: question.gradingConfig,
+              points: question.points,
+            })));
+          }
+        }
+        if (activeRevisionId) {
+          await tx.update(learningAssessments).set({ activeRevisionId })
+            .where(eq(learningAssessments.id, created.id));
+        }
+      }
       for (const row of staged) {
         const id = idByKey.get(row.node.localKey)!;
         await tx.insert(learningNodes).values({
@@ -640,14 +953,22 @@ export class LearningGuideMutationsRepository {
           const inserted = await tx
             .insert(learningBlocks)
             .values(
-              row.node.blocks.map((block, position) => ({
-                guideId,
-                nodeId: id,
-                position,
-                type: block.type,
-                payload: normalizeBlockPayload(block.type, block.payload),
-                schemaVersion: 1,
-              })),
+              row.node.blocks.map((block, position) => {
+                const payload = block.type === learningBlockType.Assessment
+                  ? {
+                    assessmentId: importedAssessmentIds.get(block.payload.assessmentKey),
+                    ...(block.payload.label ? { label: block.payload.label } : {}),
+                  }
+                  : block.payload;
+                return {
+                  guideId,
+                  nodeId: id,
+                  position,
+                  type: block.type,
+                  payload: normalizeBlockPayload(block.type, payload),
+                  schemaVersion: 1,
+                };
+              }),
             )
             .returning({ id: learningBlocks.id, type: learningBlocks.type, payload: learningBlocks.payload });
           await insertBlockLinkRows(tx, guideId, inserted);

@@ -47,6 +47,129 @@ node scripts/test-auth-integration.mjs
 | `test-user-handle-schema.mjs` | Handle schema (no build) |
 | `test-backend-restart-persistence.mjs` | Restart persistence |
 
+
+## Finalized schema target (empty database decision)
+
+The owner has confirmed that there is **no application data** to preserve for
+this refactor. The eight unfinished SQL-only learning migration folders after
+`20261130190000_learning_activity` were removed from the feature branch.
+They were never a valid Drizzle 1.0.0-rc.5 migration chain because they lacked
+`snapshot.json`. The preceding complete snapshot remains the generation base.
+
+The active Drizzle schema is the source of truth and includes only these
+new learning changes:
+
+- `learning_activity_responses`
+- `learning_activity_response_versions`
+- `learning_media_links`
+- `image` in `learning_block_type`
+
+Obsolete `learning_image_assets` and filesystem cleanup tables are *not*
+part of the desired schema. Do not restore them or manually author snapshots.
+
+The consolidated migration has now been generated and committed using the
+pinned `drizzle-kit@1.0.0-rc.5`:
+
+- `drizzle/20261130190001_learning-shared-media/migration.sql`
+- `drizzle/20261130190001_learning-shared-media/snapshot.json` (format 9)
+
+The NestJS-generated `openapi.json` and matching frontend
+`src/lib/api/generated/backend.d.ts` are also committed. Temporary
+auto-commit workflows used to create these outputs were removed after
+generation; future schema changes should use the normal explicit codegen
+process, not automated rewriting of migrations.
+
+To regenerate *after* subsequent schema or API changes:
+
+```bash
+# Backend checkout, with DATABASE_URL available for drizzle.config.ts
+pnpm db:generate --name=description-of-next-change
+pnpm api:export
+pnpm api:types
+```
+
+`pnpm api:types` writes to the adjacent frontend checkout. Commit and review
+both repositories' generated changes. Never edit generated Drizzle snapshots
+or OpenAPI TypeScript by hand. Generation does not apply migrations; use
+`pnpm db:migrate` against the intended database when deploying. A database
+with old migration records may need explicit journal reconciliation even if
+its application tables are empty.
+
+## Learning images: Cloudinary/shared-media integration
+
+Study-guide images reuse the existing `POST /media` Cloudinary upload
+endpoint and `media` table. Image blocks store `mediaId` and references
+are recorded in `learning_media_links`. No dedicated private filesystem
+or Sharp decoder is part of the active upload path.
+
+The consolidated migration and matching Drizzle snapshot are committed.
+Apply migrations only to the intended database. Previously applied migration
+histories still require reconciliation, even if their tables are empty.
+
+### Read-only checks (safe before DB changes)
+
+```bash
+pnpm build
+pnpm lint
+pnpm test
+node scripts/audit-learning-media-transition.mjs
+pnpm learning:images:check-migrations
+```
+
+The audit reports exactly which timestamped folders lack snapshots and
+exits nonzero until the metadata is complete. It does not repair or
+register migrations. The retired local-filesystem readiness and
+native-decoder scripts are not release criteria for shared Cloudinary
+media; do not set historical `LEARNING_IMAGE_*_VERIFIED` flags.
+
+### Test-database inventory and integration
+
+Use the existing Docker PostgreSQL container but create a **separate,
+disposable database whose name ends in `_test`**. Set
+`TEST_DATABASE_URL` to that database explicitly. The audit opens a
+read-only transaction and reports any legacy `assetId` blocks and the
+number of retained `learning_image_assets` records:
+
+```bash
+node scripts/audit-learning-media-transition.mjs
+```
+
+The following test intentionally writes fixtures and rolls them back.
+**Run it only after a reviewed, registered migration history has been
+applied to that test database**, not on the regular development database:
+
+```bash
+node scripts/test-learning-media-references.mjs
+```
+
+It checks that multiple image blocks can refer to one media row, that
+media deletion is blocked while referenced, that soft-deleted nodes
+retain links, and that hard deletion releases the references.
+
+### Final acceptance sequence (not yet certified)
+
+1. Reconcile the actual database migration journal and legacy image rows.
+   Regenerate missing Drizzle snapshots using the installed pinned
+   `drizzle-kit` and reviewed schema history. Do not fabricate snapshots,
+   delete applied migration folders, or blindly regenerate the whole
+   historical schema.
+2. Apply and check migrations on the disposable test database; rerun
+   the audit and the media reference integration test.
+3. Decide whether legacy filesystem assets exist. If so, migrate them
+   to Cloudinary and rewrite `assetId` payloads to `mediaId` with
+   a verified data-preserving backfill. Retain the old files until
+   checksums and references match.
+4. Check the shared media API (`POST /media`, `GET /media/:mediaId`),
+   guide image linking and retrieval, duplicate/copy/recovery behavior,
+   and owner isolation end to end.
+5. Regenerate OpenAPI and frontend types, then verify the frontend reader
+   and editor against the backend. Run the full backend and frontend
+   exit checks before retiring legacy maintenance code and SQL tables.
+
+The ordinary Cloudinary delivery URL is public to anyone who knows it.
+This is the current intentional product tradeoff; it does not make the
+study guide's other data public.
+
 ## Static / fast verifiers
 
 | Script | Notes |

@@ -170,7 +170,7 @@ Proposed routes: `/learning/guides`, `/learning/guides/:guideId/nodes`, node/blo
 - [x] **7F** — Operational metrics, safe error reporting, resource limits, health checks ([LEARNING_7F_RESULTS.md](./LEARNING_7F_RESULTS.md)).
 - [x] **7G** — Account/data deletion, export, privacy information, feedback and abuse reporting ([LEARNING_7G_RESULTS.md](./LEARNING_7G_RESULTS.md)).
 - [x] **7H** — Beta rollout behind `VITE_LEARNING_GUIDES_ENABLED`; feedback and blockers ([LEARNING_7H_RESULTS.md](./LEARNING_7H_RESULTS.md)).
-- [ ] **7I** — Requirements §8 alignment, phase signoff, `BASELINE_RUN` ([LEARNING_7_PHASE_SIGNOFF.md](./LEARNING_7_PHASE_SIGNOFF.md) — pending).
+- [x] **7I engineering closeout (limited scope)** — Requirements cross-check, browser defects fixed, 10/10 real-Chrome journeys passing, exact application revisions and exclusions documented in the [frontend development closeout](https://github.com/shafayetullah7/solve-tracker-frontend/blob/feature/learning-experience/docs/learning/LEARNING_DEVELOPMENT_SIGNOFF_2026-12-02.md). **Not a full §8 release signoff**: Step 5 staging, restore, rollback, media-provider checks and rollout approval were explicitly deferred by the user. Historical `LEARNING_7_PHASE_SIGNOFF.md` references do not override this disposition.
 
 **Exit criteria:** No known critical security/data-loss/accessibility blockers; baseline regression suite passes; recovery procedure tested; beta feedback reviewed.
 

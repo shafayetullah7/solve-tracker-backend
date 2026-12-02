@@ -7,6 +7,7 @@ import type { Environment } from '../../config/environment.js';
 import {
   authSessions,
   passwordResetTokens,
+  learningGuides,
   users,
 } from '../../database/schema/index.js';
 import type { User } from '../../database/schema/index.js';
@@ -551,6 +552,11 @@ export class AuthService {
         throw authError(401, 'INVALID_CREDENTIALS', 'Password is incorrect.');
       }
       await this.revokeAllSessionsForUser(user.id, 'account-erasure', tx);
+      // Release learning_media_links before the media rows cascade from
+      // users. Otherwise the RESTRICT FK may reject account erasure depending
+      // on PostgreSQL's cascade ordering. Everything is in one transaction:
+      // failed deletion leaves guides and account untouched.
+      await tx.delete(learningGuides).where(eq(learningGuides.ownerId, user.id));
       await tx.delete(users).where(eq(users.id, user.id));
       return true;
     });

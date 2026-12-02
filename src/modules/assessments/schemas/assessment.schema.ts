@@ -31,6 +31,7 @@ export const assessmentResponseSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   draftRevisionId: z.uuid(),
+  draftFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
   draftQuestions: z.array(ownerQuestionSchema),
 });
 
@@ -46,6 +47,7 @@ export const assessmentListSchema = z.strictObject({
 });
 
 export const publishAssessmentSchema = z.strictObject({
+  expectedFingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   passingBasisPoints: z.number().int().min(0).max(10000).default(7000),
   feedbackPolicy: z.enum(LEARNING_ASSESSMENT_FEEDBACK_POLICIES).default('after_submit'),
   operationId: z.uuid(),

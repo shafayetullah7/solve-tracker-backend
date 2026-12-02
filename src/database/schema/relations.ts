@@ -33,6 +33,12 @@ import { learningAttempts } from './learning/learning-attempts.table.js';
 import { learningAnswers } from './learning/learning-answers.table.js';
 import { learningAssessmentLinks } from './learning/learning-assessment-links.table.js';
 import { learningProblemLinks } from './learning/learning-problem-links.table.js';
+import { learningMediaLinks } from './learning/learning-media-links.table.js';
+import { learningImportPreviews } from './learning/learning-import-previews.table.js';
+import { learningChecklistProgress } from './learning/learning-checklist-progress.table.js';
+import { learningNotes } from './learning/learning-notes.table.js';
+import { learningActivityResponses } from './learning/learning-activity-responses.table.js';
+import { learningActivityResponseVersions } from './learning/learning-activity-response-versions.table.js';
 
 const tables = {
   learningOperations,
@@ -48,6 +54,12 @@ const tables = {
   learningAnswers,
   learningAssessmentLinks,
   learningProblemLinks,
+  learningMediaLinks,
+  learningImportPreviews,
+  learningChecklistProgress,
+  learningNotes,
+  learningActivityResponses,
+  learningActivityResponseVersions,
   platforms,
   users,
   authSessions,
