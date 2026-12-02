@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary } from 'cloudinary';
 import type { Environment } from '../../config/environment.js';
 import type { UploadApiResponse } from 'cloudinary';
+import { buildCloudinaryImageUrl } from './media-delivery.js';
 
 export type CloudinaryUploadResult = {
   publicId: string;
@@ -63,6 +64,38 @@ export class CloudinaryService {
       );
       upload.end(buffer);
     });
+  }
+
+  /**
+   * Download only a Cloudinary asset from the configured cloud. The URL is
+   * built from a previously ownership-checked database record; imported JSON
+   * URLs are never accepted. Reject redirects and enforce a streaming cap.
+   */
+  async downloadImage(publicId: string, extension: string, maxBytes: number): Promise<Buffer> {
+    const cloudName = this.config.getOrThrow('CLOUDINARY_CLOUD_NAME', { infer: true });
+    const url = buildCloudinaryImageUrl(cloudName, publicId, extension);
+    const response = await fetch(url, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+      headers: { Accept: 'image/png, image/jpeg, image/webp, image/gif' },
+    });
+    if (!response.ok || !response.body) throw new Error('Cloudinary image download failed.');
+    const length = Number(response.headers.get('content-length'));
+    if (Number.isFinite(length) && length > maxBytes)
+      throw new Error('Cloudinary image exceeds portable export limit.');
+    const parts: Buffer[] = [];
+    let total = 0;
+    try {
+      for await (const chunk of response.body) {
+        const bytes = Buffer.from(chunk);
+        total += bytes.length;
+        if (total > maxBytes) throw new Error('Cloudinary image exceeds portable export limit.');
+        parts.push(bytes);
+      }
+    } finally {
+      await response.body.cancel().catch(() => {});
+    }
+    return Buffer.concat(parts, total);
   }
 
   async destroyImage(publicId: string): Promise<void> {
