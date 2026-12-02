@@ -2629,10 +2629,15 @@ try {
   const realDownloadImage = cloudinaryAdapter.downloadImage.bind(cloudinaryAdapter);
   const realUploadImage = cloudinaryAdapter.uploadImage.bind(cloudinaryAdapter);
   const realDestroyImage = cloudinaryAdapter.destroyImage.bind(cloudinaryAdapter);
-  const sourceBytes = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR3sAAAAASUVORK5CYII=',
-    'base64',
-  );
+  const sourceBytes = Buffer.concat([
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR3sAAAAASUVORK5CYII=',
+      'base64',
+    ),
+    // Prove the import-preview route accepts a realistic image payload
+    // larger than Nest's default 100 KiB JSON limit.
+    Buffer.alloc(140_000),
+  ]);
   const createdUploads = [];
   cloudinaryAdapter.downloadImage = async (_publicId, _extension, maxBytes) => {
     check(sourceBytes.length <= maxBytes, 'Portable export caps downloaded bytes');
