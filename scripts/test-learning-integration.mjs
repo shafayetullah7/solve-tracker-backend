@@ -2243,8 +2243,10 @@ try {
   const copiedActivityStep = copiedActivityExport.body.nodes.find((node) => node.title === 'Rust foundations');
   check(copiedActivity.body.resourceId !== importedLesson.body.resourceId &&
     copiedActivityStep?.blocks[5]?.type === 'activity' &&
-    JSON.stringify(copiedActivityStep.blocks[5].payload) === JSON.stringify(activityPayload),
-    'Guide copy retains activity content independently of the original');
+    copiedActivityStep.blocks[5].payload.activityId !== activityPayload.activityId &&
+    JSON.stringify({ ...copiedActivityStep.blocks[5].payload, activityId: activityPayload.activityId }) ===
+      JSON.stringify(activityPayload),
+    'Guide copy retains activity instructions with a new authored identity');
 
   const activityResponsePath = (id) =>
     '/learning/guides/' + importedLesson.body.resourceId + '/activities/' + id + '/response';
@@ -2493,6 +2495,45 @@ try {
   )).rows[0].total);
   check(await linkCount() === 1, 'Saving a lesson creates a durable shared media link');
 
+  const imageCopyOp = randomUUID();
+  const copiedImageGuide = await request(server)
+    .post(`/learning/guides/${imageGuide.guideId}/copies`)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ operationId: imageCopyOp }).expect(201);
+  const replayImageCopy = await request(server)
+    .post(`/learning/guides/${imageGuide.guideId}/copies`)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ operationId: imageCopyOp }).expect(201);
+  check(replayImageCopy.body.replayed === true &&
+    replayImageCopy.body.resourceId === copiedImageGuide.body.resourceId,
+    'Guide copy with image references replays idempotently');
+  const copiedImageTree = await request(server)
+    .get(`/learning/guides/${copiedImageGuide.body.resourceId}/tree`)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const copiedImageNodeId = copiedImageTree.body.nodes[0]?.id;
+  check(copiedImageTree.body.nodes.length === 1 &&
+    copiedImageNodeId !== imageNodeId &&
+    copiedImageTree.body.nodes[0].title === 'Media references',
+    'Guide duplication creates a separate curriculum with the same authored step');
+  const copiedImageContent = await request(server)
+    .get(`/learning/guides/${copiedImageGuide.body.resourceId}/nodes/${copiedImageNodeId}/content`)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  check(copiedImageContent.body.blocks[0]?.type === 'image' &&
+    copiedImageContent.body.blocks[0].payload.mediaId === ownedMediaId &&
+    copiedImageContent.body.blocks[0].id !== savedImage.body.blocks[0].id,
+    'Duplicated image block has its own identity while safely sharing owned Cloudinary media');
+  check(await linkCount() === 2,
+    'Original and copied guides both hold independent media reference rows');
+  await request(server)
+    .get(`/learning/guides/${copiedImageGuide.body.resourceId}/tree`)
+    .set(headers).set('Cookie', userB.cookie).expect(404);
+  const imageExportStillUnsupported = await request(server)
+    .get(`/learning/guides/${copiedImageGuide.body.resourceId}/export?format=json`)
+    .set(headers).set('Cookie', userA.cookie);
+  check(imageExportStillUnsupported.status === 409 &&
+    imageExportStillUnsupported.body.code === 'LEARNING_PORTABILITY_UNSUPPORTED',
+    'Same-owner image duplication does not falsely claim self-contained portable JSON export');
+
   const imageDelivery = await request(server)
     .get(`/learning/guides/${imageGuide.guideId}/images/${ownedMediaId}`)
     .set(headers).set('Cookie', userA.cookie);
@@ -2525,12 +2566,20 @@ try {
     .set(headers).set('Cookie', userA.cookie)
     .set('X-Expected-Revision', imageTreeWithNode.body.structureRevision)
     .set('X-Operation-Id', randomUUID()).expect(204);
-  check(await linkCount() === 1,
-    'Soft-deleted recoverable nodes retain shared media references');
+  check(await linkCount() === 2,
+    'Soft-deleted original nodes retain media references alongside copied guides');
 
   await pool.query('DELETE FROM learning_nodes WHERE id = $1', [imageNodeId]);
+  check(await linkCount() === 1,
+    'Permanently deleting the original keeps image media referenced by the copied guide');
+  await request(server)
+    .delete(`/learning/guides/${copiedImageGuide.body.resourceId}/nodes/${copiedImageNodeId}`)
+    .set(headers).set('Cookie', userA.cookie)
+    .set('X-Expected-Revision', copiedImageTree.body.structureRevision)
+    .set('X-Operation-Id', randomUUID()).expect(204);
+  await pool.query('DELETE FROM learning_nodes WHERE id = $1', [copiedImageNodeId]);
   check(await linkCount() === 0,
-    'Permanent node deletion releases shared media references');
+    'Removing the final copied node releases the last shared image media reference');
 
   // A content edit cannot silently orphan a saved private draft.
   const removeWithDraft = await request(server).put(mathPath)
