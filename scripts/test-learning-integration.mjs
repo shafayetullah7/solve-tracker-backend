@@ -1010,6 +1010,33 @@ try {
     .set(headers)
     .set('Cookie', userB.cookie);
   check(crossStartAttempt.status === 404, 'Other user cannot start attempt on foreign guide');
+  const foreignAnswerWrite = await request(server)
+    .patch(`/learning/guides/${guideId}/assessments/${assessmentId}/attempts/${attemptId}/answers`)
+    .set(headers)
+    .set('Cookie', userB.cookie)
+    .send({
+      questionId,
+      response: { selectedOptionId: wrongOptionId },
+      operationId: randomUUID(),
+    });
+  check(foreignAnswerWrite.status === 404, 'Another account cannot modify learner attempt answers');
+  const foreignSubmit = await request(server)
+    .post(`/learning/guides/${guideId}/assessments/${assessmentId}/attempts/${attemptId}/submit`)
+    .set(headers)
+    .set('Cookie', userB.cookie)
+    .send({ operationId: randomUUID() });
+  check(foreignSubmit.status === 404, 'Another account cannot finalize a learner attempt');
+  const attemptAfterForeignWrites = await request(server)
+    .get(`/learning/guides/${guideId}/assessments/${assessmentId}/attempts/${attemptId}`)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(200);
+  check(
+    attemptAfterForeignWrites.body.status === 'in_progress' &&
+      attemptAfterForeignWrites.body.answers.length === 1 &&
+      attemptAfterForeignWrites.body.answers[0].response.selectedOptionId === correctOptionId,
+    'Unauthorized attempt writes do not alter the owner\'s saved answer or status',
+  );
   const submitOp = randomUUID();
   const submit = await request(server)
     .post(`/learning/guides/${guideId}/assessments/${assessmentId}/attempts/${attemptId}/submissions`)
