@@ -828,7 +828,7 @@ export class LearningGuideMutationsRepository {
           const nodeId = idMap.get(block.nodeId);
           if (!nodeId) throw new Error('Missing copied block destination.');
           const payload = normalizeBlockPayload(block.type, block.payload);
-          let copiedPayload = payload;
+          let copiedPayload: unknown = payload;
           if (block.type === learningBlockType.Activity &&
             payload && typeof payload === 'object' && 'activityId' in payload &&
             typeof payload.activityId === 'string') {
