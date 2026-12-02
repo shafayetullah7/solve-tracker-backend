@@ -1,8 +1,11 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service.js';
-import { learningGuides, learningImportPreviews, learningNodes } from '../../database/schema/index.js';
+import {
+  learningGuides, learningImportPreviews, learningAssessments,
+  learningAssessmentRevisions, learningQuestions,
+} from '../../database/schema/index.js';
 import {
   learningBlockType,
   type LearningBlockType,
@@ -46,6 +49,41 @@ export class LearningPortabilityService {
       .map((row) => row.node)
       .filter((node): node is NonNullable<typeof node> => node !== null && node.id !== null);
     const hierarchy = buildHierarchy(nodes);
+    const assessmentRows = await this.database.db.select()
+      .from(learningAssessments)
+      .where(eq(learningAssessments.guideId, guideId));
+    const assessments: PortableGuide['assessments'] = [];
+    for (const assessment of assessmentRows) {
+      const revisions = await this.database.db.select()
+        .from(learningAssessmentRevisions)
+        .where(eq(learningAssessmentRevisions.assessmentId, assessment.id))
+        .orderBy(asc(learningAssessmentRevisions.revisionNumber));
+      const portableRevisions: PortableGuide['assessments'][number]['revisions'] = [];
+      for (const revision of revisions) {
+        const questions = await this.database.db.select()
+          .from(learningQuestions)
+          .where(eq(learningQuestions.revisionId, revision.id))
+          .orderBy(asc(learningQuestions.position));
+        portableRevisions.push({
+          revisionNumber: revision.revisionNumber,
+          passingBasisPoints: revision.passingBasisPoints,
+          gradingPolicyVersion: revision.gradingPolicyVersion,
+          feedbackPolicy: revision.feedbackPolicy,
+          questions: questions.map(question => ({
+            kind: question.kind, prompt: question.prompt, gradingConfig: question.gradingConfig,
+            points: question.points,
+          })) as PortableGuide['assessments'][number]['revisions'][number]['questions'],
+        });
+      }
+      assessments.push({
+        localKey: assessment.id,
+        title: assessment.title,
+        activeRevisionNumber: assessment.activeRevisionId
+          ? revisions.find(revision => revision.id === assessment.activeRevisionId)?.revisionNumber ?? null
+          : null,
+        revisions: portableRevisions,
+      });
+    }
     const portableNodes: PortableGuide['nodes'] = [];
     for (const node of hierarchy.preorder) {
       const content = await this.repository.findNodeBlocks(ownerId, guideId, node.id);
@@ -63,14 +101,16 @@ export class LearningPortabilityService {
             'Image assets cannot yet be exported or copied to another guide.');
         }
         if (response.type === learningBlockType.Assessment) {
-          // Assessment references point to a guide-scoped assessment. Portable v1
-          // contains no assessment definitions or stable remapping, so exporting
-          // or duplicating this guide would otherwise lose or break the quiz.
-          throw learningError(
-            409,
-            'LEARNING_PORTABILITY_UNSUPPORTED',
-            'This guide contains assessment references. Export and duplication are unavailable until assessment portability is supported.',
-          );
+          if (format === 'markdown') throw learningError(409, 'LEARNING_PORTABILITY_UNSUPPORTED',
+            'Markdown cannot preserve assessment questions and answer keys; use JSON export.');
+          const payload = response.payload as { assessmentId: string; label?: string };
+          return {
+            type: learningBlockType.Assessment,
+            payload: {
+              assessmentKey: payload.assessmentId,
+              ...(payload.label ? { label: payload.label } : {}),
+            },
+          };
         }
         if (response.type === learningBlockType.Problem) {
           const payload = response.payload as { url?: string; label?: string };
@@ -101,6 +141,7 @@ export class LearningPortabilityService {
       title: guide.title,
       description: guide.description,
       nodes: portableNodes,
+      assessments,
       mediaManifest: [],
     });
     if (format === 'json') return { format, body: portable };
