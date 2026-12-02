@@ -10,6 +10,6 @@ import { MediaService } from './media.service.js';
   imports: [DatabaseModule, AuthModule],
   controllers: [MediaController],
   providers: [MediaRepository, CloudinaryService, MediaService],
-  exports: [MediaService, CloudinaryService],
+  exports: [MediaService],
 })
 export class MediaModule {}
