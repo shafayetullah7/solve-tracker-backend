@@ -1,5 +1,8 @@
 # Practice — Learning requirements
 
+> **Status addendum (2026-12-02):** This document is the *original full-release requirements baseline*, not a certification that every MUST has passed. For the narrower, agreed private-first **development closeout** on `feature/learning-experience`, see the [current frontend sign-off and requirement alignment](https://github.com/shafayetullah7/solve-tracker-frontend/blob/feature/learning-experience/docs/learning/LEARNING_DEVELOPMENT_SIGNOFF_2026-12-02.md). The final Chrome run [46824012637](https://github.com/shafayetullah7/solve-tracker-frontend/actions/runs/46824012637) passed 10/10 representative journeys at frontend `1ea130e9318f5ff24690c23e93a5d814a7aaf71a` with backend QA verified at `9538ec7c629db9d09a7795bd0abc7357513496d1`. Dark/system preference persistence is now browser-tested, authored objective assessment JSON portability is supported, and browser-crash draft restoration / embedded image packaging were intentionally removed. **Staging, real provider media validation, restore/rollback, comprehensive WCAG/performance review and deployment approval remain deferred/unverified.** Older Phase 6/7 status statements below are historical and do not override this addendum.
+
+
 Date: 2026-11-27  
 Status: Phase 0 closed 2026-11-27; six product decisions approved. **Phase 6 R1 integration complete** on `feature/learning-guides` ([LEARNING_6_PHASE_SIGNOFF.md](./LEARNING_6_PHASE_SIGNOFF.md)). **Dark mode** for learning-integrated UX is **waived through Phase 6** ([LEARNING_6_DECISIONS.md](./LEARNING_6_DECISIONS.md)); full public release still tracks approved decision A0-06.  
 Companion documents: `LEARNING_A0_RESULTS.md`, `practice-learning-roadmap.md`.
