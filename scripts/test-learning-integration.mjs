@@ -1463,12 +1463,19 @@ try {
     'An in-progress attempt retains the original revision and original question types after republish',
   );
 
-  await request(server)
+  const finalizedOriginalAttempt = await request(server)
     .post(`/learning/guides/${guideId}/assessments/${typesAssessmentId}/attempts/${typesRetake.body.id}/submit`)
     .set(headers)
     .set('Cookie', userA.cookie)
     .send({ operationId: randomUUID() })
     .expect(201);
+  check(
+    finalizedOriginalAttempt.body.revisionId === originalAttemptRevisionId &&
+      finalizedOriginalAttempt.body.possiblePoints === 2 &&
+      finalizedOriginalAttempt.body.scoreBasisPoints === 0 &&
+      finalizedOriginalAttempt.body.passed === false,
+    'Finalizing an old attempt after republish grades against its original questions and threshold',
+  );
   const newRevisionAttempt = await request(server)
     .post(`/learning/guides/${guideId}/assessments/${typesAssessmentId}/attempts`)
     .set(headers)
@@ -1480,6 +1487,21 @@ try {
       newRevisionAttempt.body.questions.length === 1 &&
       newRevisionAttempt.body.questions[0].kind === 'true_false',
     'A new attempt after republish uses only the new active revision',
+  );
+  check(
+    newRevisionAttempt.body.passingBasisPoints === 6000,
+    'New attempts use the passing threshold of the newly published revision',
+  );
+  const latestDraft = await request(server)
+    .get(typesDraftUrl)
+    .set(headers)
+    .set('Cookie', userA.cookie)
+    .expect(200);
+  check(
+    latestDraft.body.draftFingerprint === replaced.body.draftFingerprint &&
+      latestDraft.body.draftQuestions.length === 1 &&
+      latestDraft.body.draftQuestions[0].kind === 'true_false',
+    'Rejected concurrent writes and publication leave the saved draft intact',
   );
 
   const guideDetail = await request(server)
