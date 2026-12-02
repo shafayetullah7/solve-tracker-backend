@@ -2622,134 +2622,19 @@ try {
   await request(server)
     .get(`/learning/guides/${copiedImageGuide.body.resourceId}/tree`)
     .set(headers).set('Cookie', userB.cookie).expect(404);
-  // Cloudinary IO is mocked; the same real HTTP, Drizzle transactions and
-  // ownership checks are exercised against the disposable PostgreSQL database.
-  const { CloudinaryService } = await import('../dist/modules/media/cloudinary.service.js');
-  const cloudinaryAdapter = app.get(CloudinaryService);
-  const realDownloadImage = cloudinaryAdapter.downloadImage.bind(cloudinaryAdapter);
-  const realUploadImage = cloudinaryAdapter.uploadImage.bind(cloudinaryAdapter);
-  const realDestroyImage = cloudinaryAdapter.destroyImage.bind(cloudinaryAdapter);
-  const sourceBytes = Buffer.concat([
-    Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR3sAAAAASUVORK5CYII=',
-      'base64',
-    ),
-    // Prove the import-preview route accepts a realistic image payload
-    // larger than Nest's default 100 KiB JSON limit.
-    Buffer.alloc(140_000),
-  ]);
-  const createdUploads = [];
-  cloudinaryAdapter.downloadImage = async (_publicId, _extension, maxBytes) => {
-    check(sourceBytes.length <= maxBytes, 'Portable export caps downloaded bytes');
-    return sourceBytes;
-  };
-  cloudinaryAdapter.uploadImage = async (buffer, folder) => {
-    check(folder.startsWith('users/'), 'Portable images upload to an owner-scoped Cloudinary folder');
-    const publicId = folder + '/portable-' + randomUUID();
-    createdUploads.push({ publicId, bytes: Buffer.from(buffer) });
-    return { publicId, bytes: buffer.length, width: 1, height: 1, format: 'png' };
-  };
-  const cleanedAssets = [];
-  cloudinaryAdapter.destroyImage = async publicId => { cleanedAssets.push(publicId); };
-  try {
-    const imagePortableExport = await request(server)
-      .get(`/learning/guides/${copiedImageGuide.body.resourceId}/export?format=json`)
-      .set(headers).set('Cookie', userA.cookie).expect(200);
-    const imageAsset = imagePortableExport.body.mediaManifest[0];
-    check(imagePortableExport.body.mediaManifest.length === 1 &&
-      imageAsset.localKey === ownedMediaId &&
-      imageAsset.mimeType === 'image/png' &&
-      imageAsset.dataBase64 === sourceBytes.toString('base64'),
-      'Portable export includes bounded image bytes, MIME and media key');
-    const tamperedImage = structuredClone(imagePortableExport.body);
-    tamperedImage.mediaManifest[0].sha256 = '0'.repeat(64);
-    const recipient = await registerAndLogin(server, 'ImagePortable');
-    const badPreview = await request(server)
-      .post('/learning/imports/preview')
-      .set(headers).set('Cookie', recipient.cookie)
-      .send({ format: 'json', content: JSON.stringify(tamperedImage) });
-    check(badPreview.status === 400 && createdUploads.length === 0,
-      'Bad asset checksum fails before any Cloudinary upload');
-    const goodPreview = await request(server)
-      .post('/learning/imports/preview')
-      .set(headers).set('Cookie', recipient.cookie)
-      .send({ format: 'json', content: JSON.stringify(imagePortableExport.body) }).expect(201);
-    const importedImage = await request(server)
-      .post(`/learning/imports/${goodPreview.body.importId}/commit`)
-      .set(headers).set('Cookie', recipient.cookie)
-      .send({ operationId: randomUUID() }).expect(201);
-    const importedImageId = importedImage.body.resourceId;
-    const importedTree = await request(server)
-      .get(`/learning/guides/${importedImageId}/tree`)
-      .set(headers).set('Cookie', recipient.cookie).expect(200);
-    const importedContent = await request(server)
-      .get(`/learning/guides/${importedImageId}/nodes/${importedTree.body.nodes[0].id}/content`)
-      .set(headers).set('Cookie', recipient.cookie).expect(200);
-    const importedMediaId = importedContent.body.blocks[0]?.payload.mediaId;
-    check(importedMediaId && importedMediaId !== ownedMediaId &&
-      createdUploads.length === 1 &&
-      createdUploads[0].bytes.equals(sourceBytes),
-      'Cross-account import stores independent image media and remaps block ID');
-    const [ownedImported] = (await pool.query(
-      'SELECT user_id, public_id FROM media WHERE id = $1', [importedMediaId],
-    )).rows;
-    const [{ id: recipientOwnerId }] = (await pool.query(
-      'SELECT id FROM users WHERE email = $1', [recipient.email],
-    )).rows;
-    check(ownedImported.user_id === recipientOwnerId &&
-      ownedImported.public_id === createdUploads[0].publicId,
-      'Imported media belongs to recipient and points to newly uploaded asset');
-    await request(server)
-      .get(`/learning/guides/${importedImageId}/tree`)
-      .set(headers).set('Cookie', userA.cookie).expect(404);
-    check(cleanedAssets.length === 0, 'Successful portable import does not delete new assets');
+  const unsupportedImageExport = await request(server)
+    .get(`/learning/guides/${copiedImageGuide.body.resourceId}/export?format=json`)
+    .set(headers).set('Cookie', userA.cookie);
+  check(unsupportedImageExport.status === 409 &&
+    unsupportedImageExport.body.code === 'LEARNING_PORTABILITY_UNSUPPORTED',
+    'Image guides reject portable export instead of silently losing images');
 
-    const failureRecipient = await registerAndLogin(server, 'ImageImportFailure');
-    const failureOwner = (await pool.query('SELECT id FROM users WHERE email = $1',
-      [failureRecipient.email])).rows[0].id;
-    const interruptedGuide = structuredClone(imagePortableExport.body);
-    const anotherKey = randomUUID();
-    interruptedGuide.mediaManifest.push({ ...imageAsset, localKey: anotherKey });
-    interruptedGuide.nodes[0].blocks.push({
-      type: 'image', payload: { mediaKey: anotherKey, altText: 'Second portable diagram' },
-    });
-    const failurePreview = await request(server)
-      .post('/learning/imports/preview')
-      .set(headers).set('Cookie', failureRecipient.cookie)
-      .send({ format: 'json', content: JSON.stringify(interruptedGuide) }).expect(201);
-    const beforeFailure = createdUploads.length;
-    const workingUpload = cloudinaryAdapter.uploadImage;
-    let uploadSequence = 0;
-    cloudinaryAdapter.uploadImage = async (...args) => {
-      if (++uploadSequence === 2) throw new Error('Simulated second Cloudinary upload failure');
-      return workingUpload(...args);
-    };
-    try {
-      const failedCommit = await request(server)
-        .post(`/learning/imports/${failurePreview.body.importId}/commit`)
-        .set(headers).set('Cookie', failureRecipient.cookie)
-        .send({ operationId: randomUUID() });
-      check(failedCommit.status >= 500 && createdUploads.length === beforeFailure + 1 &&
-        cleanedAssets.includes(createdUploads.at(-1).publicId),
-        'Failed multi-image import compensates the first uploaded asset');
-    } finally {
-      cloudinaryAdapter.uploadImage = workingUpload;
-    }
-    const [{ guidesAfterFailure }] = (await pool.query(
-      'SELECT count(*)::int AS "guidesAfterFailure" FROM learning_guides WHERE owner_id = $1',
-      [failureOwner],
-    )).rows;
-    const [{ mediaAfterFailure }] = (await pool.query(
-      'SELECT count(*)::int AS "mediaAfterFailure" FROM media WHERE user_id = $1',
-      [failureOwner],
-    )).rows;
-    check(guidesAfterFailure === 0 && mediaAfterFailure === 0,
-      'Failed asset upload rolls back all guide and media database rows');
-  } finally {
-    cloudinaryAdapter.downloadImage = realDownloadImage;
-    cloudinaryAdapter.uploadImage = realUploadImage;
-    cloudinaryAdapter.destroyImage = realDestroyImage;
-  }
+  const unsupportedImageMarkdown = await request(server)
+    .get(`/learning/guides/${copiedImageGuide.body.resourceId}/export?format=markdown`)
+    .set(headers).set('Cookie', userA.cookie);
+  check(unsupportedImageMarkdown.status === 409 &&
+    unsupportedImageMarkdown.body.code === 'LEARNING_PORTABILITY_UNSUPPORTED',
+    'Image guides reject lossy Markdown export');
 
   const imageDelivery = await request(server)
     .get(`/learning/guides/${imageGuide.guideId}/images/${ownedMediaId}`)
