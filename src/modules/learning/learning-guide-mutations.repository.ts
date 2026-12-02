@@ -31,6 +31,9 @@ import { assertLinkableGateAssessment } from './learning-gate-assessment.validat
 import { learningBlockType } from '../../database/schema/learning/learning-block-type.enum.js';
 import { learningNodeCompletionMode } from '../../database/schema/learning/learning-node-completion-mode.enum.js';
 import type { PortableGuide } from './schemas/learning-portable.schema.js';
+import { CloudinaryService } from '../media/cloudinary.service.js';
+import { newImageMediaInsert } from '../media/schemas/media-meta.schema.js';
+import { decodePortableImage } from './learning-portable-image.js';
 
 async function insertBlockLinkRows(
   tx: DbTx,
@@ -100,7 +103,10 @@ type Receipt = { resourceId: string; replayed: boolean };
 
 @Injectable()
 export class LearningGuideMutationsRepository {
-  constructor(private readonly accounts: UserLockRepository) {}
+  constructor(
+    private readonly accounts: UserLockRepository,
+    private readonly cloudinary: CloudinaryService,
+  ) {}
 
   private async execute(
     actorId: string,
@@ -866,7 +872,12 @@ export class LearningGuideMutationsRepository {
   }
 
   async importPortableGuide(ownerId: string, operationId: string, guide: PortableGuide): Promise<Receipt> {
-    return this.execute(ownerId, operationId, ['import', guide], async (tx, now) => {
+    // External uploads happen under the owner-locked mutation. On failure the
+    // SQL transaction rolls back, and we best-effort remove the uploaded
+    // objects. Existing receipt replays bypass the callback and upload nothing.
+    const uploadedIds: string[] = [];
+    try {
+      return await this.execute(ownerId, operationId, ['import', guide], async (tx, now) => {
       const [usage] = await tx.select({ total: count() }).from(learningGuides)
         .where(eq(learningGuides.ownerId, ownerId));
       if ((usage?.total ?? 0) >= MAX_GUIDES)
@@ -903,6 +914,20 @@ export class LearningGuideMutationsRepository {
       if (!inserted) throw new Error('Guide insert failed.');
       const guideId = inserted.id;
       await tx.insert(learningEnrollments).values({ guideId, learnerId: ownerId });
+      const importedMediaIds = new Map<string, string>();
+      for (const asset of guide.mediaManifest) {
+        const bytes = decodePortableImage(asset);
+        const uploaded = await this.cloudinary.uploadImage(bytes, `users/${ownerId}/learning-imports`);
+        uploadedIds.push(uploaded.publicId);
+        const [record] = await tx.insert(media).values(newImageMediaInsert({
+          userId: ownerId,
+          publicId: uploaded.publicId,
+          extension: uploaded.format,
+          meta: { bytes: uploaded.bytes, width: uploaded.width, height: uploaded.height },
+        })).returning({ id: media.id });
+        if (!record) throw new Error('Portable image media insert failed.');
+        importedMediaIds.set(asset.localKey, record.id);
+      }
       // Restore authored assessments before inserting curriculum blocks so
       // their guide-scoped foreign keys are remapped in this transaction.
       const importedAssessmentIds = new Map<string, string>();
@@ -959,7 +984,13 @@ export class LearningGuideMutationsRepository {
                     assessmentId: importedAssessmentIds.get(block.payload.assessmentKey),
                     ...(block.payload.label ? { label: block.payload.label } : {}),
                   }
-                  : block.payload;
+                  : block.type === learningBlockType.Image
+                    ? {
+                      mediaId: importedMediaIds.get(block.payload.mediaKey),
+                      altText: block.payload.altText,
+                      ...(block.payload.caption ? { caption: block.payload.caption } : {}),
+                    }
+                    : block.payload;
                 return {
                   guideId,
                   nodeId: id,
@@ -979,6 +1010,15 @@ export class LearningGuideMutationsRepository {
         updatedAt: now,
       }).where(eq(learningGuides.id, guideId));
       return guideId;
-    });
+      });
+    } catch (error) {
+      // A provider delete failure must not conceal the original import error.
+      // Such unreferenced assets remain discoverable for provider orphan cleanup.
+      for (const publicId of uploadedIds) {
+        try { await this.cloudinary.destroyImage(publicId); }
+        catch { /* cleanup best effort */ }
+      }
+      throw error;
+    }
   }
 }
