@@ -30,7 +30,14 @@ export function configureApp(
   // A portable image may contain up to 2 MiB of base64-encoded data.
   // Allow larger JSON only on the dedicated preview route; Zod subsequently
   // enforces the 8 MiB input and the media manifest's individual/total limits.
-  app.use('/learning/imports/preview', json({ limit: '9mb' }));
+  const parsePortableJson = json({ limit: '9mb' });
+  // A named wrapper prevents Nest from mistaking this route-specific parser
+  // for a globally registered JSON body parser.
+  app.use('/learning/imports/preview', function portableImportBodyParser(
+    req: Request, res: Response, next: NextFunction,
+  ) {
+    return parsePortableJson(req, res, next);
+  });
   const parseRiscSet = text({ type: '*/*', limit: GOOGLE_RISC_MAX_BODY_BYTES });
   // Keep a distinct middleware name so Nest still installs its default parser
   // for non-auth routes (it detects existing parsers by middleware name).
