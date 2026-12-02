@@ -7,6 +7,8 @@ import { activityPayloadSchema } from '../learning-activity-payload.js';
 import { diagramPayloadSchema } from '../learning-diagram-payload.js';
 import { mathPayloadSchema } from '../learning-math-payload.js';
 import { learningBlockType } from '../../../database/schema/learning/learning-block-type.enum.js';
+import { addQuestionSchema } from '../../assessments/schemas/assessment-question.schema.js';
+import { LEARNING_ASSESSMENT_FEEDBACK_POLICIES } from '../../../database/schema/learning/learning-assessment-feedback-policy.enum.js';
 import { WRITABLE_LEARNING_NODE_COMPLETION_MODES } from '../../../database/schema/learning/learning-node-completion-mode.enum.js';
 
 export const PORTABLE_SCHEMA_VERSION = 1;
@@ -57,7 +59,47 @@ const portableBlockSchema = z.discriminatedUnion('type', [
       label: z.string().max(200).optional(),
     }),
   }),
+  z.strictObject({
+    type: z.literal(learningBlockType.Assessment),
+    payload: z.strictObject({
+      assessmentKey: z.uuid(),
+      label: z.string().max(200).optional(),
+    }),
+  }),
 ]);
+
+// Portable keys are source-local identities, never new guide database IDs.
+// Only authored revisions/questions are carried: attempts, grades, private
+// answers and learner progress are intentionally excluded.
+const portableAssessmentRevisionSchema = z.strictObject({
+  revisionNumber: z.number().int().min(0),
+  passingBasisPoints: z.number().int().min(0).max(10000),
+  gradingPolicyVersion: z.number().int().positive(),
+  feedbackPolicy: z.enum(LEARNING_ASSESSMENT_FEEDBACK_POLICIES),
+  questions: z.array(addQuestionSchema).max(100),
+});
+const portableAssessmentSchema = z.strictObject({
+  localKey: z.uuid(),
+  title: z.string().trim().min(1).max(200),
+  activeRevisionNumber: z.number().int().positive().nullable(),
+  revisions: z.array(portableAssessmentRevisionSchema).min(1).max(100).superRefine((revisions, ctx) => {
+    const numbers = new Set<number>();
+    for (const [index, revision] of revisions.entries()) {
+      if (numbers.has(revision.revisionNumber)) ctx.addIssue({
+        code: 'custom', path: [index, 'revisionNumber'], message: 'Duplicate revision number.',
+      });
+      numbers.add(revision.revisionNumber);
+    }
+    if (!numbers.has(0)) ctx.addIssue({
+      code: 'custom', message: 'An assessment requires its editable draft revision.',
+    });
+  }),
+}).superRefine((assessment, ctx) => {
+  if (assessment.activeRevisionNumber !== null &&
+    !assessment.revisions.some(revision => revision.revisionNumber === assessment.activeRevisionNumber))
+    ctx.addIssue({ code: 'custom', path: ['activeRevisionNumber'],
+      message: 'Published revision must exist in this assessment.' });
+});
 
 const portableNodeSchema = z.strictObject({
   localKey: z.string().min(1).max(64),
@@ -94,10 +136,32 @@ export const portableGuideSchema = z.strictObject({
   title: z.string().min(1).max(200),
   description: z.string().max(4000).default(''),
   nodes: z.array(portableNodeSchema).max(2000),
+  assessments: z.array(portableAssessmentSchema).max(200).default([]),
   // Portable v1 has no media block ingestion, storage or asset remapping.
   // Do not accept a manifest that the importer would silently discard.
   mediaManifest: z.array(z.never()).length(0).default([]),
 }).superRefine((guide, ctx) => {
+  const assessmentKeys = new Set<string>();
+  for (const [index, assessment] of guide.assessments.entries()) {
+    if (assessmentKeys.has(assessment.localKey)) ctx.addIssue({
+      code: 'custom', path: ['assessments', index, 'localKey'], message: 'Assessment keys must be unique.',
+    });
+    assessmentKeys.add(assessment.localKey);
+  }
+  for (const [nodeIndex, node] of guide.nodes.entries()) {
+    for (const [blockIndex, block] of node.blocks.entries()) {
+      if (block.type !== learningBlockType.Assessment) continue;
+      if (!assessmentKeys.has(block.payload.assessmentKey)) ctx.addIssue({
+        code: 'custom', path: ['nodes', nodeIndex, 'blocks', blockIndex, 'payload', 'assessmentKey'],
+        message: 'Assessment block references a missing definition.',
+      });
+      else if (guide.assessments.find(a => a.localKey === block.payload.assessmentKey)?.activeRevisionNumber === null)
+        ctx.addIssue({
+          code: 'custom', path: ['nodes', nodeIndex, 'blocks', blockIndex, 'payload'],
+          message: 'Assessment blocks require a published assessment.',
+        });
+    }
+  }
   // localKey is the identity used by the importer's parent-reference map.
   // Duplicate keys or orphaned/cyclic ancestors must never reach persistence.
   const byKey = new Map<string, number>();
