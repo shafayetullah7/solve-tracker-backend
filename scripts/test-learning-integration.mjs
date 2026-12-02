@@ -2703,6 +2703,48 @@ try {
       .get(`/learning/guides/${importedImageId}/tree`)
       .set(headers).set('Cookie', userA.cookie).expect(404);
     check(cleanedAssets.length === 0, 'Successful portable import does not delete new assets');
+
+    const failureRecipient = await registerAndLogin(server, 'ImageImportFailure');
+    const failureOwner = (await pool.query('SELECT id FROM users WHERE email = $1',
+      [failureRecipient.email])).rows[0].id;
+    const interruptedGuide = structuredClone(imagePortableExport.body);
+    const anotherKey = randomUUID();
+    interruptedGuide.mediaManifest.push({ ...imageAsset, localKey: anotherKey });
+    interruptedGuide.nodes[0].blocks.push({
+      type: 'image', payload: { mediaKey: anotherKey, altText: 'Second portable diagram' },
+    });
+    const failurePreview = await request(server)
+      .post('/learning/imports/preview')
+      .set(headers).set('Cookie', failureRecipient.cookie)
+      .send({ format: 'json', content: JSON.stringify(interruptedGuide) }).expect(201);
+    const beforeFailure = createdUploads.length;
+    const workingUpload = cloudinaryAdapter.uploadImage;
+    let uploadSequence = 0;
+    cloudinaryAdapter.uploadImage = async (...args) => {
+      if (++uploadSequence === 2) throw new Error('Simulated second Cloudinary upload failure');
+      return workingUpload(...args);
+    };
+    try {
+      const failedCommit = await request(server)
+        .post(`/learning/imports/${failurePreview.body.importId}/commit`)
+        .set(headers).set('Cookie', failureRecipient.cookie)
+        .send({ operationId: randomUUID() });
+      check(failedCommit.status >= 500 && createdUploads.length === beforeFailure + 1 &&
+        cleanedAssets.includes(createdUploads.at(-1).publicId),
+        'Failed multi-image import compensates the first uploaded asset');
+    } finally {
+      cloudinaryAdapter.uploadImage = workingUpload;
+    }
+    const [{ guidesAfterFailure }] = (await pool.query(
+      'SELECT count(*)::int AS "guidesAfterFailure" FROM learning_guides WHERE owner_id = $1',
+      [failureOwner],
+    )).rows;
+    const [{ mediaAfterFailure }] = (await pool.query(
+      'SELECT count(*)::int AS "mediaAfterFailure" FROM media WHERE user_id = $1',
+      [failureOwner],
+    )).rows;
+    check(guidesAfterFailure === 0 && mediaAfterFailure === 0,
+      'Failed asset upload rolls back all guide and media database rows');
   } finally {
     cloudinaryAdapter.downloadImage = realDownloadImage;
     cloudinaryAdapter.uploadImage = realUploadImage;
