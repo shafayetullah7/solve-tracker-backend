@@ -1868,7 +1868,7 @@ try {
     .post('/learning/imports/preview')
     .set('Origin', headers.Origin)
     .set('Cookie', userA.cookie)
-    .send({ format: 'json', content: JSON.stringify(portableGraph([portableStep('csrf')])) });
+    .send({ format: 'json', content: '{"schemaVersion":1,"title":"CSRF","nodes":[]}' });
   check(csrfImportPreview.status === 403, 'Import preview requires X-Requested-With');
 
   // Validate malformed imported graphs at the portability service boundary
