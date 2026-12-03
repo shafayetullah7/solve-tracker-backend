@@ -11,12 +11,12 @@ import {
   type LearningBlockType,
 } from '../../database/schema/learning/learning-block-type.enum.js';
 import { WRITABLE_LEARNING_NODE_COMPLETION_MODES } from '../../database/schema/learning/learning-node-completion-mode.enum.js';
-import { WRITABLE_LEARNING_IMPORT_SOURCE_KINDS } from '../../database/schema/learning/learning-import-source-kind.enum.js';
+import { EXPORT_LEARNING_SOURCE_KINDS } from '../../database/schema/learning/learning-import-source-kind.enum.js';
 import { LearningGuideMutationsRepository } from './learning-guide-mutations.repository.js';
 import { LearningGuidesRepository } from './learning-guides.repository.js';
 import { learningError } from './learning.errors.js';
 import { buildHierarchy } from './learning-hierarchy.js';
-import { outlineToPortable, parseMarkdownOutline, portableToMarkdown } from './learning-markdown-outline.js';
+import { portableToMarkdown } from './learning-markdown-outline.js';
 import {
   importCommitSchema,
   importPreviewSchema,
@@ -40,7 +40,7 @@ export class LearningPortabilityService {
   async exportGuide(
     ownerId: string,
     guideId: string,
-    format: (typeof WRITABLE_LEARNING_IMPORT_SOURCE_KINDS)[number],
+    format: (typeof EXPORT_LEARNING_SOURCE_KINDS)[number],
   ) {
     const guide = await this.repository.findOwned(ownerId, guideId);
     if (!guide) throw learningError(404, 'NOT_FOUND', 'Guide was not found.');
@@ -153,19 +153,12 @@ export class LearningPortabilityService {
     const input = importPreviewSchema.parse(raw);
     const hash = createHash('sha256').update(input.content).digest('hex');
     let normalized: PortableGuide;
-    const warnings: string[] = [];
-    if (input.format === 'json') {
-      try {
-        normalized = portableGuideSchema.parse(JSON.parse(input.content));
-      } catch {
-        throw learningError(400, 'VALIDATION_ERROR', 'Invalid portable JSON.');
-      }
-    } else {
-      const parsed = parseMarkdownOutline(input.content);
-      warnings.push(...parsed.warnings);
-      const title = parsed.nodes[0]?.title ?? 'Imported guide';
-      normalized = portableGuideSchema.parse(outlineToPortable(title, parsed.nodes));
+    try {
+      normalized = portableGuideSchema.parse(JSON.parse(input.content));
+    } catch {
+      throw learningError(400, 'VALIDATION_ERROR', 'Invalid portable JSON.');
     }
+    const warnings: string[] = [];
     const active = await this.database.db.select({ id: learningImportPreviews.id })
       .from(learningImportPreviews)
       .where(and(eq(learningImportPreviews.ownerId, ownerId), gt(learningImportPreviews.expiresAt, new Date())));
