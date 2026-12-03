@@ -62,6 +62,24 @@ describe('problems schemas', () => {
     ).toThrow();
   });
 
+  it('rejects SQL-like sort columns and directions before query construction', () => {
+    const payloads = ["title; drop table problems", "createdAt desc --", "1;select * from users"];
+    for (const sort of payloads) {
+      expect(listProblemsQuerySchema.safeParse({ sort }).success).toBe(false);
+    }
+    for (const order of ["asc;drop table problems", "' OR true --", "nulls first"]) {
+      expect(listProblemsQuerySchema.safeParse({ order }).success).toBe(false);
+    }
+    expect(listProblemsQuerySchema.parse({ sort: 'solvedAt', order: 'asc' }))
+      .toMatchObject({ sort: 'solvedAt', order: 'asc' });
+  });
+
+  it('preserves SQL-looking search terms as bounded data rather than sort grammar', () => {
+    const term = "' OR 1=1 --";
+    expect(listProblemsQuerySchema.parse({ q: term }).q).toBe(term);
+    expect(listProblemsQuerySchema.safeParse({ q: 'x'.repeat(201) }).success).toBe(false);
+  });
+
   it('problem response accepts catalog and other platformSlug', () => {
     const base = {
       id: '11111111-1111-4111-8111-111111111111',
