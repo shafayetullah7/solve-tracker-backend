@@ -21,6 +21,7 @@ import { buildRailByKind } from './rails.js';
 import { assertViewable } from './visibility.js';
 import type { CompareQuery } from './schemas/compare.schema.js';
 import { PeopleRepository } from './people.repository.js';
+import { DiscoverSafetyService } from '../discover-safety/discover-safety.service.js';
 
 @Injectable()
 export class CompareService {
@@ -30,6 +31,7 @@ export class CompareService {
     private readonly subjects: DiscoverSubjectRepository,
     private readonly repository: DiscoverRepository,
     private readonly people: PeopleRepository,
+    private readonly safety: DiscoverSafetyService,
   ) {}
 
   private get db() {
@@ -78,6 +80,7 @@ export class CompareService {
       await this.subjects.findByHandle(handle),
       'summary',
     );
+    await this.safety.assertNotBlocked(viewerId, subjectRow.userId);
     const weeks = query.weeks ?? COMPARE_WEEKS_DEFAULT;
     const [me, them, viewerTopics, subjectPublic] = await Promise.all([
       this.sideForUser(viewerId, weeks),
