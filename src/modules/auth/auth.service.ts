@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, eq, desc } from 'drizzle-orm';
+import { and, eq, desc, isNull } from 'drizzle-orm';
 import { errors as joseErrors } from 'jose';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Environment } from '../../config/environment.js';
@@ -573,6 +573,14 @@ export class AuthService {
         .update(users)
         .set({ passwordHash: hash, updatedAt: now })
         .where(eq(users.id, user.id));
+      // A previously issued recovery link must not be able to undo a
+      // successful password change. Consume it in the same transaction.
+      await tx.update(passwordResetTokens)
+        .set({ consumedAt: now })
+        .where(and(
+          eq(passwordResetTokens.userId, user.id),
+          isNull(passwordResetTokens.consumedAt),
+        ));
       await this.revokeAllSessionsForUser(user.id, 'change-password', tx);
       return hash;
     });
