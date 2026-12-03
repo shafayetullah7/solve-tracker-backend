@@ -1952,7 +1952,7 @@ try {
         title: 'Rust foundations',
         blocks: [
           { type: 'text', payload: { body: 'Understand ownership.' } },
-          { type: 'code', payload: { language: 'rust', body: '# not a curriculum heading\\nfn main() {}' } },
+          { type: 'code', payload: { language: 'rust', body: '# not a curriculum heading\nfn main() {}' } },
         ],
       },
       {
