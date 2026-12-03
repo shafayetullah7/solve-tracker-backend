@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, notInArray } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service.js';
 import { userFollows } from '../../database/schema/index.js';
 
@@ -47,16 +47,20 @@ export class FollowsRepository {
     followerId: string,
     limit: number,
     offset: number,
+    excludedIds: string[] = [],
   ): Promise<{ ids: string[]; total: number }> {
+    const permitted = excludedIds.length
+      ? and(eq(userFollows.followerId, followerId), notInArray(userFollows.followeeId, excludedIds))
+      : eq(userFollows.followerId, followerId);
     const [{ total }] = await this.db
       .select({ total: count() })
       .from(userFollows)
-      .where(eq(userFollows.followerId, followerId));
+      .where(permitted);
 
     const rows = await this.db
       .select({ followeeId: userFollows.followeeId })
       .from(userFollows)
-      .where(eq(userFollows.followerId, followerId))
+      .where(permitted)
       .orderBy(desc(userFollows.createdAt))
       .limit(limit)
       .offset(offset);
