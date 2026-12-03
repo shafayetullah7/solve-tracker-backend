@@ -109,6 +109,49 @@ try {
     .get('/people/demo-summary')
     .set({ ...headers, Cookie: cookie })
     .expect(404);
+  for (const url of [
+    '/people/demo-summary/activity?weeks=4',
+    '/people/demo-summary/compare',
+  ]) {
+    await request(server).get(url).set({ ...headers, Cookie: cookie })
+      .expect(404);
+  }
+  // The public-web endpoint is intentionally controlled by opt-in visibility,
+  // not by a session-specific block. It remains public for anonymous visitors.
+  await request(server).get('/public/people/demo-summary').expect(200);
+
+  const topicBoard = await request(server)
+    .get('/people/demo-topics/topics')
+    .set({ ...headers, Cookie: cookie }).expect(200);
+  const publicTopicId = topicBoard.body.items.find(item => item.isPublic)?.id;
+  assert.ok(publicTopicId, 'seed must expose a shareable topic for block tests');
+  await request(server)
+    .put('/people/demo-topics/block')
+    .set({ ...headers, Cookie: cookie }).expect(204);
+  const blockedReads = [
+    '/people/demo-topics',
+    '/people/demo-topics/activity?weeks=4',
+    '/people/demo-topics/topics',
+    `/people/demo-topics/topics/${publicTopicId}`,
+    `/people/demo-topics/topics/${publicTopicId}/problems?page=1&pageSize=10`,
+    '/people/demo-topics/compare',
+  ];
+  for (const url of blockedReads) {
+    const response = await request(server).get(url)
+      .set({ ...headers, Cookie: cookie }).expect(404);
+    check(response.body.code === 'PROFILE_NOT_FOUND',
+      `Blocked direct discovery route hides the subject: ${url}`);
+  }
+  await request(server)
+    .post(`/people/demo-topics/topics/${publicTopicId}/copy`)
+    .set({ ...headers, Cookie: cookie }).expect(404);
+  // Unblocking restores the route without changing owner sharing preferences.
+  await request(server)
+    .delete('/people/demo-topics/block')
+    .set({ ...headers, Cookie: cookie }).expect(204);
+  await request(server).get('/people/demo-topics/topics')
+    .set({ ...headers, Cookie: cookie }).expect(200);
+
 
   const search = await request(server)
     .get('/discover/search?q=demo-summary&limit=10')
