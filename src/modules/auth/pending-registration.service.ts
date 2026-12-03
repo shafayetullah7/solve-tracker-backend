@@ -61,7 +61,7 @@ export class PendingRegistrationService {
   }
 
   async resend(registrationId: string, initiator: string): Promise<void> {
-    const next = await this.database.db.transaction(async (tx) => {
+    await this.database.db.transaction(async (tx) => {
       const [p] = await tx.select().from(pendingRegistrations)
         .where(eq(pendingRegistrations.id, registrationId)).for('update');
       if (!p || !sameDigest(p.initiatorDigest, digest(initiator)) ||
@@ -70,18 +70,20 @@ export class PendingRegistrationService {
         throw authError(429, 'RATE_LIMITED', 'Please wait before requesting another email.');
       if (p.sendCount >= 5) throw authError(429, 'RATE_LIMITED', 'Verification limit reached.');
       const challenge = token(), now = new Date();
+      // Retain the previous valid proof when the mail provider rejects a resend.
+      // Hold the row lock while delivering; a failed send rolls back the rotation.
+      // This bounds concurrency and prevents a failed resend from stranding the user.
+      try {
+        await this.emails.sendVerification(p.email, registrationId, challenge, 'registration');
+      } catch {
+        throw new ServiceUnavailableException('Verification email could not be sent. Try again later.');
+      }
       await tx.update(pendingRegistrations).set({
         challengeDigest: digest(challenge),
         challengeExpiresAt: new Date(Math.min(p.expiresAt.getTime(), now.getTime() + VERIFY_MS)),
         sentAt: now, sendCount: p.sendCount + 1,
       }).where(eq(pendingRegistrations.id, registrationId));
-      return { email: p.email, challenge };
     });
-    try {
-      await this.emails.sendVerification(next.email, registrationId, next.challenge, 'registration');
-    } catch {
-      throw new ServiceUnavailableException('Verification email could not be sent. Try again later.');
-    }
   }
 
   async activate(registrationId: string, verificationToken: string, initiator: string): Promise<void> {
