@@ -192,20 +192,14 @@ export class AuthService {
       }
       const existing = await this.repo.findUser(profile.email);
       if (existing) {
-        await this.identities.upsertByProviderSubject({
-          userId: existing.id,
-          provider: AUTH_PROVIDER_GOOGLE,
-          providerSubject: profile.subject,
-          providerEmail: profile.email,
-        });
-        const session = await this.establishOAuthSession(
-          existing.id,
-          previousRefresh,
+        // A verified Google email does not establish ownership of an existing
+        // local password account. Never merge identities during sign-in:
+        // an attacker may have pre-registered another person's email.
+        // Linking is a separate, authenticated, user-initiated flow.
+        throw new GoogleOAuthError(
+          GoogleOAuthErrorCodes.OAUTH_ACCOUNT_CONFLICT,
+          'An account already exists for this email. Sign in with your password and explicitly connect Google from your profile.',
         );
-        this.logger.log(
-          `Google OAuth sign_in userId=${existing.id} provider=google outcome=link`,
-        );
-        return session;
       }
       const user = await this.createUserAccount({
         name: this.googleDisplayName(profile),
