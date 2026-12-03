@@ -66,7 +66,8 @@ export class CompareService {
   private async peerUserIds(viewerId: string): Promise<string[]> {
     const viewer = await this.repository.loadPersonSnapshot(viewerId);
     if (!viewer) return [];
-    const candidates = await this.repository.loadEligibleCandidates(viewerId);
+    const blockedIds = await this.safety.listBlockedIds(viewerId);
+    const candidates = await this.repository.loadEligibleCandidates(viewerId, blockedIds);
     const scored = buildRailByKind('peers', viewer, candidates);
     return scored.slice(0, PEER_COMPARE_POOL).map((s) => s.person.userId);
   }
