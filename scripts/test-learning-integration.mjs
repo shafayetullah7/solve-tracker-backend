@@ -2011,6 +2011,77 @@ try {
     'JSON import retains nested lesson content',
   );
 
+  // Concurrent attempts against one preview must claim it at most once.
+  // Exercise the service directly to avoid the unrelated HTTP hourly throttle.
+  const concurrentTitle = `Concurrent import ${randomUUID()}`;
+  const concurrentPreview = await portabilityService.previewImport(invalidPreviewOwner, {
+    format: 'json',
+    content: JSON.stringify({
+      ...portableGraph([portableStep('concurrent-root')]),
+      title: concurrentTitle,
+    }),
+  });
+  const concurrentCommits = await Promise.allSettled([
+    portabilityService.commitImport(invalidPreviewOwner, concurrentPreview.importId, {
+      operationId: randomUUID(),
+    }),
+    portabilityService.commitImport(invalidPreviewOwner, concurrentPreview.importId, {
+      operationId: randomUUID(),
+    }),
+  ]);
+  const concurrentSuccesses = concurrentCommits.filter((result) => result.status === 'fulfilled');
+  const concurrentFailures = concurrentCommits.filter((result) => result.status === 'rejected');
+  check(concurrentSuccesses.length === 1 && concurrentFailures.length === 1,
+    'Concurrent commits of one preview produce exactly one successful import');
+  const concurrentFailure = concurrentFailures[0]?.reason;
+  check(
+    concurrentFailure?.getStatus?.() === 404 &&
+      concurrentFailure?.getResponse?.()?.code === 'NOT_FOUND',
+    'Concurrent loser cannot reuse consumed preview',
+  );
+
+  // A late mutation failure occurs after the guide insert, but must roll
+  // back the created guide and leave the preview available to its owner.
+  const rollbackTitle = `Rolled back import ${randomUUID()}`;
+  const rollbackPreview = await portabilityService.previewImport(invalidPreviewOwner, {
+    format: 'json',
+    content: JSON.stringify({
+      ...portableGraph([{
+        ...portableStep('rollback-root'),
+        blocks: [{ type: 'problem', payload: { url: 'javascript:alert(1)' } }],
+      }]),
+      title: rollbackTitle,
+    }),
+  });
+  const { learningGuides, learningImportPreviews } = await import('../dist/database/schema/index.js');
+  const { and, eq } = await import('drizzle-orm');
+  const regressionDb = drizzle({ client: pool });
+  let rollbackFailed = false;
+  try {
+    await portabilityService.commitImport(invalidPreviewOwner, rollbackPreview.importId, {
+      operationId: randomUUID(),
+    });
+  } catch (error) {
+    rollbackFailed = error?.getStatus?.() !== 404;
+  }
+  check(rollbackFailed, 'Invalid problem URL rejects import during mutation');
+  const partialGuides = await regressionDb.select({ id: learningGuides.id })
+    .from(learningGuides)
+    .where(and(eq(learningGuides.ownerId, invalidPreviewOwner), eq(learningGuides.title, rollbackTitle)));
+  check(partialGuides.length === 0, 'Failed import rolls back the newly inserted guide');
+  const preservedPreviews = await regressionDb.select({ id: learningImportPreviews.id })
+    .from(learningImportPreviews)
+    .where(and(
+      eq(learningImportPreviews.ownerId, invalidPreviewOwner),
+      eq(learningImportPreviews.id, rollbackPreview.importId),
+    ));
+  check(preservedPreviews.length === 1, 'Failed import preserves the unconsumed preview');
+  const completedConcurrentGuides = await regressionDb.select({ id: learningGuides.id })
+    .from(learningGuides)
+    .where(and(eq(learningGuides.ownerId, invalidPreviewOwner), eq(learningGuides.title, concurrentTitle)));
+  check(completedConcurrentGuides.length === 1,
+    'Concurrent import attempts persist exactly one guide');
+
   const calloutSource = {
     tone: 'warning',
     title: 'Rust ownership reminder',
