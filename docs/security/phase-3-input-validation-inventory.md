@@ -23,10 +23,27 @@ A portable JSON import could supply a link block with `javascript:`, `data:`, or
 
 **Tests:** `learning-block-payload.spec.ts` and `learning-portable.schema.spec.ts` cover executable schemes, malformed URLs, credentials and valid HTTPS navigation. Build, lint and the existing backend PostgreSQL security CI remain the release gate.
 
+## Step 3.2 — SQL query construction review
+
+Reviewed the request-bearing repository paths for problems, topics, user profile, progress, learning guides and mutations, assessments and attempts, discovery/people/topic material, follows, media and authentication. Drizzle's `eq`, `inArray`, `ilike` and tagged `sql` templates keep user-controlled values bound rather than pasted into query strings.
+
+**Reviewed high-risk constructions:**
+- `ProblemsRepository.buildListWhere`: search text is escaped to a literal `ILIKE` contains pattern and passed as a bound parameter; owner predicate is mandatory. `listOrderBy` chooses only fixed columns and `asc/desc` variants. HTTP query schema uses a strict `sort`/ `order` enum.
+- `LearningGuidesRepository.listOwned`: `strpos(lower(column), ${search})` binds a user search string; owner constraint is always included. The `now() - interval '30 days'` fragments are SQL constants.
+- `LearningGuideMutationsRepository`: node reorder uses `sql.join` on typed, validated UUIDs and integer positions, interpolating as bound parameters rather than raw identifiers. It scopes updates to an owned guide.
+- `TopicMaterialRepository`: aggregate SQL fragments embed schema-column SQL objects and numeric server constants, not arbitrary request-supplied SQL.
+- `PeopleRepository` and `DiscoverRepository`: filters are assembled with Drizzle expressions and bounded public visibility conditions.
+
+**Regression added:**
+- PostgreSQL HTTP test with SQL-looking search strings (`' OR 1=1 --`, destructive and UNION syntax) confirms results do not widen or escape owner scope; ordinary literal searches still work.
+- Strict query-schema unit tests reject malicious `sort` and `order` strings and bound search length while allowing the search value to remain literal text.
+
+**Finding:** No exploitable SQL injection was confirmed in the reviewed request-facing query paths. Therefore no query rewriting or new SQL abstraction was justified. This is a **code-review and regression conclusion, not a guarantee** for every script, migration, external integration or future change. The platform-seeding SQL in `scripts/test-problems-integration.mjs` uses trusted internal catalog data, not HTTP input, and is outside these request-path tests.
+
 ## Phase 3 stages
 
 - **3.1 Input boundary inventory and link URL hardening:** underway, first fix committed
-- **3.2 Database query audit:** inspect raw SQL, dynamic sorting and untrusted interpolations; fix confirmed injection paths only
+- **3.2 Database query audit:** initial source review and regression tests completed; further edge cases can be checked during final sign-off
 - **3.3 Rich content safety:** audit frontend Markdown, math, diagrams and code renderers, sanitization, safe anchors and dangerous HTML/DOM APIs
 - **3.4 Import and parsing resilience:** malformed JSON/Markdown, recursion, limits, partial writes and exception handling
 - **3.5 Media and server-side outbound requests:** upload size/type/dimension checks, Cloudinary and SSRF analysis
