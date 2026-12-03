@@ -172,18 +172,41 @@ try {
     .send({ organization: 'Acme', role: 'Engineer', period: '2025' })
     .expect(200);
 
+  const crossWorkUpdate = await request(server)
+    .patch(`/users/me/work-entries/${workId}`)
+    .set(headers).set('Cookie', other.cookie)
+    .send({ organization: 'Intruder', role: 'Owner' });
+  check(crossWorkUpdate.status === 404,
+    'A second user cannot update someone else’s work entry');
+  const crossWorkDelete = await request(server)
+    .delete(`/users/me/work-entries/${workId}`)
+    .set(headers).set('Cookie', other.cookie);
+  check(crossWorkDelete.status === 404,
+    'A second user cannot delete someone else’s work entry');
+
   await request(server)
     .delete(`/users/me/work-entries/${workId}`)
     .set(headers)
     .set('Cookie', user.cookie)
     .expect(204);
 
-  await request(server)
+  const education = await request(server)
     .post('/users/me/education-entries')
     .set(headers)
     .set('Cookie', user.cookie)
     .send({ institution: 'State U', program: 'CS' })
     .expect(201);
+  const foreignEducationUpdate = await request(server)
+    .patch(`/users/me/education-entries/${education.body.id}`)
+    .set(headers).set('Cookie', other.cookie)
+    .send({ institution: 'Intruder U', program: 'Wrong' });
+  check(foreignEducationUpdate.status === 404,
+    'Second user cannot update owner education entry');
+  const foreignEducationDelete = await request(server)
+    .delete(`/users/me/education-entries/${education.body.id}`)
+    .set(headers).set('Cookie', other.cookie);
+  check(foreignEducationDelete.status === 404,
+    'Second user cannot delete owner education entry');
 
   await request(server)
     .post('/users/me/education-entries')
@@ -207,6 +230,17 @@ try {
     .attach('file', testPng, { filename: 'avatar.png', contentType: 'image/png' })
     .expect(201);
   check(typeof upload.body.id === 'string', 'Media upload returns id');
+
+  const crossMediaRead = await request(server)
+    .get(`/media/${upload.body.id}`)
+    .set(headers).set('Cookie', other.cookie);
+  check(crossMediaRead.status === 404, 'Second user cannot fetch owner media');
+  const crossAvatar = await request(server)
+    .patch('/users/me/profile')
+    .set(headers).set('Cookie', other.cookie)
+    .send({ avatarMediaId: upload.body.id });
+  check(crossAvatar.status === 404,
+    'Second user cannot adopt owner-uploaded media as an avatar');
 
   const withAvatar = await request(server)
     .patch('/users/me/profile')
