@@ -80,7 +80,7 @@ jobs:
       - name: Validate Drizzle migration history
         run: pnpm db:check
       - name: Verify security migration matches current Drizzle schema
-        if: github.ref_name == 'security/oauth-no-implicit-link'
+        if: startsWith(github.ref_name, 'security/')
         run: |
           pnpm db:generate
           test -z "$(git status --porcelain drizzle)"
@@ -98,6 +98,8 @@ jobs:
         run: node scripts/test-learning-privacy-integration.mjs
       - name: Verify cross-user profile entries and media boundaries
         run: node scripts/test-profile-integration.mjs
+      - name: Verify discovery visibility modes and public projections
+        run: node scripts/test-discover-people-integration.mjs
       - name: Verify public discovery visibility and block boundaries
         run: node scripts/test-discover-public-integration.mjs
       - name: Verify following isolation under blocked profiles
