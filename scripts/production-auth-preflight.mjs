@@ -61,7 +61,7 @@ export function validateAuthProductionEnvironment(env) {
   if (!env.RESEND_API_KEY?.startsWith('re_') || placeholder.test(env.RESEND_API_KEY || ''))
     fail('RESEND_API_KEY', 'must be a configured Resend API key');
   const sender = (env.RESEND_FROM || '').match(/(?:^|<)([^<>\s]+@[^<>\s]+)(?:>|$)/)?.[1];
-  if (!sender || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(sender) ||
+  if (!sender || /[\r\n]/.test(env.RESEND_FROM || '') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(sender) ||
       placeholder.test(sender))
     fail('RESEND_FROM', 'must be an address at your verified sender domain');
   if (origin && sender && sender.split('@')[1].toLowerCase() === origin.hostname.toLowerCase()) {
@@ -92,7 +92,7 @@ export async function inspectLegacyAccountCounts(databaseUrl) {
 }
 
 async function main() {
-  if (process.argv.some(arg => !['--db-report'].includes(arg)))
+  if (process.argv.slice(2).some(arg => arg !== '--db-report'))
     throw new Error('Only --db-report is supported');
   const issues = validateAuthProductionEnvironment(process.env);
   if (issues.length) {
