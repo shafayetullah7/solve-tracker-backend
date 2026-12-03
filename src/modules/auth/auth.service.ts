@@ -1,4 +1,4 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { and, eq, desc } from 'drizzle-orm';
 import { errors as joseErrors } from 'jose';
@@ -33,7 +33,6 @@ import type { Claims, Tokens } from './token.service.js';
 import { EmailService } from '../email/email.service.js';
 import { authError } from './auth.errors.js';
 import type {
-  RegisterInput,
   LoginInput,
   ResetInput,
   ChangePasswordInput,
@@ -97,6 +96,7 @@ export class AuthService {
     email: string;
     passwordHash: string | null;
     handle?: string;
+    emailVerifiedAt?: Date;
   }): Promise<User> {
     const maxAttempts = 8;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -113,6 +113,7 @@ export class AuthService {
           email: values.email,
           passwordHash: values.passwordHash,
           handle,
+          emailVerifiedAt: values.emailVerifiedAt,
         });
       } catch (error) {
         if (this.isEmailUniqueViolation(error)) throw error;
@@ -205,6 +206,7 @@ export class AuthService {
         name: this.googleDisplayName(profile),
         email: profile.email,
         passwordHash: null,
+        emailVerifiedAt: new Date(),
       });
       await this.identities.create({
         userId: user.id,
@@ -291,6 +293,7 @@ export class AuthService {
   async accountFlags(userId: string): Promise<{
     googleLinked: boolean;
     hasPassword: boolean;
+    emailVerified: boolean;
   }> {
     const user = await this.repo.findUserById(userId);
     if (!user)
@@ -302,28 +305,10 @@ export class AuthService {
     return {
       googleLinked: Boolean(google),
       hasPassword: user.passwordHash != null,
+      emailVerified: user.emailVerifiedAt != null,
     };
   }
 
-  async register(input: RegisterInput) {
-    try {
-      return {
-        user: safeUser(
-          await this.createUserAccount({
-            name: input.name,
-            email: input.email,
-            passwordHash: await this.passwords.hash(input.password),
-            handle: input.handle,
-          }),
-        ),
-      };
-    } catch (error) {
-      if (error instanceof HttpException) throw error;
-      if (this.isEmailUniqueViolation(error))
-        throw authError(409, 'EMAIL_IN_USE', 'Email is already registered.');
-      throw error;
-    }
-  }
   private async optional(
     raw: string | undefined,
     purpose: 'access' | 'refresh',

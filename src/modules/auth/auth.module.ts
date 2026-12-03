@@ -4,6 +4,7 @@ import { EmailModule } from '../email/email.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { PendingRegistrationService } from './pending-registration.service.js';
+import { ExistingEmailVerificationService } from './existing-email-verification.service.js';
 import { AuthRepository } from './auth.repository.js';
 import { AuthProviderIdentityRepository } from './google/auth-provider-identity.repository.js';
 import { GoogleJwksCache } from './google/google-jwks.cache.js';
@@ -21,6 +22,7 @@ import { GoogleRiscModule } from './risc/google-risc.module.js';
   providers: [
     AuthService,
     PendingRegistrationService,
+    ExistingEmailVerificationService,
     AuthRepository,
     AuthProviderIdentityRepository,
     GoogleJwksCache,

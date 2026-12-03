@@ -55,6 +55,7 @@ export const setPasswordSchema = z.strictObject({
 export const accountFlagsSchema = z.strictObject({
   googleLinked: z.boolean(),
   hasPassword: z.boolean(),
+  emailVerified: z.boolean(),
 });
 export const userSchema = z.strictObject({
   id: z.uuid(),

@@ -17,6 +17,7 @@ import type { Request, Response } from 'express';
 import type { Environment } from '../../config/environment.js';
 import { AuthService } from './auth.service.js';
 import { PendingRegistrationService, registrationCookieName } from './pending-registration.service.js';
+import { ExistingEmailVerificationService, legacyCookieName } from './existing-email-verification.service.js';
 import { randomUUID } from 'node:crypto';
 import { parseCookie, stringifySetCookie } from 'cookie';
 import { z } from 'zod';
@@ -68,6 +69,7 @@ export class AuthController {
     private readonly oauthState: OAuthStateService,
     private readonly config: ConfigService<Environment, true>,
     private readonly pending: PendingRegistrationService,
+    private readonly existingEmail: ExistingEmailVerificationService,
   ) {}
 
   private frontendOrigin(): string {
@@ -141,6 +143,42 @@ export class AuthController {
     await this.pending.resend(body.registrationId,
       this.pendingCookie(req, body.registrationId));
   }
+  @Post('request-email-verification')
+  @UseGuards(AccessGuard)
+  @HttpCode(204)
+  @ApiResponse({ status: 204, description: 'Email ownership proof sent if needed' })
+  async requestExistingEmail(@Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response) {
+    const challenge = await this.existingEmail.request(req.auth.user.id, req.auth.sessionId);
+    if (!challenge) return;
+    res.setHeader('Set-Cookie', stringifySetCookie({
+      name: legacyCookieName(this.config.getOrThrow('AUTH_COOKIE_SECURE', { infer: true })),
+      value: `${challenge.id}.${challenge.initiator}`,
+      httpOnly: true, secure: this.config.getOrThrow('AUTH_COOKIE_SECURE', { infer: true }),
+      sameSite: 'lax', path: '/', maxAge: 15 * 60,
+    }));
+  }
+
+  @Post('verify-existing-email')
+  @UseGuards(AccessGuard)
+  @HttpCode(204)
+  @ApiResponse({ status: 204, description: 'Existing account email verified' })
+  async verifyExistingEmail(
+    @Body({ schema: z.strictObject({
+      registrationId: z.uuid(), token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    }) }) body: { registrationId: string; token: string },
+    @Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
+    const secure = this.config.getOrThrow('AUTH_COOKIE_SECURE', { infer: true });
+    const name = legacyCookieName(secure);
+    const value = parseCookie(req.headers.cookie ?? '')[name] ?? '';
+    const prefix = `${body.registrationId}.`;
+    await this.existingEmail.complete(req.auth.user.id, req.auth.sessionId,
+      body.registrationId, body.token, value.startsWith(prefix) ? value.slice(prefix.length) : '');
+    res.setHeader('Set-Cookie', stringifySetCookie({
+      name, value: '', path: '/', httpOnly: true, secure, sameSite: 'lax', maxAge: 0,
+    }));
+  }
+
   @Post('login')
   @HttpCode(200)
   @ApiResponse({ status: 200, standardSchema: userResponseSchema })
