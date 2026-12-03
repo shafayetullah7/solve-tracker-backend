@@ -249,6 +249,7 @@ try {
     'New password works',
   );
   const b = await signup();
+  const unaffectedSession = await auth.login({ email: b.email, password });
   await auth.forgot(b.email);
   const expiredToken = sent.at(-1).token;
   await pool.query(
@@ -260,6 +261,14 @@ try {
     (e) => e.getStatus() === 400,
   );
   count++;
+  check(
+    (await auth.authenticate(unaffectedSession.tokens.access)).user.id === b.user.id,
+    'Rejected expired password reset leaves existing sessions active',
+  );
+  check(
+    (await auth.refresh(unaffectedSession.tokens.refresh)).user.id === b.user.id,
+    'Rejected expired reset does not invalidate refresh credentials',
+  );
   const c = await signup();
   await auth.forgot(c.email);
   const resetC = sent.at(-1).token;
