@@ -79,18 +79,6 @@ export class AuthService {
     return cause?.code === '23505';
   }
 
-  private isEmailUniqueViolation(error: unknown): boolean {
-    const cause =
-      (error as { cause?: { code?: string; constraint?: string } })?.cause ??
-      (error as { code?: string; constraint?: string });
-    return (
-      cause?.code === '23505' &&
-      ['users_email_key', 'users_email_unique'].includes(
-        cause.constraint ?? '',
-      )
-    );
-  }
-
   private async createUserAccount(values: {
     name: string;
     email: string;

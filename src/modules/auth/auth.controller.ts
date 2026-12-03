@@ -18,7 +18,6 @@ import type { Environment } from '../../config/environment.js';
 import { AuthService } from './auth.service.js';
 import { PendingRegistrationService, registrationCookieName } from './pending-registration.service.js';
 import { ExistingEmailVerificationService, legacyCookieName } from './existing-email-verification.service.js';
-import { randomUUID } from 'node:crypto';
 import { parseCookie, stringifySetCookie } from 'cookie';
 import { z } from 'zod';
 import { AuthCookies } from './auth.cookies.js';
@@ -105,7 +104,7 @@ export class AuthController {
   }
 
   @Post('register')
-  @ApiResponse({ status: 202, description: 'Verification initiated' })
+  @ApiResponse({ status: 202, standardSchema: z.strictObject({ registrationId: z.uuid() }) })
   @HttpCode(202)
   async register(@Body({ schema: registerSchema }) input: RegisterInput,
     @Res({ passthrough: true }) res: Response) {

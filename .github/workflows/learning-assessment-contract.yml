@@ -2,7 +2,7 @@ name: Learning experience backend QA
 
 on:
   push:
-    branches: [feature/learning-experience]
+    branches: [feature/learning-experience, security/oauth-no-implicit-link]
   workflow_dispatch:
 
 permissions:

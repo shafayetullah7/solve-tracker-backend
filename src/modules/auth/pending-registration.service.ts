@@ -1,11 +1,9 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { and, eq, gt } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { Environment } from '../../config/environment.js';
 import { DatabaseService } from '../../database/database.service.js';
 import { pendingRegistrations, users } from '../../database/schema/index.js';
-import { generateRandomSystemHandle, systemHandleFromUserId } from '../../common/schemas/user-handle-assign.js';
+import { systemHandleFromUserId } from '../../common/schemas/user-handle-assign.js';
 import type { RegisterInput } from './schemas/auth.schema.js';
 import { AuthLimiter } from './auth-security.guard.js';
 import { PasswordService } from './password.service.js';
@@ -21,7 +19,6 @@ export const registrationCookieName = (secure: boolean) => secure
   ? '__Host-pending-registration' : 'practice_pending_registration';
 
 export type PendingStart = { registrationId: string; initiator: string };
-export class InvalidVerificationError extends Error {}
 
 @Injectable()
 export class PendingRegistrationService {
@@ -30,7 +27,6 @@ export class PendingRegistrationService {
     private readonly passwords: PasswordService,
     private readonly emails: EmailService,
     private readonly limiter: AuthLimiter,
-    private readonly config: ConfigService<Environment, true>,
   ) {}
 
   private reject(): never {
@@ -111,7 +107,6 @@ export class PendingRegistrationService {
         await tx.delete(pendingRegistrations).where(eq(pendingRegistrations.email, p.email));
       });
     } catch (error) {
-      if (error instanceof InvalidVerificationError) this.reject();
       const cause = (error as { cause?: { code?: string }; code?: string }).cause ??
         (error as { code?: string });
       if (cause?.code === '23505') this.reject();

@@ -1,10 +1,8 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseService } from '../../database/database.service.js';
 import { emailVerificationChallenges, users } from '../../database/schema/index.js';
-import type { Environment } from '../../config/environment.js';
 import { AuthRepository } from './auth.repository.js';
 import { AuthLimiter } from './auth-security.guard.js';
 import { EmailService } from '../email/email.service.js';
@@ -22,7 +20,6 @@ export class ExistingEmailVerificationService {
     private readonly repo: AuthRepository,
     private readonly emails: EmailService,
     private readonly limiter: AuthLimiter,
-    private readonly config: ConfigService<Environment, true>,
   ) {}
 
   private invalid(): never {
