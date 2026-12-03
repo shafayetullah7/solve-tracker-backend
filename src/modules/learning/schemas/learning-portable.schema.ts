@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { learningExternalLinkUrlSchema } from '../learning-external-url.js';
 import {
   WRITABLE_LEARNING_IMPORT_SOURCE_KINDS,
   learningImportSourceKind,
@@ -50,7 +51,7 @@ const portableBlockSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({
     type: z.literal(learningBlockType.Link),
-    payload: z.strictObject({ url: z.string().max(2048), label: z.string().max(500) }),
+    payload: z.strictObject({ url: learningExternalLinkUrlSchema, label: z.string().max(500) }),
   }),
   z.strictObject({
     type: z.literal(learningBlockType.Problem),
