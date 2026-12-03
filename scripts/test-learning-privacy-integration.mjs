@@ -419,8 +419,8 @@ try {
     .delete(`/learning/guides/${guideId}/nodes/${nodeId}/notes`)
     .set(headers).set('Cookie', viewer.cookie)
     .send({ expectedRevision: '1' });
-  check([400, 404].includes(crossNoteMutation.status),
-    'Cross-user note deletion cannot succeed (including rejected malformed revision)');
+  check(crossNoteMutation.status === 404,
+    'Cross-user note deletion is denied by ownership check');
   // Repeat a private owner read after attack attempts; no adverse mutation.
   const intact = await request(server)
     .get(`/learning/guides/${guideId}`)
