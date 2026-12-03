@@ -63,12 +63,12 @@ describe('portable curriculum structure validation', () => {
       const node = { ...step('root'), blocks: [
         { type: 'link', payload: { url, label: 'External link' } },
       ] };
-      expect(portableGuideSchema.safeParse(guide([node])).success).toBe(false);
+      expect(portableGuideSchema.safeParse({ ...guide([step('root')]), nodes: [node] }).success).toBe(false);
     }
     const node = { ...step('root'), blocks: [
       { type: 'link', payload: { url: 'https://example.com/reference', label: 'External link' } },
     ] };
-    expect(portableGuideSchema.safeParse(guide([node])).success).toBe(true);
+    expect(portableGuideSchema.safeParse({ ...guide([step('root')]), nodes: [node] }).success).toBe(true);
   });
 
   it('validates a deeply nested acyclic guide without recursion', () => {
