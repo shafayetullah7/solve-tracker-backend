@@ -200,17 +200,25 @@ export class LearningPortabilityService {
 
   async commitImport(ownerId: string, importId: string, raw: unknown) {
     const input = importCommitSchema.parse(raw);
-    const [preview] = await this.database.db.select().from(learningImportPreviews)
-      .where(and(
+    return this.database.db.transaction(async (tx) => {
+      // Serialize claims on the SAME preview, even with different operation IDs.
+      // Do not consume the preview until the guide mutation succeeds.
+      const [preview] = await tx.select().from(learningImportPreviews)
+        .where(and(
+          eq(learningImportPreviews.id, importId),
+          eq(learningImportPreviews.ownerId, ownerId),
+          gt(learningImportPreviews.expiresAt, new Date()),
+        )).for('update');
+      if (!preview) throw learningError(404, 'NOT_FOUND', 'Import preview was not found or expired.');
+      const guide = portableGuideSchema.parse(preview.normalizedPayload);
+      const receipt = await this.mutations.importPortableGuide(ownerId, input.operationId, guide);
+      // Remove only the claimed owner's preview. A failed mutation rolls back this transaction.
+      await tx.delete(learningImportPreviews).where(and(
         eq(learningImportPreviews.id, importId),
         eq(learningImportPreviews.ownerId, ownerId),
-        gt(learningImportPreviews.expiresAt, new Date()),
       ));
-    if (!preview) throw learningError(404, 'NOT_FOUND', 'Import preview was not found or expired.');
-    const guide = portableGuideSchema.parse(preview.normalizedPayload);
-    const receipt = await this.mutations.importPortableGuide(ownerId, input.operationId, guide);
-    await this.database.db.delete(learningImportPreviews).where(eq(learningImportPreviews.id, importId));
-    return receipt;
+      return receipt;
+    });
   }
 
   async copyGuide(ownerId: string, guideId: string, operationId: string) {
