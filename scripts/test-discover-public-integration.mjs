@@ -94,6 +94,37 @@ try {
   check(!body.includes('viewerFollows'), 'no viewerFollows');
   check(!body.toLowerCase().includes('discover.test'), 'no email in public payload');
 
+  // Anonymous sharing is independent of the authenticated viewer's block list.
+  await request(server).get('/public/people/demo-topics/topics').expect(404);
+  await db.update(users).set({ publicWeb: true })
+    .where(eq(users.handle, 'demo-topics'));
+  const anonymousTopics = await request(server)
+    .get('/public/people/demo-topics/topics').expect(200);
+  check(anonymousTopics.body.items.every(item => item.isPublic && item.id),
+    'Anonymous topic board contains only explicitly shared topics');
+  check(!anonymousTopics.body.items.some(item => item.name === 'Strings'),
+    'Private topic name is absent from anonymous topic board');
+  const privateTopicRow = await pool.query(
+    "SELECT id FROM topics WHERE user_id = (SELECT id FROM users WHERE handle = 'demo-topics') AND is_public = false LIMIT 1"
+  );
+  const privateTopicId = privateTopicRow.rows[0]?.id;
+  assert.ok(privateTopicId, 'Seed contains a private topic to probe by real identifier');
+  await request(server)
+    .get(`/public/people/demo-topics/topics/${privateTopicId}`).expect(404);
+  await request(server)
+    .get(`/public/people/demo-topics/topics/${privateTopicId}/problems`).expect(404);
+  // Even an is_public topic disappears when the owner downgrades to summary.
+  const sharedTopicId = anonymousTopics.body.items[0]?.id;
+  assert.ok(sharedTopicId);
+  await db.update(users).set({ practiceVisibility: 'summary' })
+    .where(eq(users.handle, 'demo-topics'));
+  await request(server).get('/public/people/demo-topics/topics').expect(404);
+  await request(server)
+    .get(`/public/people/demo-topics/topics/${sharedTopicId}`).expect(404);
+  await db.update(users).set({ practiceVisibility: 'topics' })
+    .where(eq(users.handle, 'demo-topics'));
+
+
   const cookie = await login(
     server,
     'demo-viewer@discover.test',
