@@ -517,7 +517,7 @@ try {
     .get('/learning/guides').set(headers).set('Cookie', owner.cookie).expect(200);
   const preview = await request(server)
     .post('/learning/imports/preview').set(headers).set('Cookie', owner.cookie)
-    .send({ format: 'markdown', content: '# Race-proof guide\\nA single portable guide.' })
+    .send({ format: 'markdown', content: '# Race-proof guide\nA single portable guide.' })
     .expect(201);
   await request(server)
     .post(`/learning/imports/${preview.body.importId}/commit`)
