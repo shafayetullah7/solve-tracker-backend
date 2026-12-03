@@ -17,6 +17,7 @@ import { LearningGuidesRepository } from './learning-guides.repository.js';
 import { learningError } from './learning.errors.js';
 import { buildHierarchy } from './learning-hierarchy.js';
 import { portableToMarkdown } from './learning-markdown-outline.js';
+import { assertPortableJsonBudget } from './learning-json-resource-budget.js';
 import {
   importCommitSchema,
   importPreviewSchema,
@@ -154,7 +155,9 @@ export class LearningPortabilityService {
     const hash = createHash('sha256').update(input.content).digest('hex');
     let normalized: PortableGuide;
     try {
-      normalized = portableGuideSchema.parse(JSON.parse(input.content));
+      const document: unknown = JSON.parse(input.content);
+      assertPortableJsonBudget(document);
+      normalized = portableGuideSchema.parse(document);
     } catch {
       throw learningError(400, 'VALIDATION_ERROR', 'Invalid portable JSON.');
     }
