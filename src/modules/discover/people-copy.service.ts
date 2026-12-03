@@ -8,6 +8,7 @@ import { DiscoverCountersService } from './discover-counters.service.js';
 import { profileNotFound } from './discover.errors.js';
 import { DiscoverSubjectRepository } from './discover-subject.repository.js';
 import { PeopleRepository } from './people.repository.js';
+import { DiscoverSafetyService } from '../discover-safety/discover-safety.service.js';
 @Injectable()
 export class PeopleCopyService {
   constructor(
@@ -17,6 +18,7 @@ export class PeopleCopyService {
     private readonly problems: ProblemsRepository,
     private readonly topics: TopicsRepository,
     private readonly counters: DiscoverCountersService,
+    private readonly safety: DiscoverSafetyService,
   ) {}
 
   private get db() {
@@ -30,6 +32,7 @@ export class PeopleCopyService {
   ): Promise<{ topicId: string; topicName: string; added: number; linked: number }> {
     const subject = await this.subjects.findByHandle(handle);
     if (!subject || subject.visibility !== 'topics') throw profileNotFound();
+    await this.safety.assertNotBlocked(viewerId, subject.userId);
 
     const source = await this.people.findPublicTopic(subject.userId, sourceTopicId);
     if (!source) throw profileNotFound();
