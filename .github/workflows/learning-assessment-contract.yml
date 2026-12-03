@@ -2,7 +2,7 @@ name: Learning experience backend QA
 
 on:
   push:
-    branches: [feature/learning-experience, security/oauth-no-implicit-link, security/phase-1-production-readiness, security/phase-2-access-control, security/phase-3-input-validation, security/phase-4-session-hardening]
+    branches: [feature/learning-experience, security/oauth-no-implicit-link, security/phase-1-production-readiness, security/phase-2-access-control, security/phase-3-input-validation, security/phase-4-session-hardening, security/phase-5-resource-limits]
   workflow_dispatch:
 
 permissions:
