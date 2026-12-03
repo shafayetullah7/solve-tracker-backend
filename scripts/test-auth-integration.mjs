@@ -25,6 +25,7 @@ Object.assign(process.env, authTestEnvironment, {
 const pool = new pg.Pool({ connectionString: target });
 const { AppModule } = await import('../dist/app.module.js');
 const { AuthService } = await import('../dist/modules/auth/auth.service.js');
+const { PendingRegistrationService } = await import('../dist/modules/auth/pending-registration.service.js');
 const { PasswordService } =
   await import('../dist/modules/auth/password.service.js');
 const { TokenService, digest } =
@@ -33,10 +34,15 @@ const { EmailService } = await import('../dist/modules/email/email.service.js');
 const { configureApp, createApiDocument } =
   await import('../dist/configure-app.js');
 const sent = [];
+const ownershipMail = new Map();
 let failEmail = false;
 const email = {
   sendReset: async (to, token) => {
     if (!failEmail) sent.push({ to, token });
+  },
+  sendVerification: async (to, registrationId, token) => {
+    if (failEmail) throw new Error('mock delivery unavailable');
+    ownershipMail.set(registrationId, { to, token });
   },
 };
 const module = await Test.createTestingModule({ imports: [AppModule] })
@@ -56,14 +62,23 @@ try {
   await migrate(drizzle({ client: pool }), { migrationsFolder: './drizzle' });
   await app.init();
   const auth = app.get(AuthService),
+    pending = app.get(PendingRegistrationService),
     passwords = app.get(PasswordService),
     tokens = app.get(TokenService);
   const password = 'a long testing passphrase 🌱';
+  async function verifiedSignup(input) {
+    const start = await pending.start(input);
+    const delivered = ownershipMail.get(start.registrationId);
+    if (!delivered) throw new Error('No email proof for pending registration');
+    await pending.activate(start.registrationId, delivered.token, start.initiator);
+    const user = (await pool.query('SELECT id, email, handle FROM users WHERE email=$1', [input.email])).rows[0];
+    if (!user) throw new Error('Activation failed to create user');
+    return { user, email: input.email };
+  }
   async function signup() {
     const email = `phase3-${randomUUID()}@example.test`;
     emails.push(email);
-    const result = await auth.register({ name: 'Test User', email, password });
-    return { ...result, email };
+    return verifiedSignup({ name: 'Test User', email, password });
   }
   const a = await signup();
   check(
@@ -72,7 +87,7 @@ try {
   );
   const handleEmail = `handle-${randomUUID()}@example.test`;
   emails.push(handleEmail);
-  const withHandle = await auth.register({
+  const withHandle = await verifiedSignup({
     name: 'Handle User',
     email: handleEmail,
     password,
@@ -82,15 +97,8 @@ try {
   const dupHandleEmail = `handle-dup-${randomUUID()}@example.test`;
   emails.push(dupHandleEmail);
   await assert.rejects(
-    auth.register({
-      name: 'Dup',
-      email: dupHandleEmail,
-      password,
-      handle: 'Unique_Tester',
-    }),
-    (e) =>
-      e.getStatus() === 409 &&
-      e.getResponse().code === 'HANDLE_IN_USE',
+    verifiedSignup({ name: 'Dup', email: dupHandleEmail, password, handle: 'Unique_Tester' }),
+    (e) => e.getStatus() === 400 && e.getResponse().code === 'VERIFICATION_INVALID',
   );
   count++;
   const stored = (
@@ -101,16 +109,15 @@ try {
       (await passwords.verify(password, stored)),
     'Argon2id hashing',
   );
-  await assert.rejects(
-    auth.register({ name: 'Duplicate', email: a.email, password }),
-    (e) => e.getStatus() === 409,
-  );
-  count++;
+  const duplicate = await pending.start({ name: 'Duplicate', email: a.email, password });
+  check(!ownershipMail.has(duplicate.registrationId), 'Existing address is not enrolled again');
   const fresh = `phase3-${randomUUID()}@example.test`;
   emails.push(fresh);
+  const firstPending = await pending.start({ name: 'A', email: fresh, password });
+  const secondPending = await pending.start({ name: 'B', email: fresh, password });
   const duplicates = await Promise.allSettled([
-    auth.register({ name: 'A', email: fresh, password }),
-    auth.register({ name: 'B', email: fresh, password }),
+    pending.activate(firstPending.registrationId, ownershipMail.get(firstPending.registrationId).token, firstPending.initiator),
+    pending.activate(secondPending.registrationId, ownershipMail.get(secondPending.registrationId).token, secondPending.initiator),
   ]);
   check(
     duplicates.filter((r) => r.status === 'fulfilled').length === 1,
