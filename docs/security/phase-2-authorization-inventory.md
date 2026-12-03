@@ -44,6 +44,22 @@ Status: **in progress**, isolated on `security/phase-2-access-control`, based on
 - **2.5 Remediation:** fix only reproducible service/repository enforcement gaps, add regression tests adjacent to the fault.
 - **2.6 CI and sign-off:** migrations, integration tests, lint, build, endpoint inventory and public exposure assertions pass; report any unverified environment/deployment cases.
 
+## Step 2.3 — Nested IDs, soft deletion and concurrent mutations
+
+**Code finding and remediation:** `LearningPortabilityService.commitImport` previously read an unconsumed owner-scoped preview, performed a separate guide import mutation, and then deleted the preview. Two simultaneous requests with *different operation IDs* could both read the same preview and create duplicate guides before either deleted the preview.
+
+The service now locks the owner-scoped preview row in a PostgreSQL transaction, executes the existing user-locked guide mutation, then consumes the preview within the same outer transaction. The losing request sees no preview and returns 404. If the mutation fails, the preview remains available because consumption is rolled back. This deliberately does not introduce a new generic locking framework.
+
+**Expanded PostgreSQL integration coverage:**
+- Reject a curriculum node belonging to one guide when used as a parent under another guide owned by the same user.
+- Reject node content and assessment/attempt identifiers transplanted between different guides.
+- Allow exactly one of two concurrent node writes at a single expected structure revision; verify no partial second node was committed.
+- Soft-delete a node, confirm normal content reads reject it, verify only its owner can view recovery metadata and restore it.
+- Reject a second user's attempt to commit an owned import preview.
+- Commit the same preview concurrently with two different operation IDs; exactly one import succeeds and exactly one new guide persists.
+
+**Gate:** `node scripts/test-learning-privacy-integration.mjs` in the full backend CI workflow, backed only by disposable PostgreSQL. This step is not signed off until the latest branch CI run succeeds.
+
 ## Test hygiene
 
 Run HTTP/PostgreSQL tests **only** against a dedicated database with `TEST_DATABASE_URL` ending in `_test`. Registration and email delivery use a controlled mock. Never test cross-user access using a real account without authorization.
