@@ -130,7 +130,6 @@ export class PeopleService {
       'publicTopic',
     );
     await this.safety.assertNotBlocked(viewerId, subject.userId);
-    await this.safety.assertNotBlocked(viewerId, subject.userId);
     const topic = await this.people.findPublicTopic(subject.userId, topicId);
     if (!topic) throw profileNotFound();
     const [histogramRows, copies30d, moreLists] = await Promise.all([
@@ -167,6 +166,7 @@ export class PeopleService {
       await this.resolveSubject(handle),
       'publicTopic',
     );
+    await this.safety.assertNotBlocked(viewerId, subject.userId);
     const topic = await this.people.findPublicTopic(subject.userId, topicId);
     if (!topic) throw profileNotFound();
 
