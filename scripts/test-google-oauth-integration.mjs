@@ -46,11 +46,15 @@ const mockProfile = {
   name: 'Http User',
 };
 
+let exchangedCodes = 0;
 const googleMock = {
   isEnabled: () => true,
   buildAuthorizationUrl: ({ state }) =>
     `https://accounts.google.com/o/oauth2/v2/auth?state=${state}`,
-  exchangeCodeForIdToken: async () => 'mock-id-token',
+  exchangeCodeForIdToken: async () => {
+    exchangedCodes++;
+    return 'mock-id-token';
+  },
   verifyIdToken: async () => mockProfile,
   clientId: () => process.env.GOOGLE_OAUTH_CLIENT_ID,
   scopes: () => 'openid email profile',
@@ -187,12 +191,15 @@ try {
   const alternate = await agent.post('/auth/login')
     .set(csrfHeaders).send({ email: pwEmail, password }).expect(200);
   const alternateCookie = alternate.headers['set-cookie'].map(c => c.split(';')[0]).join('; ');
+  const beforeWrongSession = exchangedCodes;
   const crossSession = await agent
     .get(`/auth/google/callback?code=abc&state=${linkState}`)
     .set('Cookie', `${alternateCookie}; ${GOOGLE_OAUTH_STATE_COOKIE}=${linkCookieValue}`)
     .expect(302);
   check(crossSession.headers.location?.includes('oauth_error=OAUTH_STATE_INVALID'),
     'same user under another session cannot complete Google link');
+  check(exchangedCodes === beforeWrongSession,
+    'wrong-session callback does not redeem the Google authorization code');
 
   const linkCallback = await agent
     .get(`/auth/google/callback?code=abc&state=${linkState}`)

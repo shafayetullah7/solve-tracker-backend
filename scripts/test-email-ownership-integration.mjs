@@ -81,6 +81,26 @@ try {
   await verify(pendingAgain).expect(400);
   await verify(pendingAgain, mail.get(pendingAgain.id).token).expect(204); track();
 
+  const preserveEmail = `preserve-${randomUUID()}@example.test`;
+  const service = app.get(PendingRegistrationService);
+  const preserve = await service.start({
+    name: 'Resend failure', email: preserveEmail, password,
+  });
+  const originalToken = mail.get(preserve.registrationId)?.token;
+  assert.ok(originalToken);
+  await pool.query(
+    "UPDATE pending_registrations SET sent_at = now() - interval '2 minutes' WHERE id = $1",
+    [preserve.registrationId],
+  );
+  failMail = true;
+  await assert.rejects(
+    service.resend(preserve.registrationId, preserve.initiator),
+    error => typeof error.getStatus === 'function' && error.getStatus() === 503,
+  );
+  failMail = false;
+  await service.activate(preserve.registrationId, originalToken, preserve.initiator);
+  track();
+
   const expired = await start(`expired-${randomUUID()}@example.test`);
   await pool.query("UPDATE pending_registrations SET challenge_expires_at = now() - interval '1 second' WHERE id = $1",
     [expired.id]);
