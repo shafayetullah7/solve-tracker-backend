@@ -13193,7 +13193,6 @@
                   "format": {
                     "type": "string",
                     "enum": [
-                      "markdown",
                       "json"
                     ]
                   },
