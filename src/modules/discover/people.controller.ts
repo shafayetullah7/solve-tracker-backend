@@ -122,16 +122,20 @@ export class PeopleController {
   @Get(':handle/activity')
   @ApiResponse({ status: 200, standardSchema: progressActivityResponseSchema })
   getActivity(
+    @Req() req: AuthenticatedRequest,
     @Param('handle') handle: string,
     @Query({ schema: activityQuerySchema }) query: ActivityQuery,
   ) {
-    return this.people.getActivity(handle, query.weeks);
+    return this.people.getActivity(handle, query.weeks, req.auth.user.id);
   }
 
   @Get(':handle/topics')
   @ApiResponse({ status: 200, standardSchema: peopleTopicsResponseSchema })
-  getTopics(@Param('handle') handle: string) {
-    return this.people.getTopics(handle);
+  getTopics(
+    @Req() req: AuthenticatedRequest,
+    @Param('handle') handle: string,
+  ) {
+    return this.people.getTopics(handle, req.auth.user.id);
   }
 
   @Get(':handle/topics/:topicId')
