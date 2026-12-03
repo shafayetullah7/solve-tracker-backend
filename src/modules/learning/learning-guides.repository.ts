@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, count, desc, eq, isNull, isNotNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, isNotNull, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service.js';
 import {
   learningGuides,
@@ -84,6 +84,51 @@ export class LearningGuidesRepository {
       .orderBy(desc(learningGuides.updatedAt), desc(learningGuides.id))
       .limit(query.pageSize).offset((query.page - 1) * query.pageSize);
     return { items, total: total?.total ?? 0 };
+  }
+
+  /**
+   * Batch reads are scoped to the already paginated, owner-owned guide IDs.
+   * Never retrieve node content or the complete tree's problem resolutions
+   * just to render library cards.
+   */
+  async listLibrarySummaryData(ownerId: string, guideIds: readonly string[]) {
+    if (!guideIds.length) return { nodes: [], enrollments: [], completed: [] };
+    const ids = [...guideIds];
+    const scope = and(
+      eq(learningGuides.ownerId, ownerId),
+      isNull(learningGuides.deletedAt),
+      inArray(learningGuides.id, ids),
+    );
+    const [nodes, enrollments, completed] = await Promise.all([
+      this.database.db.select({
+        guideId: learningNodes.guideId, id: learningNodes.id,
+        parentId: learningNodes.parentId, position: learningNodes.position,
+        title: learningNodes.title, required: learningNodes.required,
+        completionMode: learningNodes.completionMode,
+      }).from(learningNodes)
+        .innerJoin(learningGuides, eq(learningGuides.id, learningNodes.guideId))
+        .where(and(scope, isNull(learningNodes.deletedAt))),
+      this.database.db.select({
+        guideId: learningEnrollments.guideId,
+        id: learningEnrollments.id,
+        resumeNodeId: learningEnrollments.resumeNodeId,
+        lastActivityAt: learningEnrollments.lastActivityAt,
+      }).from(learningEnrollments)
+        .innerJoin(learningGuides, eq(learningGuides.id, learningEnrollments.guideId))
+        .where(and(scope, eq(learningEnrollments.learnerId, ownerId))),
+      this.database.db.select({
+        guideId: learningEnrollments.guideId,
+        nodeId: learningNodeProgress.nodeId,
+      }).from(learningNodeProgress)
+        .innerJoin(learningEnrollments, eq(learningEnrollments.id, learningNodeProgress.enrollmentId))
+        .innerJoin(learningGuides, eq(learningGuides.id, learningEnrollments.guideId))
+        .innerJoin(learningNodes, and(
+          eq(learningNodes.id, learningNodeProgress.nodeId),
+          eq(learningNodes.guideId, learningEnrollments.guideId),
+        ))
+        .where(and(scope, eq(learningEnrollments.learnerId, ownerId), isNull(learningNodes.deletedAt))),
+    ]);
+    return { nodes, enrollments, completed };
   }
 
   async findNodeBlocks(ownerId: string, guideId: string, nodeId: string) {
