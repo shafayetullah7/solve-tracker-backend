@@ -218,7 +218,7 @@ try {
     .set('Cookie', viewerCookie)
     .expect(200);
   assertNoForbiddenKeys(topicsRes.body, 'topics board');
-  const publicRow = topicsRes.body.items.find((r) => r.name === 'DP');
+  const publicRow = topicsRes.body.items.find((r) => r.name === 'Dynamic Programming');
   const privateRow = topicsRes.body.items.find((r) => r.name === 'Strings');
   check(publicRow?.isPublic === true && publicRow?.id, 'public topic has id');
   check(privateRow?.isPublic === false && !privateRow?.id, 'private topic hides id');
