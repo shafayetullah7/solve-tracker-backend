@@ -184,6 +184,16 @@ try {
     .slice(1)
     .join('=');
   const linkState = new URL(linkStart.body.authorizationUrl).searchParams.get('state');
+  const alternate = await agent.post('/auth/login')
+    .set(csrfHeaders).send({ email: pwEmail, password }).expect(200);
+  const alternateCookie = alternate.headers['set-cookie'].map(c => c.split(';')[0]).join('; ');
+  const crossSession = await agent
+    .get(`/auth/google/callback?code=abc&state=${linkState}`)
+    .set('Cookie', `${alternateCookie}; ${GOOGLE_OAUTH_STATE_COOKIE}=${linkCookieValue}`)
+    .expect(302);
+  check(crossSession.headers.location?.includes('oauth_error=OAUTH_STATE_INVALID'),
+    'same user under another session cannot complete Google link');
+
   const linkCallback = await agent
     .get(`/auth/google/callback?code=abc&state=${linkState}`)
     .set(
