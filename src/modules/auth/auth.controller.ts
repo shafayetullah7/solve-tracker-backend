@@ -16,6 +16,10 @@ import { ApiExcludeEndpoint, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { Environment } from '../../config/environment.js';
 import { AuthService } from './auth.service.js';
+import { PendingRegistrationService, registrationCookieName } from './pending-registration.service.js';
+import { randomUUID } from 'node:crypto';
+import { parseCookie, stringifySetCookie } from 'cookie';
+import { z } from 'zod';
 import { AuthCookies } from './auth.cookies.js';
 import { GoogleOAuthService } from './google/google-oauth.service.js';
 import { OAuthStateService } from './google/oauth-state.service.js';
@@ -63,6 +67,7 @@ export class AuthController {
     private readonly google: GoogleOAuthService,
     private readonly oauthState: OAuthStateService,
     private readonly config: ConfigService<Environment, true>,
+    private readonly pending: PendingRegistrationService,
   ) {}
 
   private frontendOrigin(): string {
@@ -86,10 +91,55 @@ export class AuthController {
         : frontendLoginErrorUrl(origin, code);
     res.redirect(302, url);
   }
+  private pendingCookieName(): string {
+    return registrationCookieName(this.config.getOrThrow('AUTH_COOKIE_SECURE', { infer: true }));
+  }
+
+  private pendingCookie(req: Request, id: string): string {
+    const value = parseCookie(req.headers.cookie ?? '')[this.pendingCookieName()] ?? '';
+    const dot = value.indexOf('.');
+    if (dot < 1 || value.slice(0, dot) !== id) return '';
+    return value.slice(dot + 1);
+  }
+
   @Post('register')
-  @ApiResponse({ status: 201, standardSchema: userResponseSchema })
-  register(@Body({ schema: registerSchema }) input: RegisterInput) {
-    return this.auth.register(input);
+  @ApiResponse({ status: 202, description: 'Verification initiated' })
+  @HttpCode(202)
+  async register(@Body({ schema: registerSchema }) input: RegisterInput,
+    @Res({ passthrough: true }) res: Response) {
+    const started = await this.pending.start(input);
+    res.setHeader('Set-Cookie', stringifySetCookie({
+      name: this.pendingCookieName(),
+      value: `${started.registrationId}.${started.initiator}`,
+      httpOnly: true, secure: this.config.getOrThrow('AUTH_COOKIE_SECURE', { infer: true }),
+      sameSite: 'lax', path: '/', maxAge: 24 * 60 * 60,
+    }));
+    return { registrationId: started.registrationId };
+  }
+
+  @Post('verify-email')
+  @HttpCode(204)
+  @ApiResponse({ status: 204, description: 'Registration activated' })
+  async verifyEmail(@Body({ schema: z.strictObject({
+    registrationId: z.uuid(), token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  }) }) body: { registrationId: string; token: string },
+    @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.pending.activate(body.registrationId, body.token,
+      this.pendingCookie(req, body.registrationId));
+    res.setHeader('Set-Cookie', stringifySetCookie({
+      name: this.pendingCookieName(), value: '', path: '/', httpOnly: true,
+      secure: this.config.getOrThrow('AUTH_COOKIE_SECURE', { infer: true }),
+      sameSite: 'lax', maxAge: 0,
+    }));
+  }
+
+  @Post('resend-verification')
+  @HttpCode(204)
+  @ApiResponse({ status: 204, description: 'Verification delivery requested' })
+  async resendVerification(@Body({ schema: z.strictObject({ registrationId: z.uuid() }) })
+    body: { registrationId: string }, @Req() req: Request) {
+    await this.pending.resend(body.registrationId,
+      this.pendingCookie(req, body.registrationId));
   }
   @Post('login')
   @HttpCode(200)

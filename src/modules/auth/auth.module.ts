@@ -3,6 +3,7 @@ import { DatabaseModule } from '../../database/database.module.js';
 import { EmailModule } from '../email/email.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { PendingRegistrationService } from './pending-registration.service.js';
 import { AuthRepository } from './auth.repository.js';
 import { AuthProviderIdentityRepository } from './google/auth-provider-identity.repository.js';
 import { GoogleJwksCache } from './google/google-jwks.cache.js';
@@ -19,6 +20,7 @@ import { GoogleRiscModule } from './risc/google-risc.module.js';
   controllers: [AuthController],
   providers: [
     AuthService,
+    PendingRegistrationService,
     AuthRepository,
     AuthProviderIdentityRepository,
     GoogleJwksCache,

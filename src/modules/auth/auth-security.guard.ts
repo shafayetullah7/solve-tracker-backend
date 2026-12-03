@@ -105,6 +105,8 @@ export class AuthSecurityGuard implements CanActivate {
         : 0;
     const limits: Record<string, [number, number]> = {
       register: [5, 3600000],
+      'verify-email': [20, 900000],
+      'resend-verification': [10, 3600000],
       login: [20, 900000],
       'forgot-password': [5, 900000],
       'reset-password': [10, 900000],
