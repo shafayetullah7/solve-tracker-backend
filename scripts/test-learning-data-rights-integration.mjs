@@ -9,6 +9,7 @@ import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { authTestEnvironment } from '../test/auth-env.ts';
 import { EmailService } from '../dist/modules/email/email.service.js';
+import { withVerificationEmailService, activateTestRegistration } from './lib/verification-test-outbox.mjs';
 
 const target = process.env.TEST_DATABASE_URL;
 if (!target || !new URL(target).pathname.endsWith('_test')) {
@@ -44,11 +45,12 @@ const check = (condition, message) => {
 async function registerAndLogin(server, label = 'rights') {
   const email = `${label}-${randomUUID()}@example.test`;
   const password = 'a long testing passphrase 🌱';
-  await request(server)
+  const registration = await request(server)
     .post('/auth/register')
     .set(headers)
     .send({ name: 'Rights user', email, password })
-    .expect(201);
+    .expect(202);
+  await activateTestRegistration(server, registration, headers);
   const login = await request(server)
     .post('/auth/login')
     .set(headers)
@@ -64,7 +66,7 @@ const { configureApp } = await import('../dist/configure-app.js');
 
 const module = await Test.createTestingModule({ imports: [AppModule] })
   .overrideProvider(EmailService)
-  .useValue({ sendReset: async () => {} })
+  .useValue(withVerificationEmailService())
   .compile();
 const app = module.createNestApplication({ logger: false });
 configureApp(app, true);

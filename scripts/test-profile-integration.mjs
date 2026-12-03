@@ -9,6 +9,7 @@ import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { authTestEnvironment } from '../test/auth-env.ts';
 import { EmailService } from '../dist/modules/email/email.service.js';
+import { withVerificationEmailService, activateTestRegistration } from './lib/verification-test-outbox.mjs';
 import { CloudinaryService } from '../dist/modules/media/cloudinary.service.js';
 
 const target = process.env.TEST_DATABASE_URL;
@@ -43,11 +44,12 @@ const check = (condition, message) => {
 async function registerAndLogin(server, label) {
   const email = `profile-${label}-${randomUUID()}@example.test`;
   const password = 'a long testing passphrase 🌱';
-  await request(server)
+  const registration = await request(server)
     .post('/auth/register')
     .set(headers)
     .send({ name: `User ${label}`, email, password })
-    .expect(201);
+    .expect(202);
+  await activateTestRegistration(server, registration, headers);
   const login = await request(server)
     .post('/auth/login')
     .set(headers)
@@ -83,7 +85,7 @@ const mockCloudinary = {
 
 const module = await Test.createTestingModule({ imports: [AppModule] })
   .overrideProvider(EmailService)
-  .useValue({ sendReset: async () => {} })
+  .useValue(withVerificationEmailService())
   .overrideProvider(CloudinaryService)
   .useValue(mockCloudinary)
   .compile();
