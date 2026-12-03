@@ -339,6 +339,61 @@ try {
     .set('Cookie', cookie)
     .expect(401);
   count++;
+  // Session boundary regressions: origin checks must precede rotation;
+  // replayed refresh cookies must be cleared and revoke the rotated session.
+  const browserLogin = await request(app.getHttpServer())
+    .post('/auth/login').set(headers)
+    .send({ email: b.email, password }).expect(200);
+  const browserCookies = browserLogin.headers['set-cookie'];
+  const browserCookie = browserCookies.map((c) => c.split(';')[0]).join('; ');
+  await request(app.getHttpServer())
+    .post('/auth/refresh')
+    .set('Cookie', browserCookie)
+    .expect(403);
+  await request(app.getHttpServer())
+    .get('/auth/session')
+    .set('Cookie', browserCookie)
+    .expect(200);
+  count++;
+  const browserRotated = await request(app.getHttpServer())
+    .post('/auth/refresh').set(headers).set('Cookie', browserCookie)
+    .expect(200);
+  const rotatedBrowserCookie = browserRotated.headers['set-cookie']
+    .map((c) => c.split(';')[0]).join('; ');
+  const replayResponse = await request(app.getHttpServer())
+    .post('/auth/refresh').set(headers).set('Cookie', browserCookie)
+    .expect(401);
+  check(replayResponse.body.code === 'AUTH_REFRESH_INVALID' &&
+    replayResponse.headers['set-cookie']?.length === 2 &&
+    replayResponse.headers['set-cookie'].every((c) => c.includes('Max-Age=0')),
+    'Refresh-token replay revokes the session and clears both browser cookies');
+  await request(app.getHttpServer())
+    .get('/auth/session').set('Cookie', rotatedBrowserCookie)
+    .expect(401);
+  count++;
+
+  const logoutBrowserLogin = await request(app.getHttpServer())
+    .post('/auth/login').set(headers)
+    .send({ email: b.email, password }).expect(200);
+  const logoutBrowserCookies = logoutBrowserLogin.headers['set-cookie'];
+  const accessOnly = logoutBrowserCookies.find((c) =>
+    c.startsWith('practice_access='));
+  const refreshOnly = logoutBrowserCookies.find((c) =>
+    c.startsWith('practice_refresh='));
+  check(Boolean(accessOnly && refreshOnly),
+    'Both access and refresh browser cookies are issued for logout tests');
+  await request(app.getHttpServer())
+    .post('/auth/logout').set(headers)
+    .set('Cookie', refreshOnly.split(';')[0])
+    .expect(204);
+  await request(app.getHttpServer())
+    .get('/auth/session').set('Cookie', accessOnly.split(';')[0])
+    .expect(401);
+  count++;
+  await request(app.getHttpServer())
+    .post('/auth/logout').set(headers).expect(204);
+  count++;
+
   for (let i = 0; i < 5; i++)
     await request(app.getHttpServer())
       .post('/auth/forgot-password')
