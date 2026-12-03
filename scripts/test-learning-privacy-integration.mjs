@@ -428,6 +428,112 @@ try {
     .expect(200);
   check(intact.body.id === guideId, 'Owner guide remains accessible after cross-user mutations');
 
+  // Phase 2.3: mixed parent/child IDs must never join different owned guides.
+  const independentGuide = await request(server)
+    .post('/learning/guides').set(headers).set('Cookie', owner.cookie)
+    .send({ title: 'Independent boundary guide', description: '', operationId: randomUUID() })
+    .expect(201);
+  const independentId = independentGuide.body.resourceId;
+  const independentTree = await request(server)
+    .get(`/learning/guides/${independentId}/tree`)
+    .set(headers).set('Cookie', owner.cookie).expect(200);
+  const mismatchedParent = await request(server)
+    .post(`/learning/guides/${independentId}/nodes`)
+    .set(headers).set('Cookie', owner.cookie)
+    .send({
+      title: 'Cross-guide parent rejected', parentId: nodeId,
+      beforeNodeId: null, expectedStructureRevision: independentTree.body.structureRevision,
+      operationId: randomUUID(),
+    });
+  check(mismatchedParent.status === 409, 'Cross-guide parent ID cannot be attached to owned guide');
+  await request(server)
+    .get(`/learning/guides/${independentId}/nodes/${nodeId}/content`)
+    .set(headers).set('Cookie', owner.cookie).expect(404);
+  check(true, 'Node owned under another parent guide cannot be read under a different guide');
+  await request(server)
+    .get(`/learning/guides/${independentId}/assessments/${assessmentId}/attempts/${attemptId}`)
+    .set(headers).set('Cookie', owner.cookie).expect(404);
+  check(true, 'Assessment/attempt IDs cannot be transplanted across owned guides');
+
+  // Concurrent writes using the same revision must not both mutate the tree.
+  const racingNodes = await Promise.all(
+    ['Concurrent A', 'Concurrent B'].map(title => request(server)
+      .post(`/learning/guides/${independentId}/nodes`)
+      .set(headers).set('Cookie', owner.cookie)
+      .send({
+        title, parentId: null, beforeNodeId: null,
+        expectedStructureRevision: independentTree.body.structureRevision,
+        operationId: randomUUID(),
+      })),
+  );
+  check(
+    racingNodes.map(r => r.status).sort().join(',') === '201,409',
+    'Only one concurrent tree mutation may commit against the same revision',
+  );
+  const independentAfterRace = await request(server)
+    .get(`/learning/guides/${independentId}/tree`)
+    .set(headers).set('Cookie', owner.cookie).expect(200);
+  check(independentAfterRace.body.nodes.length === 1,
+    'Concurrent failed node creation has no partial write');
+  const temporaryNode = independentAfterRace.body.nodes[0].id;
+  await request(server)
+    .delete(`/learning/guides/${independentId}/nodes/${temporaryNode}`)
+    .set(headers).set('Cookie', owner.cookie)
+    .set('X-Expected-Revision', independentAfterRace.body.structureRevision)
+    .set('X-Operation-Id', randomUUID()).expect(204);
+  await request(server)
+    .get(`/learning/guides/${independentId}/nodes/${temporaryNode}/content`)
+    .set(headers).set('Cookie', owner.cookie).expect(404);
+  const recovery = await request(server)
+    .get(`/learning/guides/${independentId}/recovery`)
+    .set(headers).set('Cookie', owner.cookie).expect(200);
+  check(recovery.body.items.some(x => x.id === temporaryNode),
+    'Soft-deleted node remains recoverable only to its owner');
+  await request(server)
+    .get(`/learning/guides/${independentId}/recovery`)
+    .set(headers).set('Cookie', viewer.cookie).expect(404);
+  const restoreRevision = (await request(server)
+    .get(`/learning/guides/${independentId}/tree`)
+    .set(headers).set('Cookie', owner.cookie).expect(200)).body.structureRevision;
+  await request(server)
+    .post(`/learning/guides/${independentId}/nodes/${temporaryNode}/restore`)
+    .set(headers).set('Cookie', viewer.cookie)
+    .send({
+      parentId: null, beforeNodeId: null,
+      expectedStructureRevision: restoreRevision, operationId: randomUUID(),
+    }).expect(404);
+  await request(server)
+    .post(`/learning/guides/${independentId}/nodes/${temporaryNode}/restore`)
+    .set(headers).set('Cookie', owner.cookie)
+    .send({
+      parentId: null, beforeNodeId: null,
+      expectedStructureRevision: restoreRevision, operationId: randomUUID(),
+    }).expect(200);
+  check(true, 'Only owner can restore a deleted subtree');
+
+  // Import previews are one-shot: two different operation IDs must never
+  // create duplicate guides from one preview, even under concurrent requests.
+  const importBefore = await request(server)
+    .get('/learning/guides').set(headers).set('Cookie', owner.cookie).expect(200);
+  const preview = await request(server)
+    .post('/learning/imports/preview').set(headers).set('Cookie', owner.cookie)
+    .send({ format: 'markdown', content: '# Race-proof guide\\nA single portable guide.' })
+    .expect(201);
+  await request(server)
+    .post(`/learning/imports/${preview.body.importId}/commit`)
+    .set(headers).set('Cookie', viewer.cookie)
+    .send({ operationId: randomUUID() }).expect(404);
+  const commitResults = await Promise.all([randomUUID(), randomUUID()].map(operationId =>
+    request(server).post(`/learning/imports/${preview.body.importId}/commit`)
+      .set(headers).set('Cookie', owner.cookie).send({ operationId }),
+  ));
+  check(commitResults.map(r => r.status).sort().join(',') === '201,404',
+    'One import preview cannot create two guides in a commit race');
+  const importAfter = await request(server)
+    .get('/learning/guides').set(headers).set('Cookie', owner.cookie).expect(200);
+  check(importAfter.body.meta.total === importBefore.body.meta.total + 1,
+    'Exactly one guide is persisted from concurrent import commit requests');
+
   console.log(`Passed ${count} PostgreSQL/HTTP learning privacy assertions.`);
 } finally {
   if (emails.length) {
