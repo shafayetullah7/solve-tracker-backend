@@ -30,13 +30,18 @@ function makeService(overrides?: {
     findOwnedRecord: vi.fn(),
     deliveryUrl: vi.fn(),
   };
+  const safety = {
+    assertNotBlocked: vi.fn(async () => {}),
+    listBlockedIds: vi.fn(async () => []),
+  };
   const service = new FollowsService(
     follows as never,
     subjects as never,
     discover as never,
     media as never,
+    safety as never,
   );
-  return { service, follows, subjects };
+  return { service, follows, subjects, safety };
 }
 
 describe('FollowsService', () => {
@@ -80,6 +85,24 @@ describe('FollowsService', () => {
     expect(follows.insertFollow).toHaveBeenCalledWith(
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    );
+  });
+
+  it('refuses a follow when the viewer has blocked the target', async () => {
+    const { service, follows, safety } = makeService();
+    safety.assertNotBlocked.mockRejectedValueOnce(new Error('blocked'));
+    await expect(service.follow('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'peer'))
+      .rejects.toThrow('blocked');
+    expect(follows.insertFollow).not.toHaveBeenCalled();
+  });
+
+  it('does not show blocked followees in the following list', async () => {
+    const { service, follows, safety } = makeService();
+    safety.listBlockedIds.mockResolvedValueOnce(['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb']);
+    await service.listFollowing('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', { page: 1 });
+    expect(follows.listFolloweeIds).toHaveBeenCalledWith(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 20, 0,
+      ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'],
     );
   });
 
