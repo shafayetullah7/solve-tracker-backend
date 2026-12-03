@@ -10,7 +10,7 @@
 | Rich lesson text, callouts, code and math | Strict typed block schemas with 64k text bounds; Markdown source intentionally preserved verbatim (including Rust generics and literal HTML) | Audit frontend AST-to-DOM rendering and link handling for XSS, not destructive backend stripping |
 | External lesson links | Authored link schema had HTTP(S) prefix regex; portable JSON link schema only checked length | **Fixed:** shared parsed HTTP(S) URL validator rejects executable/data/file schemes, credentials, malformed authorities, control characters and backslashes |
 | Problem links | Uses normalized URL parser and supported platform check | Test disguised hosts, embedded credentials, hostname homographs and redirects; no server fetch was found in this path |
-| Portable JSON/Markdown | 8 MiB maximum raw import; strict portable blocks, 2000 node cap, uniqueness/cycle checks; protected one-shot preview commit from Phase 2 | Probe deeply nested/bomb-like JSON, large assessment arrays, Markdown parser costs and invalid payload error consistency |
+| Portable JSON | 8 MiB maximum raw import; strict portable blocks, 2000 node cap, uniqueness/cycle checks; protected one-shot preview commit from Phase 2 | Probe deeply nested/bomb-like JSON, large assessment arrays and invalid payload error consistency |
 | Images | User-owned Cloudinary IDs instead of arbitrary image URL; upload type checks and image magic-byte inspection | Review image dimensions/pixel decompression, SVG disallow rules, Cloudinary transformations and public delivery policies |
 | Queries | Most audited repositories use Drizzle parameterized operations and guarded SQL fragments | Inventory raw SQL interpolations and dynamic identifiers; test request-derived sorting/filtering values |
 | External outbound requests | URL values are generally stored, not fetched, in reviewed learning link/import flow | Search all server-side `fetch`, HTTP client, redirect-following and webhook/provider URL paths for SSRF and request forgery |
@@ -45,10 +45,14 @@ Reviewed the request-bearing repository paths for problems, topics, user profile
 - **3.1 Input boundary inventory and link URL hardening:** underway, first fix committed
 - **3.2 Database query audit:** initial source review and regression tests completed; further edge cases can be checked during final sign-off
 - **3.3 Rich content safety:** audit frontend Markdown, math, diagrams and code renderers, sanitization, safe anchors and dangerous HTML/DOM APIs
-- **3.4 Import and parsing resilience:** malformed JSON/Markdown, recursion, limits, partial writes and exception handling
+- **3.4 Import and parsing resilience:** malformed JSON, recursion, limits, partial writes and exception handling
 - **3.5 Media and server-side outbound requests:** upload size/type/dimension checks, Cloudinary and SSRF analysis
 - **3.6 Final security regression and sign-off:** full backend and frontend CI, report evidence and remaining risks
 
 **Not yet verified:** browser DOM behavior or frontend rendering of imported links, external provider behavior, production CSP, image-processing library vulnerability updates, and infrastructure-level SSRF defenses.
 
 **Merge and deploy:** Both intentionally deferred.
+
+## Product scope update — JSON-only guide imports
+
+Study-guide **creation by import** accepts only portable JSON v1. Removed Markdown from the import API enum, Markdown parsing from the import service, and Markdown import selection from the frontend. The PostgreSQL enum deliberately retains its historical `markdown` value to avoid data-destructive migration of existing previews. Existing Markdown **lesson-body rendering** and Markdown **export** remain separate, unchanged features. Import rate limiting, preview expiry and one-shot commit behavior are retained.
