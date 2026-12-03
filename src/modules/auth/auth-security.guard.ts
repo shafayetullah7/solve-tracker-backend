@@ -9,6 +9,7 @@ import { authError } from './auth.errors.js';
 @Injectable()
 export class AuthLimiter {
   private readonly entries = new Map<string, { count: number; end: number }>();
+  private nextSweepAt = 0;
   check(
     key: string,
     limit: number,
@@ -16,8 +17,15 @@ export class AuthLimiter {
     increment = true,
   ): number {
     const now = Date.now();
-    for (const [k, v] of this.entries) if (v.end <= now) this.entries.delete(k);
+    if (now >= this.nextSweepAt || this.entries.size >= 10_000) {
+      for (const [k, v] of this.entries) if (v.end <= now) this.entries.delete(k);
+      this.nextSweepAt = now + 30_000;
+    }
     let entry = this.entries.get(key);
+    if (entry && entry.end <= now) {
+      this.entries.delete(key);
+      entry = undefined;
+    }
     if (!entry) {
       if (this.entries.size >= 10000) return 60;
       entry = { count: 0, end: now + windowMs };
