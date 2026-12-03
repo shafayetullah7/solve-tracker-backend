@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { learningExternalLinkUrlSchema } from '../learning-external-url.js';
 import {
   WRITABLE_LEARNING_IMPORT_SOURCE_KINDS,
+  EXPORT_LEARNING_SOURCE_KINDS,
   learningImportSourceKind,
 } from '../../../database/schema/learning/learning-import-source-kind.enum.js';
 import { activityPayloadSchema } from '../learning-activity-payload.js';
@@ -227,6 +228,6 @@ export const importCommitSchema = z.strictObject({
 
 export const guideExportQuerySchema = z.strictObject({
   format: z
-    .enum(WRITABLE_LEARNING_IMPORT_SOURCE_KINDS)
+    .enum(EXPORT_LEARNING_SOURCE_KINDS)
     .default(learningImportSourceKind.Json),
 });
