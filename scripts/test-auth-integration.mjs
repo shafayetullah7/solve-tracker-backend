@@ -185,6 +185,16 @@ try {
     'Logout wins against refresh',
   );
   const recoverySession = await auth.login({ email: a.email, password });
+  const recoverySecondDevice = await auth.login({ email: a.email, password });
+  check(
+    (await tokens.verify(recoverySession.tokens.refresh, 'refresh')).sid !==
+      (await tokens.verify(recoverySecondDevice.tokens.refresh, 'refresh')).sid,
+    'Separate device logins have distinct session identities',
+  );
+  check(
+    (await auth.authenticate(recoverySecondDevice.tokens.access)).user.id === a.user.id,
+    'Second device is active before password recovery',
+  );
   const missing = await auth.forgot(`absent-${randomUUID()}@example.test`);
   const found = await auth.forgot(a.email);
   check(
@@ -205,6 +215,32 @@ try {
   );
   await assert.rejects(auth.authenticate(recoverySession.tokens.access));
   count++;
+  await assert.rejects(
+    auth.refresh(recoverySession.tokens.refresh),
+    (error) => error.getStatus() === 401,
+  );
+  count++;
+  await assert.rejects(
+    auth.authenticate(recoverySecondDevice.tokens.access),
+    (error) => error.getStatus() === 401,
+  );
+  count++;
+  await assert.rejects(
+    auth.refresh(recoverySecondDevice.tokens.refresh),
+    (error) => error.getStatus() === 401,
+  );
+  count++;
+  const resetRevocations = await pool.query(
+    'select id, revoked_at from auth_sessions where id = ANY($1::uuid[])',
+    [[
+      (await tokens.verify(recoverySession.tokens.refresh, 'refresh')).sid,
+      (await tokens.verify(recoverySecondDevice.tokens.refresh, 'refresh')).sid,
+    ]],
+  );
+  check(resetRevocations.rows.length === 2 &&
+    resetRevocations.rows.every((session) => session.revoked_at !== null),
+    'Password reset persists revocation for all existing device sessions',
+  );
   await assert.rejects(auth.login({ email: a.email, password }));
   count++;
   check(
