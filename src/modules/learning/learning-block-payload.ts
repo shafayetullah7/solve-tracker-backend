@@ -8,6 +8,7 @@ import { diagramPayloadSchema } from './learning-diagram-payload.js';
 import { mathPayloadSchema } from './learning-math-payload.js';
 import { learningImageBlockPayloadSchema } from './learning-image-block-payload.js';
 import { prepareLinkableProblemUrl } from './learning-problem-link.validation.js';
+import { learningExternalLinkUrlSchema } from './learning-external-url.js';
 
 const bodyLimit = 64_000;
 
@@ -36,7 +37,7 @@ export const checklistPayloadSchema = z.strictObject({
 });
 
 export const linkPayloadSchema = z.strictObject({
-  url: z.string().max(2048).refine((value) => /^https?:\/\//i.test(value), 'URL must use http or https.'),
+  url: learningExternalLinkUrlSchema,
   label: z.string().max(500),
 });
 
