@@ -1,0 +1,38 @@
+name: Phase 1 API contract sync (feature branch only)
+
+on:
+  push:
+    branches: [perf/phase-1-guide-summaries]
+    paths:
+      - 'src/modules/learning/**'
+      - '.github/workflows/phase-1-api-contract-sync.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies
+        run: |
+          npm install --global pnpm@12.18.0
+          pnpm install --frozen-lockfile
+      - name: Rebuild OpenAPI from actual NestJS contract
+        run: pnpm api:export
+      - name: Commit generated contract to feature branch
+        run: |
+          if ! git diff --quiet -- openapi.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add openapi.json
+            git commit -m "chore(api): regenerate Phase 1 OpenAPI snapshot"
+            git push origin HEAD:perf/phase-1-guide-summaries
+          fi
