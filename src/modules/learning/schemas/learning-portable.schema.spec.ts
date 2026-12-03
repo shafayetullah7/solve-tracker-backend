@@ -51,6 +51,26 @@ describe('portable curriculum structure validation', () => {
     }
   });
 
+  it('rejects executable or malformed links from portable JSON imports', () => {
+    for (const url of [
+      'javascript:alert(1)',
+      'data:text/html;base64,PHNjcmlwdD4=',
+      'file:///etc/passwd',
+      'https://user:pass@example.com/path',
+      'https://example.com\\n/next',
+      'https://',
+    ]) {
+      const node = { ...step('root'), blocks: [
+        { type: 'link', payload: { url, label: 'External link' } },
+      ] };
+      expect(portableGuideSchema.safeParse(guide([node])).success).toBe(false);
+    }
+    const node = { ...step('root'), blocks: [
+      { type: 'link', payload: { url: 'https://example.com/reference', label: 'External link' } },
+    ] };
+    expect(portableGuideSchema.safeParse(guide([node])).success).toBe(true);
+  });
+
   it('validates a deeply nested acyclic guide without recursion', () => {
     const nodes = Array.from({ length: 1200 }, (_, i) =>
       step('node-' + i, i ? 'node-' + (i - 1) : null));
