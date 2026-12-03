@@ -9,6 +9,7 @@ import { MediaService } from '../media/media.service.js';
 import type { ScoredPerson } from '../discover/rails.js';
 import { assertViewable } from '../discover/visibility.js';
 import { FollowsRepository } from './follows.repository.js';
+import { DiscoverSafetyService } from '../discover-safety/discover-safety.service.js';
 import type { FollowingListQuery } from './schemas/follows.schema.js';
 
 const STARTER_HANDLE = 'starter';
@@ -26,6 +27,7 @@ export class FollowsService {
     private readonly subjects: DiscoverSubjectRepository,
     private readonly discover: DiscoverRepository,
     private readonly media: MediaService,
+    private readonly safety: DiscoverSafetyService,
   ) {}
 
   async follow(followerId: string, handle: string): Promise<void> {
@@ -42,6 +44,7 @@ export class FollowsService {
         message: 'You cannot follow yourself.',
       });
     }
+    await this.safety.assertNotBlocked(followerId, subject.userId);
     await this.follows.insertFollow(followerId, subject.userId);
   }
 
@@ -106,7 +109,8 @@ export class FollowsService {
       PEOPLE_PAGE_SIZE,
       start,
     );
-    const snapshots = await this.discover.loadPersonSnapshots(ids);
+    const blocked = new Set(await this.safety.listBlockedIds(viewerId));
+    const snapshots = await this.discover.loadPersonSnapshots(ids.filter(id => !blocked.has(id)));
     const byId = new Map(snapshots.map((s) => [s.userId, s]));
     const viewable: ScoredPerson[] = [];
     for (const id of ids) {
