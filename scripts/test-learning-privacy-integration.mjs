@@ -545,7 +545,14 @@ try {
     .get('/learning/guides').set(headers).set('Cookie', owner.cookie).expect(200);
   const preview = await request(server)
     .post('/learning/imports/preview').set(headers).set('Cookie', owner.cookie)
-    .send({ format: 'markdown', content: '# Race-proof guide\nA single portable guide.' })
+    .send({ format: 'json', content: JSON.stringify({
+      schemaVersion: 1, title: 'Race-proof guide', description: '',
+      nodes: [{
+        localKey: 'root', parentLocalKey: null, title: 'Single root',
+        required: true, completionMode: 'manual',
+        blocks: [{ type: 'text', payload: { body: 'A single portable guide.' } }],
+      }], mediaManifest: [],
+    }) })
     .expect(201);
   await request(server)
     .post(`/learning/imports/${preview.body.importId}/commit`)
