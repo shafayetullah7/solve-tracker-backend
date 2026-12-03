@@ -32,7 +32,6 @@ import {
   frontendLoginErrorUrl,
   frontendProfileUrl,
 } from './google/oauth-redirect.js';
-import { oauthReturnPath } from './google/oauth-return-path.js';
 import { AuthSecurityGuard, AuthLimiter } from './auth-security.guard.js';
 import { AccessGuard } from './access.guard.js';
 import type { AuthenticatedRequest } from './access.guard.js';
@@ -330,7 +329,6 @@ export class AuthController {
     @Res() res: Response,
   ): Promise<void> {
     this.ensureGoogleEnabled();
-    const origin = this.frontendOrigin();
     // Linking is a sensitive operation: GET alone cannot establish recent proof.
     if (mode === 'link') {
       this.redirectOAuthError(res, GoogleOAuthErrorCodes.OAUTH_ACCOUNT_CONFLICT, 'profile');
