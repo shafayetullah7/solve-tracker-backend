@@ -19,6 +19,7 @@ Object.assign(process.env, authTestEnvironment, {
 });
 const { AppModule } = await import('../dist/app.module.js');
 const { configureApp } = await import('../dist/configure-app.js');
+const { PendingRegistrationService } = await import('../dist/modules/auth/pending-registration.service.js');
 const mail = new Map();
 let failMail = false;
 const mockEmail = {
@@ -115,8 +116,14 @@ try {
 
   const failEmail = `failed-delivery-${randomUUID()}@example.test`;
   failMail = true;
-  await request(server).post('/auth/register').set(headers)
-    .send({ name: 'Failed mail', email: failEmail, password }).expect(503);
+  // The prior HTTP signups intentionally exhaust the route's IP quota.
+  // Inspect the service failure path without weakening production rate limits.
+  await assert.rejects(
+    app.get(PendingRegistrationService).start({
+      name: 'Failed mail', email: failEmail, password,
+    }),
+    error => typeof error.getStatus === 'function' && error.getStatus() === 503,
+  );
   failMail = false;
   const count = await pool.query('SELECT count(*)::int AS n FROM pending_registrations WHERE email = $1',
     [failEmail]);
