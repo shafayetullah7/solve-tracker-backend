@@ -63,6 +63,26 @@ describe('normalizeBlockPayload', () => {
     })).toThrow();
   });
 
+  it('rejects unsafe author-controlled external links', () => {
+    for (const url of [
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'https://',
+      'https://user:secret@example.com/path',
+      'https://example.com\\\\@attacker.test/path',
+      'https://example.com\\n/path',
+      ' https://example.com/',
+      'https://example.com/ ',
+    ]) {
+      expect(() => normalizeBlockPayload(learningBlockType.Link, { url, label: 'Reference' }))
+        .toThrow();
+    }
+    expect(normalizeBlockPayload(learningBlockType.Link, {
+      url: 'https://docs.rust-lang.org/book/#chapter-1',
+      label: 'Rust docs',
+    })).toEqual({ url: 'https://docs.rust-lang.org/book/#chapter-1', label: 'Rust docs' });
+  });
+
   it('normalizes problem payload from author URL', () => {
     const normalized = normalizeBlockPayload(learningBlockType.Problem, {
       url: 'https://leetcode.com/problems/two-sum/',
