@@ -126,6 +126,25 @@ try {
     'following list includes demo-summary',
   );
 
+  await request(server).put('/people/demo-summary/block')
+    .set({ ...headers, Cookie: cookie }).expect(204);
+  const hiddenFollowing = await request(server)
+    .get('/users/me/following?page=1')
+    .set({ ...headers, Cookie: cookie }).expect(200);
+  check(!hiddenFollowing.body.items?.some(item => item.handle === 'demo-summary'),
+    'Following list hides blocked followee');
+  check(hiddenFollowing.body.meta.total === 0,
+    'Blocked followee is excluded from paginated following total');
+  await request(server).put('/people/demo-summary/follow')
+    .set({ ...headers, Cookie: cookie }).expect(404);
+  await request(server).delete('/people/demo-summary/block')
+    .set({ ...headers, Cookie: cookie }).expect(204);
+  const unblockedFollowing = await request(server)
+    .get('/users/me/following?page=1')
+    .set({ ...headers, Cookie: cookie }).expect(200);
+  check(unblockedFollowing.body.items?.some(item => item.handle === 'demo-summary'),
+    'Unblocking restores previously followed profile');
+
   const header = await request(server)
     .get('/people/demo-summary')
     .set({ ...headers, Cookie: cookie })
