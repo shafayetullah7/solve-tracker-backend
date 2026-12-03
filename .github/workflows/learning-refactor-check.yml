@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/learning-experience
+      - perf/phase-1-guide-summaries
   workflow_dispatch:
 
 permissions:
