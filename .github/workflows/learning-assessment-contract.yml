@@ -75,6 +75,8 @@ jobs:
         run: pnpm test
       - name: End-to-end tests
         run: pnpm test:e2e
+      - name: Test production security preflight
+        run: node --test scripts/production-auth-preflight.test.mjs
       - name: Validate Drizzle migration history
         run: pnpm db:check
       - name: Verify security migration matches current Drizzle schema
