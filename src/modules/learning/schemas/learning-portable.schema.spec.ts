@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { portableGuideSchema } from './learning-portable.schema.js';
+import { portableGuideSchema, importPreviewSchema } from './learning-portable.schema.js';
 
 const step = (localKey: string, parentLocalKey: string | null = null) => ({
   localKey, parentLocalKey, title: localKey, required: true,
@@ -8,6 +8,14 @@ const step = (localKey: string, parentLocalKey: string | null = null) => ({
 const guide = (nodes: ReturnType<typeof step>[]) => ({
   schemaVersion: 1 as const, title: 'Imported curriculum',
   description: '', nodes, mediaManifest: [],
+});
+
+describe('JSON-only import boundary', () => {
+  it('accepts JSON and rejects Markdown and other import formats', () => {
+    expect(importPreviewSchema.safeParse({ format: 'json', content: '{}' }).success).toBe(true);
+    expect(importPreviewSchema.safeParse({ format: 'markdown', content: '# Title' }).success).toBe(false);
+    expect(importPreviewSchema.safeParse({ format: 'bundle', content: '{}' }).success).toBe(false);
+  });
 });
 
 describe('portable curriculum structure validation', () => {
