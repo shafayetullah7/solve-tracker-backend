@@ -42,7 +42,19 @@ export const guideResponseSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
-export const guideListResponseSchema = paginatedListSchema(guideResponseSchema);
+export const guideLibrarySummarySchema = z.strictObject({
+  progress: z.strictObject({
+    completedRequired: z.number().int().nonnegative(),
+    totalRequired: z.number().int().nonnegative(),
+    percent: z.number().int().min(0).max(100).nullable(),
+  }),
+  resumeNodeId: z.uuid().nullable(),
+  nextTitle: z.string().nullable(),
+  lastActivityAt: z.iso.datetime().nullable(),
+});
+export const guideListResponseSchema = paginatedListSchema(
+  guideResponseSchema.extend({ summary: guideLibrarySummarySchema }),
+);
 export const learningErrorSchema = z.object({
   statusCode: z.number(),
   code: z.string(),
