@@ -109,6 +109,7 @@ export class AuthSecurityGuard implements CanActivate {
       'resend-verification': [10, 3600000],
       'request-email-verification': [5, 3600000],
       'verify-existing-email': [20, 900000],
+      start: [10, 900000],
       login: [20, 900000],
       'forgot-password': [5, 900000],
       'reset-password': [10, 900000],

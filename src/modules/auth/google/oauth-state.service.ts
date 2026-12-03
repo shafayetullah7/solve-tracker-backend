@@ -22,6 +22,7 @@ type StatePayload = {
   exp: number;
   mode?: 'login' | 'link';
   linkUserId?: string;
+  linkSessionId?: string;
 };
 
 function base64Url(buffer: Buffer): string {
@@ -106,12 +107,13 @@ export class OAuthStateService {
     next?: string;
     mode?: 'login' | 'link';
     linkUserId?: string;
+    linkSessionId?: string;
   }): {
     state: string;
     codeChallenge: string;
     setCookie: string;
   } {
-    if (options?.mode === 'link' && !options.linkUserId)
+    if (options?.mode === 'link' && (!options.linkUserId || !options.linkSessionId))
       throw new GoogleOAuthError(
         GoogleOAuthErrorCodes.OAUTH_STATE_INVALID,
         'Link flow requires a user id.',
@@ -128,6 +130,7 @@ export class OAuthStateService {
       ...(next ? { next } : {}),
       ...(options?.mode ? { mode: options.mode } : {}),
       ...(options?.linkUserId ? { linkUserId: options.linkUserId } : {}),
+      ...(options?.linkSessionId ? { linkSessionId: options.linkSessionId } : {}),
     };
     const setCookie = stringifySetCookie({
       ...this.cookieOptions(ttl),
@@ -150,6 +153,7 @@ export class OAuthStateService {
     next?: string;
     mode?: 'login' | 'link';
     linkUserId?: string;
+    linkSessionId?: string;
   } {
     const payload = this.readStart(req);
     if (payload.exp * 1000 < Date.now())
@@ -163,6 +167,7 @@ export class OAuthStateService {
       next: payload.next,
       mode: payload.mode,
       linkUserId: payload.linkUserId,
+      linkSessionId: payload.linkSessionId,
     };
   }
 

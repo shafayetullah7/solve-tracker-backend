@@ -302,6 +302,26 @@ export class AuthController {
     await this.auth.unlinkGoogle(req.auth.user.id);
   }
 
+  @Post('google/link/start')
+  @UseGuards(AccessGuard)
+  @ApiExcludeEndpoint()
+  async startGoogleLink(
+    @Body({ schema: z.strictObject({ password: z.string().min(1).max(128) }) })
+    body: { password: string },
+    @Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response,
+  ) {
+    this.ensureGoogleEnabled();
+    await this.auth.assertLinkPassword(req.auth.user.id, body.password);
+    const start = this.oauthState.createStart({
+      mode: 'link', linkUserId: req.auth.user.id,
+      linkSessionId: req.auth.sessionId, next: '/app/profile',
+    });
+    res.setHeader('Set-Cookie', start.setCookie);
+    return { authorizationUrl: this.google.buildAuthorizationUrl({
+      state: start.state, codeChallenge: start.codeChallenge,
+    }) };
+  }
+
   @Get('google')
   @ApiExcludeEndpoint()
   async googleStart(
@@ -312,40 +332,9 @@ export class AuthController {
   ): Promise<void> {
     this.ensureGoogleEnabled();
     const origin = this.frontendOrigin();
-    const linkMode = mode === 'link';
-    if (linkMode) {
-      let identity;
-      try {
-        identity = await this.auth.authenticate(this.cookies.read(req, 'access'));
-      } catch {
-        res.redirect(302, frontendAppUrl(origin, '/auth/login'));
-        return;
-      }
-      const existing = await this.auth.accountFlags(identity.user.id);
-      if (existing.googleLinked) {
-        res.redirect(
-          302,
-          frontendProfileUrl(origin, {
-            oauthError: GoogleOAuthErrorCodes.OAUTH_ACCOUNT_CONFLICT,
-          }),
-        );
-        return;
-      }
-      const returnNext =
-        oauthReturnPath(next) ?? '/app/profile';
-      const start = this.oauthState.createStart({
-        mode: 'link',
-        linkUserId: identity.user.id,
-        next: returnNext,
-      });
-      res.setHeader('Set-Cookie', start.setCookie);
-      res.redirect(
-        302,
-        this.google.buildAuthorizationUrl({
-          state: start.state,
-          codeChallenge: start.codeChallenge,
-        }),
-      );
+    // Linking is a sensitive operation: GET alone cannot establish recent proof.
+    if (mode === 'link') {
+      this.redirectOAuthError(res, GoogleOAuthErrorCodes.OAUTH_ACCOUNT_CONFLICT, 'profile');
       return;
     }
     const start = this.oauthState.createStart({ next });
@@ -375,7 +364,7 @@ export class AuthController {
     }
     let oauthTarget: 'login' | 'profile' = 'login';
     try {
-      const { codeVerifier, next, mode, linkUserId } =
+      const { codeVerifier, next, mode, linkUserId, linkSessionId } =
         this.oauthState.validateCallback(req, state);
       oauthTarget = mode === 'link' ? 'profile' : 'login';
       const idToken = await this.google.exchangeCodeForIdToken(code, codeVerifier);
@@ -394,7 +383,7 @@ export class AuthController {
           );
           return;
         }
-        if (identity.user.id !== linkUserId) {
+        if (identity.user.id !== linkUserId || identity.sessionId !== linkSessionId) {
           this.redirectOAuthError(
             res,
             GoogleOAuthErrorCodes.OAUTH_STATE_INVALID,

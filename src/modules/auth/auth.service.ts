@@ -230,6 +230,13 @@ export class AuthService {
     }
   }
 
+  async assertLinkPassword(userId: string, password: string): Promise<void> {
+    const user = await this.repo.findUserById(userId);
+    if (!user || !user.passwordHash || !user.emailVerifiedAt ||
+        !(await this.passwords.verify(password, user.passwordHash)))
+      throw authError(403, 'REAUTH_REQUIRED', 'Verify your email and password before linking Google.');
+  }
+
   async linkGoogleToUser(
     userId: string,
     profile: VerifiedGoogleProfile,
@@ -237,6 +244,10 @@ export class AuthService {
     const user = await this.repo.findUserById(userId);
     if (!user)
       throw authError(404, 'NOT_FOUND', 'Account was not found.');
+    const ownerOfEmail = await this.repo.findUser(profile.email);
+    if (ownerOfEmail && ownerOfEmail.id !== userId)
+      throw new GoogleOAuthError(GoogleOAuthErrorCodes.OAUTH_ACCOUNT_CONFLICT,
+        'This Google email belongs to a different account.');
     const linked = await this.identities.findByProviderSubject(
       AUTH_PROVIDER_GOOGLE,
       profile.subject,
