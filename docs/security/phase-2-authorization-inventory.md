@@ -76,6 +76,18 @@ The service now locks the owner-scoped preview row in a PostgreSQL transaction, 
 
 **Exit gate:** Build, unit tests, migration checks, existing learning/privacy tests and the expanded public-discovery PostgreSQL regression must all pass at the branch HEAD. Production proxies and multi-replica cache behavior remain unverified.
 
+## Step 2.5 — Targeted authorization remediation review
+
+**Follow surfaces:** Direct authenticated discovery routes were hardened in Step 2.4, but `FollowsService` still allowed a user to follow a profile they had blocked and to list previously followed blocked profiles under `/users/me/following`. This bypassed the same viewer-initiated block policy via a separate endpoint. The follow action now uses `DiscoverSafetyService.assertNotBlocked` and the following list excludes blocked IDs **in its database count and pagination query**, not only in presentation filtering. The existing `DiscoverSafetyModule` is reused; reciprocal blocking is not introduced.
+
+**Verification:** Unit assertions cover denied follow and pagination filter arguments. The disposable PostgreSQL integration test follows a profile, blocks it, verifies the list and total hide it, verifies a new follow is denied, and checks access returns after unblocking. This test is now part of the branch CI workflow.
+
+**Reviewed without changes:** Learning activity responses validate parent guide ownership and enrollment before reading/writing drafts. Learning media image resolution joins the owner, guide, link and original uploader. Media upload receipts are resolved only by uploader. These ownership checks did not establish a confirmed IDOR in the reviewed paths; changing them without a failing test would add risk without evidence.
+
+**Outstanding deployment-specific qualification:** The in-memory discovery cache invalidation is process-local. Multiple replicas require shared invalidation or a short bounded TTL. Block policy here remains one-directional per existing product semantics. Do not characterize either as fixed by this patch.
+
+**Gate:** Do not sign off Step 2.5 until the latest backend workflow passes both the follows regression and all prior auth/learning/privacy/discovery tests.
+
 ## Test hygiene
 
 Run HTTP/PostgreSQL tests **only** against a dedicated database with `TEST_DATABASE_URL` ending in `_test`. Registration and email delivery use a controlled mock. Never test cross-user access using a real account without authorization.
