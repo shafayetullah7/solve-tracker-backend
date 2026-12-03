@@ -98,6 +98,8 @@ jobs:
         run: node scripts/test-learning-privacy-integration.mjs
       - name: Verify cross-user profile entries and media boundaries
         run: node scripts/test-profile-integration.mjs
+      - name: Verify public discovery visibility and block boundaries
+        run: node scripts/test-discover-public-integration.mjs
       - name: Verify existing password/session security integration
         run: node scripts/test-auth-integration.mjs
       - name: Exercise email ownership and pre-hijacking regressions
