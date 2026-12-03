@@ -55,3 +55,14 @@ test('distinguishes access and refresh secrets', () => {
   env.JWT_REFRESH_SECRET = env.JWT_ACCESS_SECRET;
   assert.ok(validateAuthProductionEnvironment(env).some(x => x.startsWith('JWT_REFRESH_SECRET')));
 });
+
+test('documentation-only Resend credentials cannot pass preflight', () => {
+  const env = {
+    ...valid(),
+    RESEND_API_KEY: 're_REPLACE_WITH_REAL_RESEND_KEY',
+    RESEND_FROM: 'Practice <verify@notifications.example.com>',
+  };
+  const errors = validateAuthProductionEnvironment(env);
+  assert.ok(errors.some(x => x.startsWith('RESEND_API_KEY:')));
+  assert.ok(errors.some(x => x.startsWith('RESEND_FROM:')));
+});
