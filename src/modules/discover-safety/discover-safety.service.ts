@@ -3,6 +3,7 @@ import { DISCOVER_REPORT_REASON_MAX } from '../discover/discover.config.js';
 import { DiscoverSubjectRepository } from '../discover/discover-subject.repository.js';
 import { profileNotFound } from '../discover/discover.errors.js';
 import { assertViewable } from '../discover/visibility.js';
+import { bumpDiscoverVersion } from '../discover/discover-cache.js';
 import { DiscoverSafetyRepository } from './discover-safety.repository.js';
 
 @Injectable()
@@ -24,12 +25,15 @@ export class DiscoverSafetyService {
       });
     }
     await this.safety.insertBlock(blockerId, subject.userId);
+    // Prevent cached discovery rails from exposing newly blocked profiles.
+    bumpDiscoverVersion();
   }
 
   async unblock(blockerId: string, handle: string): Promise<void> {
     const subject = await this.subjects.findByHandle(handle);
     if (!subject) return;
     await this.safety.deleteBlock(blockerId, subject.userId);
+    bumpDiscoverVersion();
   }
 
   async report(reporterId: string, handle: string, reason: string): Promise<void> {
