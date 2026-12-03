@@ -1,0 +1,49 @@
+# Phase 2 — Authorization and cross-user isolation inventory
+
+Status: **in progress**, isolated on `security/phase-2-access-control`, based on `security/phase-1-production-readiness`. This is a targeted source inventory and test plan, not a claim that all authorization issues have been discovered. No production/staging traffic was probed.
+
+## Authorization contract
+
+- Authenticated endpoints must obtain the actor identity from the authenticated session (`req.auth.user.id`), never client-supplied owner/learner IDs.
+- Each read, mutation, export, or secondary-resource lookup must constrain its database access to the actor or an explicitly authorized public visibility policy.
+- An unknown identifier and an identifier owned by another user should have indistinguishable private-resource responses (normally HTTP 404), without leaking data.
+- Parent authorization must precede nested resource selection. Supplying another guide's node, assessment, attempt, media, or block ID must not bypass ownership.
+- Mutations must recheck authorization inside the transaction/locking scope when durable state changes depend on ownership.
+- Public discovery is an intentional exception: enforce visibility flags, blocking, export projections, and public response schemas instead of exposing private tables.
+- A 401/403 response is not enough to prove IDOR protection; tests must use **real IDs belonging to a second authenticated user**.
+
+## Controller route surface — source reviewed
+
+| Controller group | Actor and guard | Owned/resource boundary | Tests and follow-up |
+|---|---|---|---|
+| `learning-guides` | `AuthSecurityGuard, AccessGuard`; all private handlers pass `req.auth.user.id` | `LearningGuidesRepository.findOwned`, `findOwnedTree`, owner-scoped enrollments/nodes/links | Cross-user guide/tree/enrollment/export/recovery/duplicate/nested-content tests added |
+| `assessments`, `attempts` | Both guards; actor derived from session | `AttemptsService.assertLearner` first checks owned guide and enrollment, validates assessment/attempt IDs | Cross-user assessment, draft, attempt reads, attempt creation tests added |
+| `learning-notes`, `learning-activity-responses`, `learning-checklist-progress` | Both guards; actor derived from session | Owner-scoped guide/node/enrollment joins | Cross-user note reads/deletion and checklist reads added; activity-block mutations remain for later fixture expansion |
+| `learning-images`, `media` | Both guards; actor derived from session | Owned guide/media joins and `MediaRepository.findOwned` | Confirm ownership predicates; image link/Cloudinary **public URL confidentiality** is a separate data-protection concern |
+| `learning-portability` | Both guards and import-rate guard | Owner-scoped import/commit and guide export/copy | Export and guide duplication denied across accounts; import ownership requires dedicated preview fixture |
+| `problems`, `topics`, `progress` | Both guards; actor derived from session | User-owned problem/topic queries and owner-specific progress | Existing learning/privacy integration covers cross-user problem references; deepen mutation coverage |
+| `profile`, `auth` | Both guards for `users/me`; sensitive auth routes with login or access guards | Session actor, owner-scoped profile rows, credentials and sessions | Verify foreign work/education entry identifiers and sensitive update behavior |
+| `discover`, `people` | Auth/visibility/mode/rate guards | Explicit discovery eligibility, block state and public projection | Existing privacy test checks public response fields and hidden learning identifiers; adversarial visibility matrix to expand |
+| `public/people` | Intentionally no `AccessGuard`, uses discover-full-mode and public rate guards | Explicit public visibility and bounded projections | Public response scan already exists; test hidden profiles and owner blocked views |
+| `platforms`, `health` | Public/reference or health-only service endpoints | No private ownership resource | Confirm intentional public exposure |
+| Google RISC webhook | Signed Google event verification, not session-cookie user auth | Google provider subject and event validation | Separate webhook threat model, not standard private IDOR route |
+
+## Confirmed findings at this step
+
+1. The sampled private controllers consistently use authenticated actor identity; source inspection did **not** establish an exploitable IDOR in these paths.
+2. Nested assessment and attempt reads authorize the parent guide before accessing attempt content. Existing services also check the assessment/guide combination.
+3. The existing PostgreSQL privacy test included some cross-user checks; Phase 2 expands those checks to real nested identifiers and unauthorised mutation attempts.
+4. Further verification is required for profile entry mutation IDs, media provenance and upload authorization, activity response blocks, and public discovery visibility. Do not mark Phase 2 fully signed off yet.
+
+## Execution stages and exit gates
+
+- **2.1 Surface inventory:** map protected/public controllers, actor provenance and ownership joins — initial review completed.
+- **2.2 Cross-user API matrix:** independently authenticated owner/attacker; real IDs for guides, nodes, assessment, attempts, notes, media, topics, problems and profile entries. Require no cross-account read/write.
+- **2.3 Nested and race scenarios:** mixed parent-child identifiers, concurrent changes, soft-deleted resources and import/export; ensure ownership remains transactionally authoritative.
+- **2.4 Discovery/public projection:** exercise no-sharing, sharing, blocked users, public web and search responses; reject leakage of private notes/guide IDs, answer keys and unpublished content.
+- **2.5 Remediation:** fix only reproducible service/repository enforcement gaps, add regression tests adjacent to the fault.
+- **2.6 CI and sign-off:** migrations, integration tests, lint, build, endpoint inventory and public exposure assertions pass; report any unverified environment/deployment cases.
+
+## Test hygiene
+
+Run HTTP/PostgreSQL tests **only** against a dedicated database with `TEST_DATABASE_URL` ending in `_test`. Registration and email delivery use a controlled mock. Never test cross-user access using a real account without authorization.
