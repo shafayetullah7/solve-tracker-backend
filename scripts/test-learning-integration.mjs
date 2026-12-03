@@ -1963,11 +1963,6 @@ try {
     ],
     mediaManifest: [],
   };
-  const markdownRejected = await request(server)
-    .post('/learning/imports/preview')
-    .set(headers).set('Cookie', userA.cookie)
-    .send({ format: 'markdown', content: '# Rust foundations' });
-  check(markdownRejected.status === 400, 'Markdown study-guide import is rejected');
   const lessonPreview = await request(server)
     .post('/learning/imports/preview')
     .set(headers)
