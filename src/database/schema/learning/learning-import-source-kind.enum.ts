@@ -20,8 +20,8 @@ export const WRITABLE_LEARNING_IMPORT_SOURCE_KINDS = [
 
 /** Export remains backward compatible with existing Markdown download support. */
 export const EXPORT_LEARNING_SOURCE_KINDS = [
-  learningImportSourceKind.Json,
   learningImportSourceKind.Markdown,
+  learningImportSourceKind.Json,
 ] as const;
 
 export type LearningImportSourceKind =
