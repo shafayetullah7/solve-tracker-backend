@@ -16,6 +16,17 @@ jobs:
     timeout-minutes: 15
     env:
       NODE_ENV: test
+      HOST: 127.0.0.1
+      PORT: '3000'
+      SWAGGER_ENABLED: 'false'
+      JWT_ACCESS_TTL_SECONDS: '600'
+      AUTH_SESSION_TTL_SECONDS: '604800'
+      PASSWORD_RESET_TTL_SECONDS: '1800'
+      ARGON2_MEMORY_KIB: '19456'
+      ARGON2_TIME_COST: '2'
+      ARGON2_PARALLELISM: '1'
+      AUTH_ACCESS_COOKIE_NAME: practice_access
+      AUTH_REFRESH_COOKIE_NAME: practice_refresh
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/practice_tracker_test
       JWT_ACCESS_SECRET: phase1-test-access-secret-not-production
       JWT_REFRESH_SECRET: phase1-test-refresh-secret-not-production
