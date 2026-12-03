@@ -215,7 +215,11 @@ try {
 
   const doc = createApiDocument(app);
   check(
-    Object.keys(doc.paths).filter((p) => p.startsWith('/auth/')).length === 13,
+    ['/auth/verify-email', '/auth/resend-verification',
+      '/auth/request-email-verification', '/auth/verify-existing-email']
+      .every(path => Boolean(doc.paths[path])) &&
+    !['/auth/google', '/auth/google/callback', '/auth/google/link/start']
+      .some(path => Boolean(doc.paths[path])),
     'OAuth redirects excluded from OpenAPI (includes set-password)',
   );
 
