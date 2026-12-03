@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   assessment-contract:
@@ -59,7 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -77,16 +77,11 @@ jobs:
         run: pnpm test:e2e
       - name: Validate Drizzle migration history
         run: pnpm db:check
-      - name: Regenerate canonical security migration (branch only)
+      - name: Verify security migration matches current Drizzle schema
         if: github.ref_name == 'security/oauth-no-implicit-link'
         run: |
-          rm -rf drizzle/20261203150000_email-ownership
           pnpm db:generate
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A drizzle
-          git commit -m "chore(db): generate canonical email ownership migration"
-          git push origin HEAD:security/oauth-no-implicit-link
+          test -z "$(git status --porcelain drizzle)"
       - name: Validate learning image migration metadata
         run: pnpm learning:images:check-migrations
       - name: Verify assessment authoring through PostgreSQL and HTTP
