@@ -5,9 +5,10 @@ import { DiscoverSubjectRepository } from '../discover/discover-subject.reposito
 import { DiscoverRepository } from '../discover/discover.repository.js';
 import { FollowsRepository } from './follows.repository.js';
 import { FollowsService } from './follows.service.js';
+import { DiscoverSafetyModule } from '../discover-safety/discover-safety.module.js';
 
 @Module({
-  imports: [DatabaseModule, MediaModule],
+  imports: [DatabaseModule, MediaModule, DiscoverSafetyModule],
   providers: [
     FollowsRepository,
     FollowsService,
