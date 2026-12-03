@@ -1868,7 +1868,7 @@ try {
     .post('/learning/imports/preview')
     .set('Origin', headers.Origin)
     .set('Cookie', userA.cookie)
-    .send({ format: 'markdown', content: '# CSRF\n' });
+    .send({ format: 'json', content: JSON.stringify(portableGraph([portableStep('csrf')])) });
   check(csrfImportPreview.status === 403, 'Import preview requires X-Requested-With');
 
   // Validate malformed imported graphs at the portability service boundary
@@ -1933,7 +1933,7 @@ try {
     .post('/learning/imports/preview')
     .set(headers)
     .set('Cookie', userA.cookie)
-    .send({ format: 'markdown', content: '# Rust foundations\nA different body\n## Borrowing\nChanged exercises.' })
+    .send({ format: 'json', content: JSON.stringify(portableGraph([portableStep('different-root'), portableStep('different-child', 'different-root')])) })
     .expect(201);
   const crossImportCommit = await request(server)
     .post(`/learning/imports/${previewForCross.body.importId}/commit`)
@@ -1942,26 +1942,39 @@ try {
     .send({ operationId: randomUUID() });
   check(crossImportCommit.status === 404, 'Other user cannot commit foreign import preview');
 
+  const lessonGuide = {
+    schemaVersion: 1,
+    title: 'Rust foundations',
+    description: '',
+    nodes: [
+      {
+        ...portableStep('root'),
+        title: 'Rust foundations',
+        blocks: [
+          { type: 'text', payload: { body: 'Understand ownership.' } },
+          { type: 'code', payload: { language: 'rust', body: '# not a curriculum heading\\nfn main() {}' } },
+        ],
+      },
+      {
+        ...portableStep('child', 'root'),
+        title: 'Borrowing',
+        blocks: [{ type: 'text', payload: { body: 'Practice reading borrowed references.' } }],
+      },
+    ],
+    mediaManifest: [],
+  };
+  const markdownRejected = await request(server)
+    .post('/learning/imports/preview')
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ format: 'markdown', content: '# Rust foundations' });
+  check(markdownRejected.status === 400, 'Markdown study-guide import is rejected');
   const lessonPreview = await request(server)
     .post('/learning/imports/preview')
     .set(headers)
     .set('Cookie', userA.cookie)
-    .send({
-      format: 'markdown',
-      content: [
-        '# Rust foundations',
-        'Understand ownership.',
-        '',
-        '~~~rust',
-        '# not a curriculum heading',
-        'fn main() {}',
-        '~~~',
-        '## Borrowing',
-        'Practice reading borrowed references.',
-      ].join('\n'),
-    })
+    .send({ format: 'json', content: JSON.stringify(lessonGuide) })
     .expect(201);
-  check(lessonPreview.body.guidePreview.nodeCount === 2, 'Markdown preview ignores code headings');
+  check(lessonPreview.body.guidePreview.nodeCount === 2, 'JSON preview returns nested curriculum steps');
   const lessonImportOperation = randomUUID();
   const importedLesson = await request(server)
     .post('/learning/imports/' + lessonPreview.body.importId + '/commit')
@@ -1974,24 +1987,24 @@ try {
     .set(headers)
     .set('Cookie', userA.cookie)
     .expect(200);
-  check(importedTree.body.nodes.length === 2, 'Markdown import creates only real heading steps');
+  check(importedTree.body.nodes.length === 2, 'JSON import creates the authored steps');
   const importedRoot = importedTree.body.nodes.find((node) => node.title === 'Rust foundations');
   const importedChild = importedTree.body.nodes.find((node) => node.title === 'Borrowing');
-  check(Boolean(importedRoot && importedChild), 'Markdown import preserves heading titles');
+  check(Boolean(importedRoot && importedChild), 'JSON import preserves step titles');
   const importedRootContent = await request(server)
     .get('/learning/guides/' + importedLesson.body.resourceId + '/nodes/' + importedRoot.id + '/content')
     .set(headers)
     .set('Cookie', userA.cookie)
     .expect(200);
-  check(importedRootContent.body.blocks.length === 2, 'Markdown import keeps lesson text and code');
+  check(importedRootContent.body.blocks.length === 2, 'JSON import keeps lesson text and code');
   check(
     importedRootContent.body.blocks[0].payload.body === 'Understand ownership.',
-    'Markdown import stores reading content',
+    'JSON import stores reading content',
   );
   check(
     importedRootContent.body.blocks[1].type === 'code' &&
       importedRootContent.body.blocks[1].payload.body === '# not a curriculum heading\nfn main() {}',
-    'Markdown import stores fenced code without altering the hierarchy',
+    'JSON import stores code without altering the hierarchy',
   );
   const importedChildContent = await request(server)
     .get('/learning/guides/' + importedLesson.body.resourceId + '/nodes/' + importedChild.id + '/content')
@@ -2000,7 +2013,7 @@ try {
     .expect(200);
   check(
     importedChildContent.body.blocks[0]?.payload.body === 'Practice reading borrowed references.',
-    'Markdown import retains nested lesson content',
+    'JSON import retains nested lesson content',
   );
 
   const calloutSource = {
@@ -2749,9 +2762,6 @@ try {
   const { LearningGuideMutationsRepository } = await import(
     '../dist/modules/learning/learning-guide-mutations.repository.js'
   );
-  const { parseMarkdownOutline, outlineToPortable } = await import(
-    '../dist/modules/learning/learning-markdown-outline.js'
-  );
   const ownerRow = await pool.query(
     'select owner_id from learning_guides where id = $1::uuid',
     [importedLesson.body.resourceId],
@@ -2805,10 +2815,9 @@ try {
   check(activityImportedNode && activityImportedNode.id !== importedRoot.id,
     'Activity portability remaps guide step IDs, not authored lesson content');
 
-  const changedMarkdown = '# Rust foundations\nA different body\n## Borrowing\nChanged exercises.';
-  const changedNodes = parseMarkdownOutline(changedMarkdown).nodes;
-  check(changedNodes.length === 2, 'Changed import fixture retains the original title and node count');
-  const changedGuide = outlineToPortable('Rust foundations', changedNodes);
+  const changedGuide = structuredClone(lessonGuide);
+  changedGuide.nodes[0].blocks[0].payload.body = 'A different body';
+  check(changedGuide.nodes.length === 2, 'Changed import fixture retains the original title and node count');
   let differentImportRejected = false;
   try {
     await app.get(LearningGuideMutationsRepository).importPortableGuide(
@@ -2831,7 +2840,7 @@ try {
       .post('/learning/imports/preview')
       .set(headers)
       .set('Cookie', userB.cookie)
-      .send({ format: 'markdown', content: `# Limit ${i}\n` });
+      .send({ format: 'json', content: JSON.stringify(portableGraph([portableStep(`limit-${i}`)])) });
     if (previewRes.status === 429) {
       importRateLimited = true;
       check(previewRes.body.code === 'RATE_LIMITED', 'Import rate limit uses RATE_LIMITED code');
