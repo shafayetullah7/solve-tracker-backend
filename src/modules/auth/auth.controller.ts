@@ -365,9 +365,15 @@ export class AuthController {
       const { codeVerifier, next, mode, linkUserId, linkSessionId } =
         this.oauthState.validateCallback(req, state);
       oauthTarget = mode === 'link' ? 'profile' : 'login';
-      const idToken = await this.google.exchangeCodeForIdToken(code, codeVerifier);
-      const profile = await this.google.verifyIdToken(idToken);
-      if (mode === 'link' && linkUserId) {
+      // Reject a different/expired local session BEFORE redeeming the Google code.
+      // Otherwise a forged or stale link callback can consume a legitimate code.
+      if (mode === 'link') {
+        if (!linkUserId || !linkSessionId) {
+          this.redirectOAuthError(
+            res, GoogleOAuthErrorCodes.OAUTH_STATE_INVALID, 'profile',
+          );
+          return;
+        }
         let identity;
         try {
           identity = await this.auth.authenticate(
@@ -375,20 +381,20 @@ export class AuthController {
           );
         } catch {
           this.redirectOAuthError(
-            res,
-            GoogleOAuthErrorCodes.OAUTH_STATE_INVALID,
-            'profile',
+            res, GoogleOAuthErrorCodes.OAUTH_STATE_INVALID, 'profile',
           );
           return;
         }
         if (identity.user.id !== linkUserId || identity.sessionId !== linkSessionId) {
           this.redirectOAuthError(
-            res,
-            GoogleOAuthErrorCodes.OAUTH_STATE_INVALID,
-            'profile',
+            res, GoogleOAuthErrorCodes.OAUTH_STATE_INVALID, 'profile',
           );
           return;
         }
+      }
+      const idToken = await this.google.exchangeCodeForIdToken(code, codeVerifier);
+      const profile = await this.google.verifyIdToken(idToken);
+      if (mode === 'link' && linkUserId) {
         await this.auth.linkGoogleToUser(linkUserId, profile);
         this.oauthState.clearCookie(res);
         res.redirect(302, frontendProfileUrl(origin, { googleLinked: true }));
