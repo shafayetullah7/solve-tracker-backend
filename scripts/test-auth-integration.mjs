@@ -385,7 +385,9 @@ try {
   );
   const doc = createApiDocument(app);
   const authPaths = Object.keys(doc.paths).filter((p) => p.startsWith('/auth/'));
-  check(authPaths.length === 10, 'Ten documented auth routes');
+  check(['/auth/register', '/auth/verify-email', '/auth/resend-verification',
+    '/auth/request-email-verification', '/auth/verify-existing-email']
+    .every(route => authPaths.includes(route)), 'Email ownership routes documented');
   const sessionSchema =
     doc.paths['/auth/session']?.get?.responses?.['200']?.content?.[
       'application/json'
