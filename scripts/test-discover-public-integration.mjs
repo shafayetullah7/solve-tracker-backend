@@ -100,6 +100,11 @@ try {
     'demo-password-1',
   );
 
+  const { getDiscoverVersion } = await import('../dist/modules/discover/discover-cache.js');
+  const beforeBlockVersion = getDiscoverVersion();
+  await request(server).get('/discover/for-you')
+    .set({ ...headers, Cookie: cookie }).expect(200);
+
   await request(server)
     .put('/people/demo-summary/block')
     .set({ ...headers, Cookie: cookie })
@@ -109,6 +114,8 @@ try {
     .get('/people/demo-summary')
     .set({ ...headers, Cookie: cookie })
     .expect(404);
+  check(getDiscoverVersion() > beforeBlockVersion,
+    'Blocking invalidates cached discovery recommendations');
   for (const url of [
     '/people/demo-summary/activity?weeks=4',
     '/people/demo-summary/compare',
@@ -146,9 +153,12 @@ try {
     .post(`/people/demo-topics/topics/${publicTopicId}/copy`)
     .set({ ...headers, Cookie: cookie }).expect(404);
   // Unblocking restores the route without changing owner sharing preferences.
+  const preUnblockVersion = getDiscoverVersion();
   await request(server)
     .delete('/people/demo-topics/block')
     .set({ ...headers, Cookie: cookie }).expect(204);
+  check(getDiscoverVersion() > preUnblockVersion,
+    'Unblocking refreshes cached discovery recommendations');
   await request(server).get('/people/demo-topics/topics')
     .set({ ...headers, Cookie: cookie }).expect(200);
 
