@@ -60,6 +60,22 @@ The service now locks the owner-scoped preview row in a PostgreSQL transaction, 
 
 **Gate:** `node scripts/test-learning-privacy-integration.mjs` in the full backend CI workflow, backed only by disposable PostgreSQL. This step is not signed off until the latest branch CI run succeeds.
 
+## Step 2.4 — Discovery visibility and authenticated block boundaries
+
+**Confirmed issue:** The authenticated `/people/:handle` profile read checked whether the requesting viewer had blocked the subject, but sibling endpoints for activity, topic boards, public-topic details, public-topic problems, peer comparisons and topic copies did not consistently enforce the same block policy. A logged-in viewer could still use direct URLs to inspect or copy a profile they had blocked, despite that profile being removed from discovery search.
+
+**Remediation:** Each affected authenticated path now receives the actor from the session and invokes `DiscoverSafetyService.assertNotBlocked(viewerId, subjectUserId)` before retrieving or mutating subject data. `PeopleCopyService` and `CompareService` reuse the existing safety service rather than introducing a new authorization mechanism. Peer benchmarks also exclude blocked IDs.
+
+**Cache issue:** `/discover/for-you` uses an in-process cached recommendation payload. Block/unblock now increments the discovery cache version after database mutation, invalidating previously cached recommendations within that process. This does **not** provide instantaneous invalidation across multiple server replicas; multi-instance deployments require shared invalidation or a deployment-approved short cache TTL.
+
+**Anonymous public web remains opt-in:** `/public/people/*` has no authenticated viewer and cannot apply a viewer's personal block list. Access continues to require `users.public_web=true`, the appropriate `practice_visibility` setting, and `topics.is_public=true` for individual topic content. The API omits private topic IDs and private profile fields.
+
+**Regression coverage:** `scripts/test-discover-public-integration.mjs` now exercises real seeded profiles and topics, including blocked direct routes and copies, the cached-discovery version change, unblocking, anonymous public-web opt-in, guessed private topic IDs, and visibility downgrade from topics to summary. This script is run within the existing disposable PostgreSQL backend CI workflow.
+
+**Policy note:** The existing block model is *viewer-initiated* (`blocker_id -> blocked_id`). This phase makes that direction consistent across authenticated discovery. A stronger reciprocal block policy (preventing a blocked target from seeing the blocker's otherwise shared content) is a separate product/security decision; do not silently change it under an IDOR fix.
+
+**Exit gate:** Build, unit tests, migration checks, existing learning/privacy tests and the expanded public-discovery PostgreSQL regression must all pass at the branch HEAD. Production proxies and multi-replica cache behavior remain unverified.
+
 ## Test hygiene
 
 Run HTTP/PostgreSQL tests **only** against a dedicated database with `TEST_DATABASE_URL` ending in `_test`. Registration and email delivery use a controlled mock. Never test cross-user access using a real account without authorization.
