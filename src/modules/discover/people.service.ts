@@ -99,13 +99,15 @@ export class PeopleService {
     });
   }
 
-  async getActivity(handle: string, weeks: number) {
+  async getActivity(handle: string, weeks: number, viewerId: string) {
     const subject = assertViewable(await this.resolveSubject(handle), 'summary');
+    await this.safety.assertNotBlocked(viewerId, subject.userId);
     return this.progress.getActivity(subject.userId, weeks);
   }
 
-  async getTopics(handle: string) {
+  async getTopics(handle: string, viewerId: string) {
     const subject = assertViewable(await this.resolveSubject(handle), 'topics');
+    await this.safety.assertNotBlocked(viewerId, subject.userId);
     const rows = await this.people.loadTopicBoard(subject.userId);
     return {
       items: rows.map((row) =>
@@ -127,6 +129,8 @@ export class PeopleService {
       await this.resolveSubject(handle),
       'publicTopic',
     );
+    await this.safety.assertNotBlocked(viewerId, subject.userId);
+    await this.safety.assertNotBlocked(viewerId, subject.userId);
     const topic = await this.people.findPublicTopic(subject.userId, topicId);
     if (!topic) throw profileNotFound();
     const [histogramRows, copies30d, moreLists] = await Promise.all([
