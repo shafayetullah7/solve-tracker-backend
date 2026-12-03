@@ -21,7 +21,7 @@ export class EmailService {
           new URL(database).pathname.endsWith('_test')) {
         const file = resolve(output);
         await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-        await appendFile(file, JSON.stringify({ purpose, registrationId, token, to }) + '\\n',
+        await appendFile(file, JSON.stringify({ purpose, registrationId, token, to }) + '\n',
           { encoding: 'utf8', mode: 0o600 });
       }
       return;
