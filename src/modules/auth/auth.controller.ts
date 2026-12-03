@@ -301,6 +301,7 @@ export class AuthController {
   }
 
   @Post('google/link/start')
+  @HttpCode(200)
   @UseGuards(AccessGuard)
   @ApiExcludeEndpoint()
   async startGoogleLink(

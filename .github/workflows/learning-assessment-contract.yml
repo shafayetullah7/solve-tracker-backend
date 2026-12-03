@@ -96,5 +96,7 @@ jobs:
         run: node scripts/test-learning-privacy-integration.mjs
       - name: Exercise email ownership and pre-hijacking regressions
         run: node scripts/test-email-ownership-integration.mjs
+      - name: Verify Google OAuth linking and account ownership through HTTP
+        run: node scripts/test-google-oauth-integration.mjs
       - name: Verify generated API contract
         run: pnpm api:check

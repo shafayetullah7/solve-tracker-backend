@@ -9,6 +9,8 @@ import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { authTestEnvironment } from '../test/auth-env.ts';
 import { GOOGLE_OAUTH_STATE_COOKIE } from '../dist/modules/auth/google/google-oauth.constants.js';
+import { EmailService } from '../dist/modules/email/email.service.js';
+import { withVerificationEmailService, activateTestRegistration } from './lib/verification-test-outbox.mjs';
 
 const target = process.env.TEST_DATABASE_URL;
 if (!target || !new URL(target).pathname.endsWith('_test'))
@@ -59,6 +61,8 @@ try {
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(GoogleOAuthService)
     .useValue(googleMock)
+    .overrideProvider(EmailService)
+    .useValue(withVerificationEmailService())
     .compile();
   const app = module.createNestApplication({ logger: false });
   configureApp(app, true);
@@ -141,11 +145,12 @@ try {
 
   const password = 'another testing passphrase 🌱';
   const pwEmail = `link-http-${randomUUID()}@example.test`;
-  await agent
+  const registration = await agent
     .post('/auth/register')
     .set(csrfHeaders)
     .send({ name: 'Link User', email: pwEmail, password })
-    .expect(201);
+    .expect(202);
+  await activateTestRegistration(app.getHttpServer(), registration, csrfHeaders);
   const login = await agent
     .post('/auth/login')
     .set(csrfHeaders)
@@ -161,10 +166,15 @@ try {
   };
   googleMock.verifyIdToken = async () => linkProfile;
 
+  await agent.get('/auth/google?mode=link').set('Cookie', pwCookie).expect(302);
+  await agent.post('/auth/google/link/start').set(csrfHeaders)
+    .set('Cookie', pwCookie).send({ password: 'wrong password' }).expect(403);
   const linkStart = await agent
-    .get('/auth/google?mode=link')
+    .post('/auth/google/link/start')
+    .set(csrfHeaders)
     .set('Cookie', pwCookie)
-    .expect(302);
+    .send({ password })
+    .expect(200);
   const linkStateCookie = linkStart.headers['set-cookie']?.find((c) =>
     c.startsWith(`${GOOGLE_OAUTH_STATE_COOKIE}=`),
   );
@@ -173,7 +183,7 @@ try {
     ?.split('=')
     .slice(1)
     .join('=');
-  const linkState = new URL(linkStart.headers.location).searchParams.get('state');
+  const linkState = new URL(linkStart.body.authorizationUrl).searchParams.get('state');
   const linkCallback = await agent
     .get(`/auth/google/callback?code=abc&state=${linkState}`)
     .set(
@@ -205,7 +215,7 @@ try {
 
   const doc = createApiDocument(app);
   check(
-    Object.keys(doc.paths).filter((p) => p.startsWith('/auth/')).length === 9,
+    Object.keys(doc.paths).filter((p) => p.startsWith('/auth/')).length === 13,
     'OAuth redirects excluded from OpenAPI (includes set-password)',
   );
 
