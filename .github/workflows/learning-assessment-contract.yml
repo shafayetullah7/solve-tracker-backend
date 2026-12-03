@@ -77,6 +77,11 @@ jobs:
         run: pnpm test:e2e
       - name: Validate Drizzle migration history
         run: pnpm db:check
+      - name: Verify email ownership migration snapshot matches schema
+        if: github.ref_name == 'security/oauth-no-implicit-link'
+        run: |
+          pnpm db:generate
+          test -z "$(git status --porcelain drizzle)"
       - name: Validate learning image migration metadata
         run: pnpm learning:images:check-migrations
       - name: Verify assessment authoring through PostgreSQL and HTTP
