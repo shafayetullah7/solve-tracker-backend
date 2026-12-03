@@ -35,6 +35,8 @@
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "auth:cleanup": "node scripts/cleanup-expired-auth-challenges.mjs",
+    "auth:preflight": "node scripts/production-auth-preflight.mjs",
+    "auth:preflight:db": "node scripts/production-auth-preflight.mjs --db-report",
     "learning:images:check-migrations": "node scripts/verify-learning-image-migration-sources.mjs",
     "verify:pg-enums": "node scripts/verify-pg-enum-conventions.mjs",
     "api:export": "pnpm build && node scripts/export-openapi.mjs",
