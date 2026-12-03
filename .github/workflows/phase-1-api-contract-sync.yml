@@ -14,6 +14,21 @@ jobs:
   regenerate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/practice_tracker_test
+      JWT_ACCESS_SECRET: phase1-test-access-secret-not-production
+      JWT_REFRESH_SECRET: phase1-test-refresh-secret-not-production
+      JWT_ISSUER: practice-backend
+      JWT_AUDIENCE: practice-api
+      FRONTEND_ORIGIN: http://localhost:3001
+      EMAIL_DELIVERY_MODE: mock
+      AUTH_COOKIE_SECURE: 'false'
+      CLOUDINARY_CLOUD_NAME: contract_test
+      CLOUDINARY_API_KEY: contract_test
+      CLOUDINARY_API_SECRET: contract_test
+      GOOGLE_OAUTH_ENABLED: 'false'
+      GOOGLE_RISC_ENABLED: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
