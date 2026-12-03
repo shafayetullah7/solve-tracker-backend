@@ -80,10 +80,17 @@ try {
   await verify(pendingAgain).expect(400);
   await verify(pendingAgain, mail.get(pendingAgain.id).token).expect(204); track();
 
+  const expired = await start(`expired-${randomUUID()}@example.test`);
+  await pool.query("UPDATE pending_registrations SET challenge_expires_at = now() - interval '1 second' WHERE id = $1",
+    [expired.id]);
+  await verify(expired).expect(400); track();
+
   const duplicateEmail = `duplicate-${randomUUID()}@example.test`;
   const first = await start(duplicateEmail), second = await start(duplicateEmail);
-  await verify(first).expect(204);
-  await verify(second).expect(400); track();
+  const raced = await Promise.all([verify(first), verify(second)]);
+  assert.deepEqual(raced.map(response => response.status).sort(), [204, 400],
+    'exactly one of two simultaneous activations may claim an email');
+  track();
 
   await pool.query('UPDATE users SET email_verified_at = NULL WHERE email = $1', [email]);
   await request(server).post('/auth/request-email-verification').set(headers)
