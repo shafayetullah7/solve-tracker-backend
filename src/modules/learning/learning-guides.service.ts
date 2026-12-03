@@ -194,7 +194,62 @@ export class LearningGuidesService {
 
   async list(ownerId: string, query: ListGuidesQuery) {
     const { items, total } = await this.repository.listOwned(ownerId, query);
-    return { items: items.map(toGuideResponse), meta: { page: query.page, pageSize: query.pageSize, total } };
+    const data = await this.repository.listLibrarySummaryData(ownerId, items.map((guide) => guide.id));
+    const nodesByGuide = new Map<string, typeof data.nodes>();
+    for (const node of data.nodes) {
+      const group = nodesByGuide.get(node.guideId) ?? [];
+      group.push(node);
+      nodesByGuide.set(node.guideId, group);
+    }
+    const enrollmentByGuide = new Map(data.enrollments.map((row) => [row.guideId, row]));
+    const completedByGuide = new Map<string, Set<string>>();
+    for (const row of data.completed) {
+      const group = completedByGuide.get(row.guideId) ?? new Set<string>();
+      group.add(row.nodeId);
+      completedByGuide.set(row.guideId, group);
+    }
+
+    // Gated steps depend on assessments and linked problem outcomes. Reuse
+    // the authoritative evaluator for those guides rather than counting
+    // manual completions as gated passes. Ordinary guides use only batch SQL.
+    const gatedCompletedByGuide = new Map<string, Set<string>>();
+    const gatedGuides = items.filter((guide) =>
+      (nodesByGuide.get(guide.id) ?? []).some((node) => node.completionMode === 'gated'));
+    for (let offset = 0; offset < gatedGuides.length; offset += 4) {
+      await Promise.all(gatedGuides.slice(offset, offset + 4).map(async (guide) => {
+        const enrollment = enrollmentByGuide.get(guide.id);
+        if (!enrollment) return;
+        gatedCompletedByGuide.set(guide.id,
+          await this.gatedCompletion.resolveCompleteGatedNodeIds(enrollment.id, guide.id, ownerId));
+      }));
+    }
+
+    return {
+      items: items.map((guide) => {
+        const nodes = buildHierarchy(nodesByGuide.get(guide.id) ?? []).preorder;
+        const manuallyCompleted = completedByGuide.get(guide.id) ?? new Set<string>();
+        const gatedCompleted = gatedCompletedByGuide.get(guide.id) ?? new Set<string>();
+        const completed = new Set<string>();
+        for (const node of nodes) {
+          if (node.completionMode === 'gated'
+            ? gatedCompleted.has(node.id)
+            : manuallyCompleted.has(node.id)) completed.add(node.id);
+        }
+        const enrollment = enrollmentByGuide.get(guide.id);
+        const saved = nodes.find((node) => node.id === enrollment?.resumeNodeId);
+        const next = saved ?? nodes.find((node) => node.required && !completed.has(node.id)) ?? nodes[0];
+        return {
+          ...toGuideResponse(guide),
+          summary: {
+            progress: summarizeProgress(nodes, completed),
+            resumeNodeId: next?.id ?? null,
+            nextTitle: next?.title ?? null,
+            lastActivityAt: enrollment?.lastActivityAt?.toISOString() ?? null,
+          },
+        };
+      }),
+      meta: { page: query.page, pageSize: query.pageSize, total },
+    };
   }
 
   private parseId(raw: string): string {
