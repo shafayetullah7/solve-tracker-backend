@@ -248,6 +248,62 @@ try {
       a.user.id,
     'New password works',
   );
+  // Password changes must invalidate all device sessions and any recovery
+  // links issued before the change. Failed reauthentication changes nothing.
+  const passwordChangeAccount = await signup();
+  const changeDeviceA = await auth.login({ email: passwordChangeAccount.email, password });
+  const changeDeviceB = await auth.login({ email: passwordChangeAccount.email, password });
+  await auth.forgot(passwordChangeAccount.email);
+  const preChangeResetToken = sent.at(-1).token;
+  await assert.rejects(
+    auth.changePassword(passwordChangeAccount.user.id, {
+      currentPassword: 'incorrect password',
+      newPassword: resetPassword,
+    }),
+    (error) => error.getStatus() === 401,
+  );
+  count++;
+  check(
+    (await auth.authenticate(changeDeviceA.tokens.access)).user.id === passwordChangeAccount.user.id,
+    'Incorrect current password leaves existing sessions active',
+  );
+  await auth.changePassword(passwordChangeAccount.user.id, {
+    currentPassword: password,
+    newPassword: resetPassword,
+  });
+  await assert.rejects(
+    auth.authenticate(changeDeviceA.tokens.access),
+    (error) => error.getStatus() === 401,
+  );
+  count++;
+  await assert.rejects(
+    auth.refresh(changeDeviceA.tokens.refresh),
+    (error) => error.getStatus() === 401,
+  );
+  count++;
+  await assert.rejects(
+    auth.authenticate(changeDeviceB.tokens.access),
+    (error) => error.getStatus() === 401,
+  );
+  count++;
+  await assert.rejects(
+    auth.refresh(changeDeviceB.tokens.refresh),
+    (error) => error.getStatus() === 401,
+  );
+  count++;
+  await assert.rejects(
+    auth.reset({ token: preChangeResetToken, password }),
+    (error) => error.getStatus() === 400,
+  );
+  count++;
+  await assert.rejects(auth.login({ email: passwordChangeAccount.email, password }));
+  count++;
+  check(
+    (await auth.login({ email: passwordChangeAccount.email, password: resetPassword })).user.id ===
+      passwordChangeAccount.user.id,
+    'Password change accepts the new password and rejects the old password',
+  );
+
   const b = await signup();
   const unaffectedSession = await auth.login({ email: b.email, password });
   await auth.forgot(b.email);
