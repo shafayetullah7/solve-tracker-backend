@@ -7,6 +7,8 @@ export {
 } from './auth-provider.enum.js';
 export { authSessions } from './auth-sessions.table.js';
 export type { AuthSession } from './auth-sessions.table.js';
+export { pendingRegistrations } from './pending-registrations.table.js';
+export { emailVerificationChallenges } from './email-verification-challenges.table.js';
 export { passwordResetTokens } from './password-reset-tokens.table.js';
 export type { PasswordResetToken } from './password-reset-tokens.table.js';
 export { authProviderIdentities } from './auth-provider-identities.table.js';

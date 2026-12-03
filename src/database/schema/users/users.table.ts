@@ -24,6 +24,7 @@ export const users = pgTable(
     name: text('name').notNull(),
     email: text('email').notNull().unique(),
     passwordHash: text('password_hash'),
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     handle: text('handle').notNull(),
     handleChangedAt: timestamp('handle_changed_at', { withTimezone: true }),
     bio: text('bio').notNull().default(''),

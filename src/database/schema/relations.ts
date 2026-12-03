@@ -5,6 +5,8 @@ import { platforms } from './platforms/platforms.table.js';
 // Import leaf tables here to avoid a cycle through the public schema barrel.
 import { users } from './users/users.table.js';
 import { authSessions } from './auth/auth-sessions.table.js';
+import { pendingRegistrations } from './auth/pending-registrations.table.js';
+import { emailVerificationChallenges } from './auth/email-verification-challenges.table.js';
 import { passwordResetTokens } from './auth/password-reset-tokens.table.js';
 import { authProviderIdentities } from './auth/auth-provider-identities.table.js';
 import { riscEventReceipts } from './auth/risc-event-receipts.table.js';
@@ -64,6 +66,8 @@ const tables = {
   users,
   authSessions,
   passwordResetTokens,
+  pendingRegistrations,
+  emailVerificationChallenges,
   authProviderIdentities,
   riscEventReceipts,
   topics,
