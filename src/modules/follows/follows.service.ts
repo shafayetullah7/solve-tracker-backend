@@ -104,12 +104,13 @@ export class FollowsService {
 
   async listFollowing(viewerId: string, query: FollowingListQuery) {
     const start = (query.page - 1) * PEOPLE_PAGE_SIZE;
+    const blocked = new Set(await this.safety.listBlockedIds(viewerId));
     const { ids, total } = await this.follows.listFolloweeIds(
       viewerId,
       PEOPLE_PAGE_SIZE,
       start,
+      [...blocked],
     );
-    const blocked = new Set(await this.safety.listBlockedIds(viewerId));
     const snapshots = await this.discover.loadPersonSnapshots(ids.filter(id => !blocked.has(id)));
     const byId = new Map(snapshots.map((s) => [s.userId, s]));
     const viewable: ScoredPerson[] = [];
