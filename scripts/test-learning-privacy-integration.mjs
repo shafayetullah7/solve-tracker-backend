@@ -384,6 +384,50 @@ try {
     .set('Cookie', viewer.cookie);
   check(refsCross.status === 404, 'Viewer cannot read owner problem learning references');
 
+  // Phase 2: all nested identifiers belong to a guide that the viewer cannot own.
+  // Use real seeded IDs, not random unknown IDs, to detect IDOR/BOLA regressions.
+  const ownerOnlyReads = [
+    `/learning/guides/${guideId}`,
+    `/learning/guides/${guideId}/tree`,
+    `/learning/guides/${guideId}/enrollment`,
+    `/learning/guides/${guideId}/recovery`,
+    `/learning/guides/${guideId}/export?format=json`,
+    `/learning/guides/${guideId}/nodes/${nodeId}/content`,
+    `/learning/guides/${guideId}/nodes/${nodeId}/notes`,
+    `/learning/guides/${guideId}/nodes/${nodeId}/checklist`,
+    `/learning/guides/${guideId}/assessments`,
+    `/learning/guides/${guideId}/assessments/${assessmentId}`,
+    `/learning/guides/${guideId}/assessments/${assessmentId}/draft`,
+    `/learning/guides/${guideId}/assessments/${assessmentId}/attempts/${attemptId}`,
+  ];
+  for (const path of ownerOnlyReads) {
+    const result = await request(server).get(path)
+      .set(headers).set('Cookie', viewer.cookie);
+    check(result.status === 404, `Cross-user read denied: ${path}`);
+    assertNoNeedles(result.body, needles, `Cross-user read ${path}`);
+  }
+  const crossCreate = await request(server)
+    .post(`/learning/guides/${guideId}/assessments/${assessmentId}/attempts`)
+    .set(headers).set('Cookie', viewer.cookie);
+  check(crossCreate.status === 404, 'Cross-user assessment attempt creation denied');
+  const crossCopy = await request(server)
+    .post(`/learning/guides/${guideId}/copies`)
+    .set(headers).set('Cookie', viewer.cookie)
+    .send({ operationId: randomUUID() });
+  check(crossCopy.status === 404, 'Cross-user guide duplication denied');
+  const crossNoteMutation = await request(server)
+    .delete(`/learning/guides/${guideId}/nodes/${nodeId}/notes`)
+    .set(headers).set('Cookie', viewer.cookie)
+    .send({ expectedRevision: '1' });
+  check([400, 404].includes(crossNoteMutation.status),
+    'Cross-user note deletion cannot succeed (including rejected malformed revision)');
+  // Repeat a private owner read after attack attempts; no adverse mutation.
+  const intact = await request(server)
+    .get(`/learning/guides/${guideId}`)
+    .set(headers).set('Cookie', owner.cookie)
+    .expect(200);
+  check(intact.body.id === guideId, 'Owner guide remains accessible after cross-user mutations');
+
   console.log(`Passed ${count} PostgreSQL/HTTP learning privacy assertions.`);
 } finally {
   if (emails.length) {
