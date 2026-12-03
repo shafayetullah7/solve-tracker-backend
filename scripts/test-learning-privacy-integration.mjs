@@ -158,6 +158,34 @@ try {
   needles.push(guideId);
   check(!!guideId, 'Guide seeded with marker title');
 
+  // Phase 3.2: SQL metacharacters are data, not guide-search syntax.
+  // A true expression such as OR 1=1 must never bypass the owner's scope.
+  const injectionQueries = [
+    "' OR 1=1 --",
+    "'; DROP TABLE learning_guides; --",
+    "' UNION SELECT * FROM users --",
+  ];
+  for (const injectedSearch of injectionQueries) {
+    const ownerSearch = await request(server)
+      .get('/learning/guides')
+      .query({ search: injectedSearch })
+      .set(headers).set('Cookie', owner.cookie).expect(200);
+    check(ownerSearch.body.meta.total === 0 &&
+      !ownerSearch.body.items.some(item => item.id === guideId),
+    'SQL-looking search terms cannot alter query logic');
+    const viewerSearch = await request(server)
+      .get('/learning/guides')
+      .query({ search: injectedSearch })
+      .set(headers).set('Cookie', viewer.cookie).expect(200);
+    check(viewerSearch.body.meta.total === 0,
+      'SQL-looking search terms cannot reveal a different user guide');
+  }
+  const literalGuideSearch = await request(server)
+    .get('/learning/guides').query({ search: MARKER_TITLE.toLowerCase() })
+    .set(headers).set('Cookie', owner.cookie).expect(200);
+  check(literalGuideSearch.body.items.some(item => item.id === guideId),
+    'Ordinary literal search still finds the owner guide');
+
   const tree = await request(server)
     .get(`/learning/guides/${guideId}/tree`)
     .set(headers)
