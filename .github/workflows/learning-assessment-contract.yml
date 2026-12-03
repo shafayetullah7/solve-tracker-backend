@@ -99,7 +99,23 @@ jobs:
       - name: Verify cross-user profile entries and media boundaries
         run: node scripts/test-profile-integration.mjs
       - name: Verify discovery visibility modes and public projections
-        run: node scripts/test-discover-people-integration.mjs
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/practice_discover_test
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/practice_discover_test
+        run: |
+          node --input-type=module -e '
+            import pg from "pg";
+            const client = new pg.Client({
+              connectionString: "postgresql://postgres:postgres@127.0.0.1:5432/postgres",
+            });
+            await client.connect();
+            try {
+              await client.query("CREATE DATABASE practice_discover_test");
+            } finally {
+              await client.end();
+            }
+          '
+          node scripts/test-discover-people-integration.mjs
       - name: Verify public discovery visibility and block boundaries
         run: node scripts/test-discover-public-integration.mjs
       - name: Verify following isolation under blocked profiles
