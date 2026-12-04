@@ -14,16 +14,20 @@ USER node
 EXPOSE 3000
 CMD ["pnpm", "start:dev"]
 
-# Production image for registry deploy (CI pushes this target).
-FROM base AS production
-
-ENV NODE_ENV=production
+# Compile and remove build-only packages in an intermediate stage. Never
+# inherit this stage's image layers into the production runtime image.
+FROM base AS production-build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build \
-  && pnpm prune --prod \
-  && chown -R node:node /app
+RUN pnpm build && pnpm prune --prod
+
+FROM node:26.13.1-bookworm-slim AS production
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=production-build --chown=node:node /app/package.json ./package.json
+COPY --from=production-build --chown=node:node /app/node_modules ./node_modules
+COPY --from=production-build --chown=node:node /app/dist ./dist
 USER node
 
 EXPOSE 3000
