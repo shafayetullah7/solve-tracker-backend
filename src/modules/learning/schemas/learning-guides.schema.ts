@@ -25,7 +25,7 @@ export const patchGuideSchema = z.strictObject({
 });
 
 export const listGuidesQuerySchema = z.strictObject({
-  page: z.coerce.number().int().min(1).max(10000).default(1),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
   status: z.enum(['active', 'archived', 'deleted']).default('active'),
   search: z.string().trim().max(200).optional(),
