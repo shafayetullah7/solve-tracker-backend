@@ -30,7 +30,7 @@ export const problemStatusSchema = z.enum(['unsolved', 'solved']);
 
 export const listProblemsQuerySchema = z
   .strictObject({
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(1000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
     q: z
       .string()
