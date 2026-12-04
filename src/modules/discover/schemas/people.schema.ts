@@ -84,7 +84,7 @@ export const publicProblemRowSchema = z.strictObject({
 });
 
 export const listPeopleProblemsQuerySchema = z.strictObject({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
   status: problemStatusSchema.optional(),
   platform: z.enum(LIST_PLATFORM_FILTER_SLUGS).optional(),
