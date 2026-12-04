@@ -2,7 +2,7 @@ name: Learning experience backend QA
 
 on:
   push:
-    branches: [feature/learning-experience, security/oauth-no-implicit-link, security/phase-1-production-readiness, security/phase-2-access-control, security/phase-3-input-validation, security/phase-4-session-hardening, security/phase-5-resource-limits]
+    branches: [feature/learning-experience, security/oauth-no-implicit-link, security/phase-1-production-readiness, security/phase-2-access-control, security/phase-3-input-validation, security/phase-4-session-hardening, security/phase-5-resource-limits, security/phase-6-deployment-hardening]
   workflow_dispatch:
 
 permissions:
@@ -67,6 +67,12 @@ jobs:
         run: |
           npm install --global pnpm@12.18.0
           pnpm install --frozen-lockfile
+      - name: Build hardened production container
+        run: docker build --target production -t practice-backend:security-ci .
+      - name: Verify production container runs as non-root and starts
+        run: |
+          test "$(docker image inspect practice-backend:security-ci --format '{{.Config.User}}')" = "node"
+          docker run --rm --entrypoint node practice-backend:security-ci -e "const fs = require('node:fs'); if (process.getuid() === 0 || !fs.existsSync('/app/dist/main.js')) process.exit(1)"
       - name: Lint backend
         run: pnpm lint
       - name: Build backend
