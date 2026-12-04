@@ -9,6 +9,7 @@ type CacheEntry<T> = { value: T; expiresAt: number; version: number };
 let discoverVersion = 0;
 
 const store = new Map<string, CacheEntry<unknown>>();
+let nextPruneAt = 0;
 
 export function getDiscoverVersion(): number {
   return discoverVersion;
@@ -21,12 +22,15 @@ export function bumpDiscoverVersion(): void {
 export function resetDiscoverVersionForTests(): void {
   discoverVersion = 0;
   store.clear();
+  nextPruneAt = 0;
 }
 
-function pruneExpired(now: number): void {
+function pruneExpired(now: number, atCapacity = false): void {
+  if (!atCapacity && now < nextPruneAt) return;
   for (const [key, entry] of store) {
     if (entry.expiresAt <= now) store.delete(key);
   }
+  nextPruneAt = now + 30_000;
 }
 
 export function discoverCacheGet<T>(key: string): T | undefined {
@@ -50,7 +54,7 @@ export function discoverCacheSet<T>(
   ttlMs: number = DISCOVER_CACHE_TTL_MS,
 ): void {
   const now = Date.now();
-  pruneExpired(now);
+  pruneExpired(now, store.size >= DISCOVER_CACHE_MAX_ENTRIES && !store.has(key));
   if (store.size >= DISCOVER_CACHE_MAX_ENTRIES && !store.has(key)) {
     const first = store.keys().next().value;
     if (first) store.delete(first);
