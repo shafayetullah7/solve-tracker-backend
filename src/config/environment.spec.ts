@@ -84,6 +84,22 @@ describe('environment schema', () => {
     expect(config.EMAIL_DELIVERY_MODE).toBe('resend');
   });
 
+  it.each([
+    ['CLOUDINARY_CLOUD_NAME', 'your_cloud_name'],
+    ['CLOUDINARY_API_KEY', 'your_api_key'],
+    ['CLOUDINARY_API_SECRET', 'test_api_secret'],
+  ])('rejects a placeholder production %s', (key, value) => {
+    const result = environmentSchema.safeParse({
+      ...productionEnvironmentFixture,
+      [key]: value,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((issue) => issue.path[0] === key)).toBe(true);
+      expect(JSON.stringify(result.error.issues)).not.toContain(value);
+    }
+  });
+
   it('rejects Swagger enabled in production', () => {
     expect(
       environmentSchema.safeParse({
