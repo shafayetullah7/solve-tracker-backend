@@ -10,6 +10,7 @@ import { authError } from './auth.errors.js';
 export class AuthLimiter {
   private readonly entries = new Map<string, { count: number; end: number }>();
   private nextSweepAt = 0;
+  private nextCapacitySweepAt = 0;
   check(
     key: string,
     limit: number,
@@ -17,9 +18,12 @@ export class AuthLimiter {
     increment = true,
   ): number {
     const now = Date.now();
-    if (now >= this.nextSweepAt || (this.entries.size >= 10_000 && !this.entries.has(key))) {
+    const fullNewKey = this.entries.size >= 10_000 && !this.entries.has(key);
+    if (now >= this.nextSweepAt ||
+        (fullNewKey && now >= this.nextCapacitySweepAt)) {
       for (const [k, v] of this.entries) if (v.end <= now) this.entries.delete(k);
       this.nextSweepAt = now + 30_000;
+      this.nextCapacitySweepAt = now + 1_000;
     }
     let entry = this.entries.get(key);
     if (entry && entry.end <= now) {
