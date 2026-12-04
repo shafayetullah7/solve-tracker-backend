@@ -15,4 +15,7 @@ export const productionEnvironmentFixture = {
   EMAIL_DELIVERY_MODE: 'resend',
   RESEND_API_KEY: 're_production_test_key_not_real_32chars',
   RESEND_FROM: 'Practice <noreply@practice.example.com>',
+  CLOUDINARY_CLOUD_NAME: 'prodmedia',
+  CLOUDINARY_API_KEY: '123456789abcdef',
+  CLOUDINARY_API_SECRET: 'abc123def456ghi789jkl',
 } as const;
