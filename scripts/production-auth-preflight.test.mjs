@@ -17,6 +17,9 @@ const valid = () => ({
   JWT_ISSUER: 'practice-backend',
   JWT_AUDIENCE: 'practice-api',
   SWAGGER_ENABLED: 'false',
+  CLOUDINARY_CLOUD_NAME: 'production-media',
+  CLOUDINARY_API_KEY: '123456789abcdef',
+  CLOUDINARY_API_SECRET: 'abcdef1234567890abcdef',
 });
 
 test('valid production-shaped configuration passes without secrets or network', () => {
@@ -33,6 +36,10 @@ test('rejects insecure mail and session configurations', () => {
     ['SWAGGER_ENABLED', 'true'],
     ['RESEND_FROM', 'mail@example.com'],
     ['RESEND_API_KEY', 'dummy'],
+    ['CLOUDINARY_CLOUD_NAME', 'your_cloud_name'],
+    ['CLOUDINARY_API_KEY', 'your_api_key'],
+    ['CLOUDINARY_API_SECRET', 'your_api_secret'],
+    ['CLOUDINARY_API_SECRET', 'short'],
     ['TEST_EMAIL_OUTBOX_FILE', '/tmp/outbox.txt'],
   ];
   for (const [key, value] of cases) {
@@ -48,6 +55,16 @@ test('does not emit credential values in validation errors', () => {
   assert.ok(errors.includes('RESEND_API_KEY'));
   assert.ok(!errors.includes(env.JWT_ACCESS_SECRET));
   assert.ok(!errors.includes(env.RESEND_API_KEY));
+});
+
+test('rejects omitted Cloudinary credentials and never reveals their values', () => {
+  const env = valid();
+  delete env.CLOUDINARY_API_SECRET;
+  const issues = validateAuthProductionEnvironment(env);
+  assert.ok(issues.some((issue) => issue.startsWith('CLOUDINARY_API_SECRET:')));
+  const wrong = { ...valid(), CLOUDINARY_API_SECRET: 'your_private_example_key' };
+  const text = validateAuthProductionEnvironment(wrong).join('\n');
+  assert.ok(!text.includes(wrong.CLOUDINARY_API_SECRET));
 });
 
 test('distinguishes access and refresh secrets', () => {
