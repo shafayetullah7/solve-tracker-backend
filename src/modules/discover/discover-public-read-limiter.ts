@@ -7,13 +7,17 @@ const WINDOW_MS = 60_000;
 export class DiscoverPublicReadLimiter {
   private readonly entries = new Map<string, { count: number; end: number }>();
   private nextSweepAt = 0;
+  private nextCapacitySweepAt = 0;
 
   check(clientKey: string, increment = true): number {
     const key = `public_read:${clientKey}`;
     const now = Date.now();
-    if (now >= this.nextSweepAt || (this.entries.size >= 10_000 && !this.entries.has(key))) {
+    const fullNewKey = this.entries.size >= 10_000 && !this.entries.has(key);
+    if (now >= this.nextSweepAt ||
+        (fullNewKey && now >= this.nextCapacitySweepAt)) {
       for (const [k, v] of this.entries) if (v.end <= now) this.entries.delete(k);
       this.nextSweepAt = now + 30_000;
+      this.nextCapacitySweepAt = now + 1_000;
     }
     let entry = this.entries.get(key);
     if (entry && entry.end <= now) {
