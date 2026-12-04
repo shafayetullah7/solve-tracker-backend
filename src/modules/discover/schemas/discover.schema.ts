@@ -119,7 +119,7 @@ export const topicHubResponseSchema = z.strictObject({
 });
 
 export const hubListsQuerySchema = z.strictObject({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
 export const hubListsResponseSchema = paginatedListSchema(discoverListCardSchema);
@@ -163,7 +163,7 @@ export const problemCommunityResponseSchema = z.strictObject({
 });
 
 export const searchQuerySchema = z.strictObject({
-  q: z.string().min(2),
+  q: z.string().min(2).max(200),
   limit: z.coerce.number().int().min(1).max(10).default(10),
 });
 
@@ -184,12 +184,12 @@ export const peopleListQuerySchema = z.strictObject({
     .optional(),
   goal: practiceGoalSchema.optional(),
   platform: problemPlatformSlugSchema.optional(),
-  topic: z.string().optional(),
+  topic: z.string().max(100).optional(),
   active: z
     .enum(['true'])
     .optional()
     .transform((v) => v === 'true'),
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
 export const peopleListResponseSchema = paginatedListSchema(personCardSchema);
