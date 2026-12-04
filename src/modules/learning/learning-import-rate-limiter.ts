@@ -5,13 +5,17 @@ import { RATE_LIMIT_IMPORT_WINDOW_MS, rateLimitImportPerHour } from './learning.
 export class LearningImportRateLimiter {
   private readonly entries = new Map<string, { count: number; end: number }>();
   private nextSweepAt = 0;
+  private nextCapacitySweepAt = 0;
 
   check(userId: string, increment = true): number {
     const key = `import:${userId}`;
     const now = Date.now();
-    if (now >= this.nextSweepAt || (this.entries.size >= 10_000 && !this.entries.has(key))) {
+    const fullNewKey = this.entries.size >= 10_000 && !this.entries.has(key);
+    if (now >= this.nextSweepAt ||
+        (fullNewKey && now >= this.nextCapacitySweepAt)) {
       for (const [k, v] of this.entries) if (v.end <= now) this.entries.delete(k);
       this.nextSweepAt = now + 30_000;
+      this.nextCapacitySweepAt = now + 1_000;
     }
     let entry = this.entries.get(key);
     if (entry && entry.end <= now) {
