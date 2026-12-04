@@ -26,6 +26,15 @@ export function configureApp(
   app: INestApplication,
   swaggerEnabled: boolean,
 ): void {
+  // Safe defaults for API responses, including unauthenticated routes.
+  // TLS termination and HSTS are the reverse proxy's responsibility.
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
   const parseAuthJson = json({ limit: '16kb' });
   // Keep large portable-JSON previews scoped to their single endpoint.
   // All other API JSON requests retain Nest's default body-size limit.
