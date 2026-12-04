@@ -92,6 +92,14 @@ try {
     'GET /health sets Cache-Control no-store',
   );
 
+  check(
+    live.headers['x-content-type-options'] === 'nosniff' &&
+    live.headers['x-frame-options'] === 'DENY' &&
+    live.headers['referrer-policy'] === 'no-referrer' &&
+    live.headers['permissions-policy']?.includes('camera=()'),
+    'Unauthenticated API responses include baseline protective headers',
+  );
+
   const ready = await request(server).get('/health/ready').expect(200);
   check(ready.body.status === 'ready', 'GET /health/ready returns ready');
   check(
