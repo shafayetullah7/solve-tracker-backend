@@ -8,3 +8,7 @@ allowBuilds:
 peerDependencyRules:
   allowedVersions:
     'openapi-typescript>typescript': '6.0.3'
+
+# Fix the vulnerable transitive dependency used through argon2/cross-env.
+overrides:
+  cross-spawn: ^7.1.0
