@@ -2,7 +2,7 @@ name: Learning experience backend QA
 
 on:
   push:
-    branches: [feature/learning-experience, security/oauth-no-implicit-link, security/phase-1-production-readiness, security/phase-2-access-control, security/phase-3-input-validation, security/phase-4-session-hardening, security/phase-5-resource-limits, security/phase-6-deployment-hardening, security/phase-7-final-owasp-audit]
+    branches: [main, feature/learning-experience, security/oauth-no-implicit-link, security/phase-1-production-readiness, security/phase-2-access-control, security/phase-3-input-validation, security/phase-4-session-hardening, security/phase-5-resource-limits, security/phase-6-deployment-hardening, security/phase-7-final-owasp-audit]
   workflow_dispatch:
 
 permissions:
@@ -88,7 +88,7 @@ jobs:
       - name: Validate Drizzle migration history
         run: pnpm db:check
       - name: Verify security migration matches current Drizzle schema
-        if: startsWith(github.ref_name, 'security/')
+        if: github.ref_name == 'main' || startsWith(github.ref_name, 'security/')
         run: |
           pnpm db:generate
           test -z "$(git status --porcelain drizzle)"
