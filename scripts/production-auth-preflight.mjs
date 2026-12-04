@@ -12,7 +12,8 @@ const required = [
   'RESEND_API_KEY', 'RESEND_FROM', 'AUTH_COOKIE_SECURE',
   'AUTH_ACCESS_COOKIE_NAME', 'AUTH_REFRESH_COOKIE_NAME',
   'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'JWT_ISSUER', 'JWT_AUDIENCE',
-  'SWAGGER_ENABLED',
+  'SWAGGER_ENABLED', 'CLOUDINARY_CLOUD_NAME',
+  'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET',
 ];
 
 const placeholder = /(?:replace|placeholder|example\.com|example\.test|your[-_]|changeme|dummy|fake|test[-_](?:only|key)|not[-_](?:for|production))/i;
@@ -66,6 +67,13 @@ export function validateAuthProductionEnvironment(env) {
     fail('RESEND_FROM', 'must be an address at your verified sender domain');
   if (origin && sender && sender.split('@')[1].toLowerCase() === origin.hostname.toLowerCase()) {
     // Matching is fine; verification of SPF/DKIM requires the provider console.
+  }
+  for (const key of ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']) {
+    const value = env[key] || '';
+    if (!value.trim() || placeholder.test(value) ||
+        (key !== 'CLOUDINARY_CLOUD_NAME' && value.length < 8)) {
+      fail(key, 'must be a non-placeholder production credential');
+    }
   }
   if (env.TEST_EMAIL_OUTBOX_FILE)
     fail('TEST_EMAIL_OUTBOX_FILE', 'must be unset outside disposable tests');
