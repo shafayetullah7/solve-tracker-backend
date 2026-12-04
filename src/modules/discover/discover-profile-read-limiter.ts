@@ -6,13 +6,22 @@ const WINDOW_MS = 60_000;
 @Injectable()
 export class DiscoverProfileReadLimiter {
   private readonly entries = new Map<string, { count: number; end: number }>();
+  private nextSweepAt = 0;
 
   check(userId: string, increment = true): number {
     const key = `profile_read:${userId}`;
     const now = Date.now();
-    for (const [k, v] of this.entries) if (v.end <= now) this.entries.delete(k);
+    if (now >= this.nextSweepAt || (this.entries.size >= 10_000 && !this.entries.has(key))) {
+      for (const [k, v] of this.entries) if (v.end <= now) this.entries.delete(k);
+      this.nextSweepAt = now + 30_000;
+    }
     let entry = this.entries.get(key);
+    if (entry && entry.end <= now) {
+      this.entries.delete(key);
+      entry = undefined;
+    }
     if (!entry) {
+      if (!increment) return 0;
       if (this.entries.size >= 10_000) return 60;
       entry = { count: 0, end: now + WINDOW_MS };
       this.entries.set(key, entry);
