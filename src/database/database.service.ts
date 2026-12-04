@@ -29,6 +29,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     this.pool = new pg.Pool({
       connectionString: this.config.getOrThrow('DATABASE_URL', { infer: true }),
       connectionTimeoutMillis: 5000,
+      // Bound runaway SQL and sessions stranded inside open transactions.
+      // Server-side statement cancellation avoids lingering database work.
+      statement_timeout: 30_000,
+      idle_in_transaction_session_timeout: 30_000,
       max: 10,
     });
     this.pool.on('error', (error) => {
