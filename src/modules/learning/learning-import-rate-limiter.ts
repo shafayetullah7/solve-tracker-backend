@@ -23,6 +23,7 @@ export class LearningImportRateLimiter {
       entry = undefined;
     }
     if (!entry) {
+      if (!increment) return 0;
       if (this.entries.size >= 10_000) return 60;
       entry = { count: 0, end: now + RATE_LIMIT_IMPORT_WINDOW_MS };
       this.entries.set(key, entry);
