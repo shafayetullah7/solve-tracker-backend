@@ -176,6 +176,15 @@ export const environmentSchema = z
         'AUTH_COOKIE_SECURE',
         'Production requires HTTPS and secure host-only cookie names',
       );
+    if (v.NODE_ENV === 'production') {
+      // Production must not silently boot with documented example credentials.
+      // Never include secret contents in validation diagnostics.
+      const isPlaceholder = (value: string) =>
+        /(?:placeholder|replace|example\\.(?:com|test)|your[_-]|dummy|changeme|not[_-]for[_-]production|test[_-](?:key|api|cloud|secret))/i.test(value);
+      for (const key of ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'] as const) {
+        if (isPlaceholder(v[key])) fail(key, 'Production credential must not be a placeholder');
+      }
+    }
     if (v.NODE_ENV === 'production' && v.SWAGGER_ENABLED)
       fail('SWAGGER_ENABLED', 'Swagger must be disabled in production');
     if (v.NODE_ENV === 'production' && v.EMAIL_DELIVERY_MODE !== 'resend')
