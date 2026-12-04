@@ -7,3 +7,14 @@ coverage
 !.env.example
 *.log
 *.tsbuildinfo
+# Keep private key material, local backups, and deployment secrets out of images
+*.pem
+*.p12
+*.pfx
+*.key
+*.sqlite
+*.sqlite3
+*.dump
+*.backup
+secrets/
+.private/
