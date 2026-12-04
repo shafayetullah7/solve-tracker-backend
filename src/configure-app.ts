@@ -27,6 +27,9 @@ export function configureApp(
   swaggerEnabled: boolean,
 ): void {
   const parseAuthJson = json({ limit: '16kb' });
+  // Keep large portable-JSON previews scoped to their single endpoint.
+  // All other API JSON requests retain Nest's default body-size limit.
+  const parsePortableImportJson = json({ limit: '9mb' });
   const parseRiscSet = text({ type: '*/*', limit: GOOGLE_RISC_MAX_BODY_BYTES });
   // Keep a distinct middleware name so Nest still installs its default parser
   // for non-auth routes (it detects existing parsers by middleware name).
@@ -40,6 +43,18 @@ export function configureApp(
       if (httpResourcePath(req) === GOOGLE_RISC_RECEIVER_PATH)
         return parseRiscSet(req, res, next);
       return parseAuthJson(req, res, next);
+    },
+  );
+  app.use(
+    '/learning/imports/preview',
+    function portableImportBodyParser(
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) {
+      if (req.method !== 'POST' ||
+          httpResourcePath(req) !== '/learning/imports/preview') return next();
+      return parsePortableImportJson(req, res, next);
     },
   );
   app.useGlobalFilters(new AuthErrorFilter());
