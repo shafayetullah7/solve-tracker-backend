@@ -226,6 +226,35 @@ try {
   check(!foreignText.includes('stack'), 'Foreign guide error has no stack trace');
   check(!foreignText.includes('Error:'), 'Foreign guide error has no Error prefix');
 
+  // The portable JSON schema permits legitimate imports larger than Nest's
+  // standard 100 KB JSON parser limit, without raising limits on other routes.
+  const largePortableContent = JSON.stringify({
+    schemaVersion: 1,
+    title: 'Large JSON parser boundary fixture',
+    description: '',
+    nodes: [{
+      localKey: 'large-root',
+      parentLocalKey: null,
+      title: 'Large reading lesson',
+      required: true,
+      completionMode: 'manual',
+      blocks: [
+        { type: 'text', payload: { body: 'a'.repeat(60_000) } },
+        { type: 'text', payload: { body: 'b'.repeat(60_000) } },
+      ],
+    }],
+    mediaManifest: [],
+  });
+  check(largePortableContent.length > 100_000, 'Portable parser fixture exceeds normal API body limit');
+  const largePreview = await request(server)
+    .post('/learning/imports/preview')
+    .set(headers)
+    .set('Cookie', cookie)
+    .send({ format: 'json', content: largePortableContent })
+    .expect(201);
+  check(largePreview.body.guidePreview?.nodeCount === 1,
+    'Portable JSON preview accepts valid input larger than 100 KB');
+
   const oversizeContent = 'x'.repeat(8_388_609);
   const oversize = await request(server)
     .post('/learning/imports/preview')
