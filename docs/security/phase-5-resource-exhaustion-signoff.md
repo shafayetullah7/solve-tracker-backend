@@ -4,7 +4,7 @@ Scope: backend security branch `security/phase-5-resource-limits`. This is a cod
 
 ## Implemented controls
 
-- Memory-backed authentication, import, assessment-attempt, discovery search/read, public discovery, and topic-copy rate limiters: capacity stays at 10,000 live keys per limiter. Instead of scanning every key for every request, entries are pruned periodically (30 seconds), on a new key at capacity, or when that exact key expires. Read-only probes do not create new limiter keys.
+- Memory-backed authentication, import, assessment-attempt, discovery search/read, public discovery, and topic-copy rate limiters: capacity stays at 10,000 live keys per limiter. Instead of scanning every key for every request, entries are pruned periodically (30 seconds), with capacity-triggered full scans throttled to at most once per second, while accessed keys expire immediately. Read-only probes do not create new limiter keys.
 - JSON body parsing: 16 KiB for authentication; separate 9 MiB parser for `POST /learning/imports/preview`, while other JSON requests retain the standard parser limits. The portable JSON schema continues to enforce its 8,388,608-character source limit, supported block types, and aggregate complexity checks.
 - Discovery: existing per-user read/search limits, per-client public discovery limits, and per-user copying limits remain enforced. Request page numbers are bounded at 1,000 and page sizes at 100 or lower; search text and topic filters are bounded.
 - Problem/topic/guide list queries: page number capped at 1,000, page size capped at 100. This bounds SQL offsets; use keyset pagination if exceptionally deep browsing becomes a product requirement.
