@@ -13,8 +13,7 @@ Root-owned files:
 
 Keep config/ mode 0700 and credential files mode 0600. The migration receives
 only its database URL. Backend and migration images must originate from the
-same backend commit. Prefer immutable image digests. Image names are proposed
-until the publishing workflow is implemented.
+same backend commit. Prefer immutable image digests. Use the digest references from the publishing workflow.
 
 The external solve-tracker-data network and shared-postgres must already exist.
 No database or Redis service is created here. The app network permits outbound
@@ -22,18 +21,13 @@ access for backend email/media providers. Nginx uses loopback ports 3100 and
 3101; frontend SSR uses http://backend:3000 internally. Resource limits are
 initial budgets, subject to load testing.
 
-From the VPS application directory, after real credentials and image references
-are installed:
-
-```sh
-docker compose --env-file images.env -f compose.production.yaml config --quiet
-docker compose --env-file images.env -f compose.production.yaml --profile migration pull
-docker compose --env-file images.env -f compose.production.yaml run --rm --no-deps migration
-docker compose --env-file images.env -f compose.production.yaml up -d --wait backend frontend
-```
-
-Stop on migration failure. These are manual first-deployment commands, not a
-complete upgrade or rollback procedure. Do not run them until the images are
-published and migration compatibility is verified. Reference-data seeding,
-proxy trust, release locking and rollback are addressed in later phases.
-Never print the fully interpolated Compose configuration in CI logs.
+For first installation, populate bootstrap.env from deploy/images.env.example
+with the three published digest references. Install bootstrap.sh as
+/opt/scripts/solve-tracker-bootstrap (root:root 0755). Run it as root only
+after runtime credentials are installed and DEPLOY_ENABLED is false.
+It refuses an existing application installation, migrates and seeds the
+database, starts both services and checks the direct and proxied readiness
+endpoints before creating images.env. Use a dedicated new database.
+If interrupted, inspect releases/pending and the database before recovery.
+There is no previous image to restore on first installation.
+Never print fully interpolated Compose configuration in CI logs.
