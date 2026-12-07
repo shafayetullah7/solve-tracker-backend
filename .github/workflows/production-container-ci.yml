@@ -104,3 +104,39 @@ jobs:
           set -euo pipefail
           printf '%s\n' "ghcr.io/shafayetullah7/solve-tracker-backend@$API_DIGEST" >> "$GITHUB_STEP_SUMMARY"
           printf '%s\n' "ghcr.io/shafayetullah7/solve-tracker-backend-migration@$MIGRATION_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+  deploy:
+    needs: publish
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Deploy immutable release
+        shell: bash
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          API_DIGEST: ${{ needs.publish.outputs.api_digest }}
+          MIGRATION_DIGEST: ${{ needs.publish.outputs.migration_digest }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]
+          [[ "$DEPLOY_PORT" =~ ^[0-9]+$ ]]
+          [[ "$DEPLOY_USER" == deploy ]]
+          [[ -n "$SSH_KEY" && -n "$KNOWN_HOSTS" ]]
+          temp=$(mktemp -d)
+          trap 'rm -rf "$temp"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$temp/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$temp/known_hosts"
+          [[ "$API_DIGEST" =~ ^sha256:[a-f0-9]{64}$ && "$MIGRATION_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          release="backend $API_DIGEST $MIGRATION_DIGEST"
+          ssh -T -i "$temp/key" -p "$DEPLOY_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$temp/known_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$DEPLOY_USER@$DEPLOY_HOST" "$release"
