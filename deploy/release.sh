@@ -35,7 +35,7 @@ case "$component" in
   frontend) refs[FRONTEND_IMAGE]="$prefix"frontend@"$1" ;;
 esac
 for key in BACKEND_IMAGE MIGRATION_IMAGE FRONTEND_IMAGE; do printf '%s=%s\n' "$key" "${refs[$key]}"; done > "$run/candidate.env"
-compose() { local env=$1; shift; docker compose --env-file "$env" -f compose.production.yaml "$@"; }
+compose() { local env=$1; shift; env -u BACKEND_IMAGE -u MIGRATION_IMAGE -u FRONTEND_IMAGE docker compose --env-file "$env" -f compose.production.yaml "$@"; }
 probe() {
   local url
   if [[ "$component" == backend ]]; then url=http://127.0.0.1:3101/health/ready; else url=http://127.0.0.1:3100/; fi
@@ -49,8 +49,9 @@ if [[ "$component" == backend ]]; then
 else
   compose "$run/candidate.env" pull frontend
 fi
-printf '%s\n' "$run" > releases/pending
 printf '%s\n' "$component" > "$run/component"
+printf '%s\n' "$run" > releases/.pending.next
+mv -f releases/.pending.next releases/pending
 if [[ "$component" == backend ]]; then
   if ! compose "$run/candidate.env" run --rm --no-deps migration; then
     echo "Migration failed; inspect database before clearing pending marker" >&2
