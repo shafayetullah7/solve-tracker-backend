@@ -2,7 +2,7 @@
 
 Do not enable deployment until the phase 8 release transaction is installed and tested.
 Install dispatch.sh as /opt/scripts/solve-tracker-dispatch and ssh-gate.sh as
-/opt/scripts/solve-tracker-ssh-gate, root:root mode 0755. All parent directories,
+/usr/local/libexec/solve-tracker-ssh-gate, root:root mode 0755. All parent directories,
 Compose manifests, release state and runtime configuration must be root-owned
 and not writable by deploy. The deploy user must not belong to docker or sudo.
 
@@ -16,7 +16,7 @@ script. Do not grant SETENV or arbitrary Docker commands. Validate with visudo -
 
 Use a dedicated CI key with this authorized_keys prefix (single line):
 
-    restrict,command="/opt/scripts/solve-tracker-ssh-gate" ssh-ed25519 PUBLIC_KEY_HERE
+    restrict,command="/usr/local/libexec/solve-tracker-ssh-gate" ssh-ed25519 PUBLIC_KEY_HERE
 
 Prefer a root-controlled authorized keys location for CI keys, and audit other
 keys on the deploy account: any unrestricted login as deploy can invoke the
