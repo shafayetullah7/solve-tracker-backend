@@ -1,0 +1,54 @@
+# Production installation checklist
+
+## 1. Before merging
+Confirm both feature branches pass CI. Review changes before merging to main.
+Keep DEPLOY_ENABLED false in both repositories. Set frontend build variables
+before merging because main publishes images.
+
+## 2. GitHub configuration
+Both repositories: DEPLOY_HOST (VPS hostname or IP), DEPLOY_PORT=22,
+DEPLOY_USER=deploy, DEPLOY_ENABLED=false.
+Production environment secrets: DEPLOY_SSH_PRIVATE_KEY and
+DEPLOY_SSH_KNOWN_HOSTS. Generate a dedicated Ed25519 key locally; obtain
+the host key from the trusted server console. Restrict production to main.
+Frontend repository variables: VITE_PUBLIC_SITE_URL=https://practice.aponika.com,
+VITE_GOOGLE_OAUTH_ENABLED=false, VITE_DISCOVER_MODE=off.
+Keep OAuth and discover settings aligned with backend runtime configuration.
+GITHUB_TOKEN publishes images; VPS uses a separate read:packages credential.
+
+## 3. VPS configuration
+As root, verify shared-postgres, solve-tracker-data, Nginx, HTTPS and backups.
+Use a dedicated solve_tracker database. Verify database connectivity and
+retain a verified backup before any migration of existing data.
+Install compose.production.yaml in /opt/applications/solve-tracker.
+Install deploy/{dispatch,release,bootstrap}.sh as
+/opt/scripts/solve-tracker-{dispatch,release,bootstrap}, root:root 0755.
+Install deploy/ssh-gate.sh as /usr/local/libexec/solve-tracker-ssh-gate,
+root:root 0755, with traversable root-owned parent directories.
+Follow ssh-access.md for narrow sudoers permission and forced key command.
+Do not add deploy to docker or sudo groups.
+Use root-owned configuration directory mode 0700 and files mode 0600.
+Create config/backend.env and config/frontend.env from each repository's
+.env.production.example, and config/migration.env from migration.env.example.
+Supply real database, JWT, Resend and Cloudinary credentials on the VPS only.
+Never copy local development environment files or put runtime secrets in GHCR.
+
+## 4. First deployment
+Merge only after approval. Confirm publish jobs succeeded for both repositories.
+Use the three immutable digest references from job summaries in bootstrap.env
+(no comments or blank lines). Backend and migration revisions must match.
+Run /opt/scripts/solve-tracker-bootstrap as root.
+If bootstrap fails, inspect pending state and follow recovery.md.
+Verify HTTPS endpoints, frontend API proxy, login, cookies, email and media.
+Verify Cloudflare Full (strict) and avoid caching private HTML or API responses.
+Verify restricted SSH key rejects arbitrary commands and port forwarding.
+
+## 5. Activate CD
+Only after successful bootstrap and security checks, set DEPLOY_ENABLED=true
+in both repositories. Trigger a controlled release and confirm the committed
+state, application health and logs. Check rollback in a disposable environment
+before relying on it in production. Database schema rollback is manual.
+Retain backup credentials and encryption recovery material outside the VPS.
+Monitor deployment failures, certificate renewals and backup results.
+Centralized observability is deferred. This checklist is not evidence that
+the live server has been configured or tested.
