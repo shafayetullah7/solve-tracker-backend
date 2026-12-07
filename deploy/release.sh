@@ -26,7 +26,7 @@ prefix=ghcr.io/shafayetullah7/solve-tracker-
 for pair in BACKEND_IMAGE:backend MIGRATION_IMAGE:backend-migration FRONTEND_IMAGE:frontend; do
   key=${pair%%:*}; repo=${pair#*:}
   value=${refs[$key]:-}
-  [[ "$value" == "$prefix$repo@"* ]] && digest "${value##*@}" || exit 2
+  [[ "$value" == "$prefix$repo@"* ]] && digest "${value#*@}" || exit 2
 done
 run=$(mktemp -d releases/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX)
 cp "$state" "$run/previous.env"
@@ -46,6 +46,9 @@ compose "$run/candidate.env" config --quiet
 compose "$run/previous.env" pull "$component"
 if [[ "$component" == backend ]]; then
   compose "$run/candidate.env" --profile migration pull backend migration
+  api_revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[BACKEND_IMAGE]}")
+  migration_revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[MIGRATION_IMAGE]}")
+  [[ "$api_revision" =~ ^[a-f0-9]{40}$ && "$api_revision" == "$migration_revision" ]] || { echo "Backend and migration revisions differ" >&2; exit 1; }
 else
   compose "$run/candidate.env" pull frontend
 fi
