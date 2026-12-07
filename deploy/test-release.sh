@@ -10,6 +10,7 @@ cat > "$root/bin/docker" <<'MOCK'
 set -eu
 echo "$*" >> "$TEST_LOG"
 case "$*" in
+  "image inspect"*) if [[ "$SCENARIO" == mismatch && "$*" == *backend-migration* ]]; then printf '%040d\n' 2; else printf '%040d\n' 1; fi ;;
   *" pull "*) [[ "$SCENARIO" != pull_fail ]] ;;
   *" run "*) [[ "$SCENARIO" != migration_fail ]] ;;
   *" up "*)
@@ -26,7 +27,7 @@ export TEST_LOG="$root/log"
 old=sha256:$(printf '%064d' 1)
 new=sha256:$(printf '%064d' 2)
 prefix=ghcr.io/shafayetullah7/solve-tracker-
-for SCENARIO in success invalid pull_fail migration_fail rollback rollback_fail pending; do
+for SCENARIO in success invalid pull_fail mismatch migration_fail rollback rollback_fail pending; do
   export SCENARIO
   rm -rf "$root/app/releases"
   : > "$TEST_LOG"
@@ -51,7 +52,7 @@ for SCENARIO in success invalid pull_fail migration_fail rollback rollback_fail 
   esac
   case "$SCENARIO" in
     invalid|pending) test ! -s "$TEST_LOG" ;;
-    pull_fail|migration_fail) ! grep -q ' up ' "$TEST_LOG" ;;
+    pull_fail|mismatch|migration_fail) ! grep -q ' up ' "$TEST_LOG" ;;
     rollback|rollback_fail) grep -q 'previous.env.* up ' "$TEST_LOG" ;;
   esac
   echo "PASS: $SCENARIO"
