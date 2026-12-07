@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[[ $EUID == 0 ]] || exit 2
 cd /opt/applications/solve-tracker
 exec 9>/run/lock/solve-tracker-deploy.lock
 flock -w 600 9
@@ -14,5 +15,5 @@ case "$component" in
   backend) [[ $# == 2 ]] && valid_digest "$1" && valid_digest "$2" || exit 2 ;;
   *) exit 2 ;;
 esac
-# Release transaction implementation is installed in phase 8.
+# Invoke the installed root-owned release transaction.
 exec /opt/scripts/solve-tracker-release "$component" "$@"
