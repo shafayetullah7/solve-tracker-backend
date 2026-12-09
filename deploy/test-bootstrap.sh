@@ -37,36 +37,8 @@ for SCENARIO in success existing ps_fail pull_fail mismatch migration_fail seed_
     [[ $status == 0 ]]
     cmp "$root/app/bootstrap.env" "$root/app/images.env"
     grep -q 'db:seed' "$TEST_LOG"
-    grep -q 'curl .*http://127.0.0.1:3101/health/ready
-  else
-    [[ $status != 0 ]]
-    test ! -e "$root/app/images.env"
-  fi
-  case "$SCENARIO" in
-    migration_fail|seed_fail|probe_fail|pending) test -f "$root/app/releases/pending" ;;
-    *) test ! -e "$root/app/releases/pending" ;;
-  esac
-  case "$SCENARIO" in
-    existing|ps_fail|pull_fail|mismatch|migration_fail|seed_fail|pending) ! grep -q ' up ' "$TEST_LOG" ;;
-  esac
-  echo "PASS: bootstrap $SCENARIO"
-done
- "$TEST_LOG"
-    grep -q 'curl .*http://127.0.0.1:3100/
-  else
-    [[ $status != 0 ]]
-    test ! -e "$root/app/images.env"
-  fi
-  case "$SCENARIO" in
-    migration_fail|seed_fail|probe_fail|pending) test -f "$root/app/releases/pending" ;;
-    *) test ! -e "$root/app/releases/pending" ;;
-  esac
-  case "$SCENARIO" in
-    existing|pull_fail|mismatch|migration_fail|seed_fail|pending) ! grep -q ' up ' "$TEST_LOG" ;;
-  esac
-  echo "PASS: bootstrap $SCENARIO"
-done
- "$TEST_LOG"
+    grep -q 'curl .*http://127.0.0.1:3101/health/ready$' "$TEST_LOG"
+    grep -q 'curl .*http://127.0.0.1:3100/$' "$TEST_LOG"
     ! grep -q '3100/api/' "$TEST_LOG"
   else
     [[ $status != 0 ]]
@@ -77,7 +49,7 @@ done
     *) test ! -e "$root/app/releases/pending" ;;
   esac
   case "$SCENARIO" in
-    existing|pull_fail|mismatch|migration_fail|seed_fail|pending) ! grep -q ' up ' "$TEST_LOG" ;;
+    existing|ps_fail|pull_fail|mismatch|migration_fail|seed_fail|pending) ! grep -q ' up ' "$TEST_LOG" ;;
   esac
   echo "PASS: bootstrap $SCENARIO"
 done
