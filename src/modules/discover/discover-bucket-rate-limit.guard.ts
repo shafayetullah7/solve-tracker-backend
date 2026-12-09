@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import type { Response } from 'express';
 import { authError } from '../auth/auth.errors.js';
-import type { AuthenticatedRequest } from '../auth/access.guard.js';
+import type { AuthenticatedRequest } from '../auth/http/access.guard.js';
 import { DiscoverBucketLimiter } from './discover-bucket-limiter.js';
 
 function assertRateLimit(

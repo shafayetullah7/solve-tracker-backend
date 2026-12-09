@@ -12,8 +12,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
-import { AccessGuard, type AuthenticatedRequest } from '../auth/access.guard.js';
-import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
+import { AccessGuard, type AuthenticatedRequest } from '../auth/http/access.guard.js';
+import { AuthSecurityGuard } from '../auth/http/auth-security.guard.js';
 import { AVATAR_MAX_BYTES } from './avatar-upload-limits.js';
 import { MediaService } from './media.service.js';
 import {

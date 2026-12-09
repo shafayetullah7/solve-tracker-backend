@@ -1,15 +1,15 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { DatabaseService } from '../../database/database.service.js';
-import { pendingRegistrations, users } from '../../database/schema/index.js';
-import { systemHandleFromUserId } from '../../common/schemas/user-handle-assign.js';
-import type { RegisterInput } from './schemas/auth.schema.js';
-import { AuthLimiter } from './auth-security.guard.js';
+import { DatabaseService } from '../../../database/database.service.js';
+import { pendingRegistrations, users } from '../../../database/schema/index.js';
+import { systemHandleFromUserId } from '../../../common/schemas/user-handle-assign.js';
+import type { RegisterInput } from '../schemas/auth.schema.js';
+import { AuthLimiter } from '../http/auth-security.guard.js';
 import { PasswordService } from './password.service.js';
-import { EmailService } from '../email/email.service.js';
-import { authError } from './auth.errors.js';
-import { digest, sameDigest } from './token.service.js';
+import { EmailService } from '../../email/email.service.js';
+import { authError } from '../auth.errors.js';
+import { digest, sameDigest } from '../session/token.service.js';
 
 const token = () => randomBytes(32).toString('base64url');
 const VERIFY_MS = 15 * 60_000;

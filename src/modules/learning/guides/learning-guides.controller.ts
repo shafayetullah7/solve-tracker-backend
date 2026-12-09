@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiHeader, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { AccessGuard, type AuthenticatedRequest } from '../../auth/access.guard.js';
-import { AuthSecurityGuard } from '../../auth/auth-security.guard.js';
+import { AccessGuard, type AuthenticatedRequest } from '../../auth/http/access.guard.js';
+import { AuthSecurityGuard } from '../../auth/http/auth-security.guard.js';
 import { LearningGuidesService } from './learning-guides.service.js';
 import { learningImportSourceKind } from '../../../database/schema/learning/learning-import-source-kind.enum.js';
 import { LearningPortabilityService } from '../portability/learning-portability.service.js';

@@ -32,7 +32,7 @@ try {
   await migrate(drizzle({ client: pool }), { migrationsFolder: './drizzle' });
   const { AppModule } = await import('../dist/app.module.js');
   const { AuthService } = await import('../dist/modules/auth/auth.service.js');
-  const { PasswordService } = await import('../dist/modules/auth/password.service.js');
+  const { PasswordService } = await import('../dist/modules/auth/credentials/password.service.js');
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = module.createNestApplication({ logger: false });
   await app.init();

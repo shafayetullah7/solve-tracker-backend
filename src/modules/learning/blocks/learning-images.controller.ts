@@ -2,8 +2,8 @@ import { Controller, Get, Param, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
-import { AccessGuard, type AuthenticatedRequest } from '../../auth/access.guard.js';
-import { AuthSecurityGuard } from '../../auth/auth-security.guard.js';
+import { AccessGuard, type AuthenticatedRequest } from '../../auth/http/access.guard.js';
+import { AuthSecurityGuard } from '../../auth/http/auth-security.guard.js';
 import { learningError } from '../learning.errors.js';
 import { learningErrorSchema } from '../schemas/learning-guides.schema.js';
 import { LearningImagesService } from './learning-images.service.js';
@@ -30,6 +30,14 @@ export class LearningImagesController {
     const url = await this.images.deliveryUrlOwned(req.auth.user.id, guideId, mediaId);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    // Cross-origin <img> requests cannot send the host-only session cookie, and a
+    // manual redirect hides Location. Browsers ask for JSON and then load the URL.
+    const rawAccept = req.get?.('accept') ?? req.headers?.accept;
+    const accept = Array.isArray(rawAccept) ? rawAccept.join(',') : rawAccept ?? '';
+    if (accept.includes('application/json')) {
+      res.status(200).json({ url });
+      return;
+    }
     res.redirect(302, url);
   }
 }

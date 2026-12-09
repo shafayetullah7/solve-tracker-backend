@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import type { Response } from 'express';
-import type { AuthenticatedRequest } from '../../auth/access.guard.js';
+import type { AuthenticatedRequest } from '../../auth/http/access.guard.js';
 import { learningError } from '../learning.errors.js';
 import { LearningAttemptRateLimiter } from './learning-attempt-rate-limiter.js';
 

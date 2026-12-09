@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { environmentSchema } from '../../config/environment.js';
 import type { Environment } from '../../config/environment.js';
 import { authTestEnvironment } from '../../../test/auth-env.js';
-import { TokenService } from './token.service.js';
-import { PasswordService } from './password.service.js';
-import { AuthLimiter } from './auth-security.guard.js';
+import { TokenService } from './session/token.service.js';
+import { PasswordService } from './credentials/password.service.js';
+import { AuthLimiter } from './http/auth-security.guard.js';
 import { registerSchema, passwordSchema } from './schemas/auth.schema.js';
 const environment = () =>
   environmentSchema.parse({

@@ -19,7 +19,7 @@ Object.assign(process.env, authTestEnvironment, {
 });
 const { AppModule } = await import('../dist/app.module.js');
 const { configureApp } = await import('../dist/configure-app.js');
-const { PendingRegistrationService } = await import('../dist/modules/auth/pending-registration.service.js');
+const { PendingRegistrationService } = await import('../dist/modules/auth/credentials/pending-registration.service.js');
 const mail = new Map();
 let failMail = false;
 const mockEmail = {

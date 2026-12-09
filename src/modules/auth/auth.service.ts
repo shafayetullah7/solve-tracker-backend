@@ -18,7 +18,7 @@ import {
 } from '../../common/schemas/user-handle-assign.js';
 import { USER_HANDLE_ERROR } from '../../common/schemas/user-handle.errors.js';
 import { userNameSchema } from '../../common/schemas/user-name.schema.js';
-import { AuthLimiter } from './auth-security.guard.js';
+import { AuthLimiter } from './http/auth-security.guard.js';
 import { AuthRepository, type AuthTx } from './auth.repository.js';
 import { AuthProviderIdentityRepository } from './google/auth-provider-identity.repository.js';
 import { AUTH_PROVIDER_GOOGLE } from './google/auth-providers.js';
@@ -27,9 +27,9 @@ import {
   GoogleOAuthErrorCodes,
 } from './google/google-oauth.errors.js';
 import type { VerifiedGoogleProfile } from './google/google-oauth.service.js';
-import { PasswordService } from './password.service.js';
-import { TokenService, digest, sameDigest } from './token.service.js';
-import type { Claims, Tokens } from './token.service.js';
+import { PasswordService } from './credentials/password.service.js';
+import { TokenService, digest, sameDigest } from './session/token.service.js';
+import type { Claims, Tokens } from './session/token.service.js';
 import { EmailService } from '../email/email.service.js';
 import { authError } from './auth.errors.js';
 import type {

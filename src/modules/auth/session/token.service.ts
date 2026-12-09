@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { SignJWT, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { Environment } from '../../config/environment.js';
+import type { Environment } from '../../../config/environment.js';
 const claimsSchema = z.object({
   sub: z.uuid(),
   sid: z.uuid(),

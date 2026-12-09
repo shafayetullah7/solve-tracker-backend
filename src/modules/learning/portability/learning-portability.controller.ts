@@ -1,8 +1,8 @@
 import { Body, Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { LearningImportRateLimitGuard } from './learning-import-rate-limit.guard.js';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
-import { AccessGuard, type AuthenticatedRequest } from '../../auth/access.guard.js';
-import { AuthSecurityGuard } from '../../auth/auth-security.guard.js';
+import { AccessGuard, type AuthenticatedRequest } from '../../auth/http/access.guard.js';
+import { AuthSecurityGuard } from '../../auth/http/auth-security.guard.js';
 import { LearningPortabilityService } from './learning-portability.service.js';
 import { guideMutationReceiptSchema } from '../schemas/learning-guides.schema.js';
 import { importCommitSchema, importPreviewSchema } from '../schemas/learning-portable.schema.js';
