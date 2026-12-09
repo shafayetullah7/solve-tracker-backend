@@ -46,7 +46,7 @@ for (const root of scanRoots) {
 
 const authFilter = path.join(
   backendRoot,
-  'src/modules/auth/auth-error.filter.ts',
+  'src/modules/auth/http/auth-error.filter.ts',
 );
 const filterText = fs.readFileSync(authFilter, 'utf8');
 if (!filterText.includes("this.logger.error('Unexpected request failure.');")) {

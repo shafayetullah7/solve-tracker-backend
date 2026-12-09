@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
-import { AccessGuard, type AuthenticatedRequest } from '../auth/access.guard.js';
-import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
+import { AccessGuard, type AuthenticatedRequest } from '../auth/http/access.guard.js';
+import { AuthSecurityGuard } from '../auth/http/auth-security.guard.js';
 import { learningErrorSchema } from './schemas/learning-guides.schema.js';
 import {
   activityResponseSchema,

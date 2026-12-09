@@ -4,10 +4,10 @@ import { AuthService } from '../auth.service.js';
 import { GoogleOAuthErrorCodes } from './google-oauth.errors.js';
 import type { AuthRepository } from '../auth.repository.js';
 import type { AuthProviderIdentityRepository } from './auth-provider-identity.repository.js';
-import type { PasswordService } from '../password.service.js';
-import type { TokenService } from '../token.service.js';
+import type { PasswordService } from '../credentials/password.service.js';
+import type { TokenService } from '../session/token.service.js';
 import type { EmailService } from '../../email/email.service.js';
-import type { AuthLimiter } from '../auth-security.guard.js';
+import type { AuthLimiter } from '../http/auth-security.guard.js';
 import type { Environment } from '../../../config/environment.js';
 
 describe('Google account pre-hijacking prevention', () => {

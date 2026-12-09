@@ -15,11 +15,11 @@ import { ApiExcludeEndpoint, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { Environment } from '../../config/environment.js';
 import { AuthService } from './auth.service.js';
-import { PendingRegistrationService, registrationCookieName } from './pending-registration.service.js';
-import { ExistingEmailVerificationService, legacyCookieName } from './existing-email-verification.service.js';
+import { PendingRegistrationService, registrationCookieName } from './credentials/pending-registration.service.js';
+import { ExistingEmailVerificationService, legacyCookieName } from './credentials/existing-email-verification.service.js';
 import { parseCookie, stringifySetCookie } from 'cookie';
 import { z } from 'zod';
-import { AuthCookies } from './auth.cookies.js';
+import { AuthCookies } from './session/auth.cookies.js';
 import { GoogleOAuthService } from './google/google-oauth.service.js';
 import { OAuthStateService } from './google/oauth-state.service.js';
 import {
@@ -31,9 +31,9 @@ import {
   frontendLoginErrorUrl,
   frontendProfileUrl,
 } from './google/oauth-redirect.js';
-import { AuthSecurityGuard, AuthLimiter } from './auth-security.guard.js';
-import { AccessGuard } from './access.guard.js';
-import type { AuthenticatedRequest } from './access.guard.js';
+import { AuthSecurityGuard, AuthLimiter } from './http/auth-security.guard.js';
+import { AccessGuard } from './http/access.guard.js';
+import type { AuthenticatedRequest } from './http/access.guard.js';
 import {
   registerSchema,
   loginSchema,

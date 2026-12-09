@@ -126,7 +126,7 @@ Map profile/register field errors in the frontend via [`map-api-field-errors`](.
 
 - Expose handle only on authenticated **session** and **profile** responses, not on forgot-password or public error paths.
 - Do not log handle changes at info level with PII beyond audit `userId` (H2 logging TBD).
-- Rate limits (H2): reuse **register** and **profile PATCH** buckets in [`auth-security.guard.ts`](../src/modules/auth/auth-security.guard.ts); no separate handle-only bucket unless abuse observed.
+- Rate limits (H2): reuse **register** and **profile PATCH** buckets in [`auth-security.guard.ts`](../src/modules/auth/http/auth-security.guard.ts); no separate handle-only bucket unless abuse observed.
 
 ## Requirements touchpoints
 

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { parseCookie, stringifySetCookie } from 'cookie';
 import type { Request, Response } from 'express';
-import type { Environment } from '../../config/environment.js';
+import type { Environment } from '../../../config/environment.js';
 import type { Tokens } from './token.service.js';
 @Injectable()
 export class AuthCookies {

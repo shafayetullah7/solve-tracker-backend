@@ -1,7 +1,7 @@
 import { json, text } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { httpResourcePath } from './common/http-resource-path.js';
-import { AuthErrorFilter } from './modules/auth/auth-error.filter.js';
+import { AuthErrorFilter } from './modules/auth/http/auth-error.filter.js';
 import {
   GOOGLE_RISC_MAX_BODY_BYTES,
   GOOGLE_RISC_RECEIVER_PATH,

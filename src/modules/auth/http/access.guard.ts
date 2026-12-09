@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
-import { AuthService } from './auth.service.js';
-import { AuthCookies } from './auth.cookies.js';
+import { AuthService } from '../auth.service.js';
+import { AuthCookies } from '../session/auth.cookies.js';
 export type AuthIdentity = Awaited<ReturnType<AuthService['authenticate']>>;
 export type AuthenticatedRequest = Request & { auth: AuthIdentity };
 @Injectable()

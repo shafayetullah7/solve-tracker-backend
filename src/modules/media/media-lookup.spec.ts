@@ -5,7 +5,7 @@ import type { MediaRepository } from './media.repository.js';
 import type { CloudinaryService } from './cloudinary.service.js';
 import type { ConfigService } from '@nestjs/config';
 import type { Environment } from '../../config/environment.js';
-import type { AuthenticatedRequest } from '../auth/access.guard.js';
+import type { AuthenticatedRequest } from '../auth/http/access.guard.js';
 
 const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const otherUserId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

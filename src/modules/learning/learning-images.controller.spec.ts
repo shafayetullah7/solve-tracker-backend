@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LearningImagesController } from './learning-images.controller.js';
 import type { LearningImagesService } from './learning-images.service.js';
-import type { AuthenticatedRequest } from '../auth/access.guard.js';
+import type { AuthenticatedRequest } from '../auth/http/access.guard.js';
 import type { Response } from 'express';
 
 const guideId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
