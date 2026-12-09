@@ -1,0 +1,21 @@
+name: Release pull request policy
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+permissions: {}
+jobs:
+  release-source:
+    name: Release source must be dev
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the release PR source
+        env:
+          SOURCE_BRANCH: ${{ github.event.pull_request.head.ref }}
+          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [[ "$SOURCE_BRANCH" != dev || "$SOURCE_REPOSITORY" != "$BASE_REPOSITORY" ]]; then
+            echo "::error::Open release pull requests to main from this repository's dev branch."
+            exit 1
+          fi

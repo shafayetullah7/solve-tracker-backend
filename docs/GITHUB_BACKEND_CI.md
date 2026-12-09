@@ -83,7 +83,6 @@ Set these on the **container/host** when you deploy. Copy from [`.env.example`](
 | `CLOUDINARY_CLOUD_NAME` | Media uploads |
 | `CLOUDINARY_API_KEY` | |
 | `CLOUDINARY_API_SECRET` | |
-| `GOOGLE_OAUTH_ENABLED` | `true` or `false` |
 
 ### Required when `EMAIL_DELIVERY_MODE=resend`
 
@@ -92,12 +91,12 @@ Set these on the **container/host** when you deploy. Copy from [`.env.example`](
 | `RESEND_API_KEY` |
 | `RESEND_FROM` |
 
-### Required when `GOOGLE_OAUTH_ENABLED=true`
+### Required in production or when Google RISC is enabled
 
-| Variable |
-| --- |
-| `GOOGLE_OAUTH_CLIENT_ID` |
-| `GOOGLE_OAUTH_CLIENT_SECRET` |
+| Variable | Notes |
+| --- | --- |
+| `GOOGLE_OAUTH_CLIENT_ID` | OAuth web client ID |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | OAuth web client secret |
 | `GOOGLE_OAUTH_REDIRECT_URI` | Must end with `/auth/google/callback`; HTTPS in production |
 
 ### Optional (Google OAuth tuning)

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
@@ -33,7 +34,6 @@ const enabledEnv = {
   PORT: '3000',
   HOST: '127.0.0.1',
   SWAGGER_ENABLED: 'true',
-  GOOGLE_OAUTH_ENABLED: 'true',
   GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
   GOOGLE_OAUTH_CLIENT_SECRET: 'test-client-secret-value',
   GOOGLE_OAUTH_REDIRECT_URI: 'http://localhost:3001/api/auth/google/callback',
@@ -47,13 +47,14 @@ const disabledEnv = {
   PORT: '3000',
   HOST: '127.0.0.1',
   SWAGGER_ENABLED: 'true',
-  GOOGLE_OAUTH_ENABLED: 'false',
   GOOGLE_RISC_ENABLED: 'false',
 };
 
+Object.assign(process.env, enabledEnv);
 const pool = new pg.Pool({ connectionString: target });
 const { AppModule } = await import('../dist/app.module.js');
 const { configureApp } = await import('../dist/configure-app.js');
+const { environmentSchema } = await import('../dist/config/environment.js');
 const { GoogleRiscJwksCache } = await import(
   '../dist/modules/auth/risc/google-risc-jwks.cache.js'
 );
@@ -101,7 +102,6 @@ async function signSet(privateKey, { jti, sub, aud }) {
 try {
   await migrate(drizzle({ client: pool }), { migrationsFolder: './drizzle' });
 
-  Object.assign(process.env, enabledEnv);
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = module.createNestApplication({ logger: false });
   configureApp(app, true);
@@ -136,7 +136,7 @@ try {
     [sessionId, userId, `digest-${randomUUID()}`, expires],
   );
 
-  const set = await signSet(privateKey, { jti, sub });
+  const set = await signSet(privateKey, { jti, sub: subject });
   await agent
     .post('/auth/google/risc')
     .set('Content-Type', 'application/secevent+jwt')
@@ -172,10 +172,12 @@ try {
 
   await app.close();
 
-  Object.assign(process.env, disabledEnv);
   const disabledModule = await Test.createTestingModule({
     imports: [AppModule],
-  }).compile();
+  })
+    .overrideProvider(ConfigService)
+    .useValue(new ConfigService(environmentSchema.parse(disabledEnv)))
+    .compile();
   const disabledApp = disabledModule.createNestApplication({ logger: false });
   configureApp(disabledApp, true);
   await disabledApp.init();

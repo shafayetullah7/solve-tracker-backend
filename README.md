@@ -279,7 +279,7 @@ Implemented JSON auth routes are documented in OpenAPI: `/auth/register`, `/auth
 
 Every account has a unique **handle** (optional at email register, system-assigned when omitted, editable in profile with a 30-day change cooldown); see [docs/USER_HANDLE_RESULTS.md](docs/USER_HANDLE_RESULTS.md).
 
-Optional **Google OAuth** redirect routes (`GET /auth/google`, callback, profile unlink) are env-gated; see [docs/GOOGLE_OAUTH_RESULTS.md](docs/GOOGLE_OAUTH_RESULTS.md). Optional **Google RISC** webhook (`POST /auth/google/risc`, default off): [docs/GOOGLE_RISC_RESULTS.md](docs/GOOGLE_RISC_RESULTS.md). Product ownership guards use `AccessGuard`.
+**Google OAuth** routes are registered with the auth module. Production requires the Google client ID, client secret, and HTTPS callback URL. For local Google sign-in, set the same credentials with your local callback. See [PRODUCTION.md](PRODUCTION.md#google-oauth). Optional **Google RISC** webhook (`POST /auth/google/risc`, default off): [docs/GOOGLE_RISC_RESULTS.md](docs/GOOGLE_RISC_RESULTS.md). Product ownership guards use `AccessGuard`.
 
 Add the authentication variables documented in `.env.example` before startup/export. Generate independent random signing secrets (at least 32 random bytes each); the example deliberately leaves them blank. Do not copy deterministic test fixture secrets into a real environment. The local ignored `.env` has development-only signing keys and `EMAIL_DELIVERY_MODE=mock`; existing database settings were preserved.
 

@@ -1,5 +1,7 @@
 # Google OAuth sign-in — phased execution plan
 
+> This plan records the original implementation. For current configuration, see the [production guide](../PRODUCTION.md#google-oauth).
+
 **Status:** G7 complete (2026-11-18). **GOOGLE-AUTH closed** — see [GOOGLE_OAUTH_G7_RESULTS.md](GOOGLE_OAUTH_G7_RESULTS.md) and [GOOGLE_OAUTH_RESULTS.md](GOOGLE_OAUTH_RESULTS.md).  
 **Codename:** `GOOGLE-AUTH` (phases **G0–G7** below).  
 **Problem:** Practice is **email/password + JWT HttpOnly cookies** only ([REQUIREMENTS.md](../REQUIREMENTS.md) FR-07, [AUTH_CONVENTIONS.md](../../solve-tracker-frontend/AUTH_CONVENTIONS.md)). Users cannot sign in with Google.  

@@ -32,7 +32,6 @@ const baseEnv = {
 
 const enabledEnv = {
   ...baseEnv,
-  GOOGLE_OAUTH_ENABLED: 'true',
   GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
   GOOGLE_OAUTH_CLIENT_SECRET: 'test-client-secret-value',
   GOOGLE_OAUTH_REDIRECT_URI: 'http://localhost:3001/api/auth/google/callback',

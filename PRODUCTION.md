@@ -36,43 +36,44 @@ Both responses set `Cache-Control: no-store`.
 - `pnpm db:seed` only inserts shared platform reference rows (idempotent); it does not create users.
 - Use TLS in `DATABASE_URL` when the provider requires it.
 
-## Frontend same-origin API
+## Public API host
 
-The Vite dev proxy is development-only. In production, terminate TLS at your edge and forward:
+Serve the frontend at `https://practice.aponika.com` and terminate TLS for
+`https://practice-api.aponika.com` at the VPS edge. Forward the API virtual
+host to `127.0.0.1:3101` with paths unchanged. Nest uses the exact
+`FRONTEND_ORIGIN=https://practice.aponika.com` for CORS and CSRF validation.
+Cookies are host-only on the API hostname. Keep authenticated API responses
+out of shared caches. Owned guide images stay a `302` to Cloudinary unless the
+request `Accept` header includes `application/json`, in which case the response
+is `{ "url": "<https delivery url>" }` so the browser can load the asset
+without reading a cross-origin redirect.
 
-- Static assets → built `solve-tracker-frontend` client bundle
-- `/api/*` → backend (strip or rewrite prefix per [`AUTH_CONVENTIONS.md`](../solve-tracker-frontend/AUTH_CONVENTIONS.md))
+## Google OAuth
 
-Set backend `FRONTEND_ORIGIN` to the public browser origin.
-
-## Google OAuth (optional)
-
-Enable only when Google Cloud credentials and redirect URIs are configured. Full behavior: [docs/GOOGLE_OAUTH_RESULTS.md](docs/GOOGLE_OAUTH_RESULTS.md).
+Production startup requires Google Cloud credentials and an HTTPS redirect URI. Full behavior: [docs/GOOGLE_OAUTH_RESULTS.md](docs/GOOGLE_OAUTH_RESULTS.md).
 
 ### Google Cloud Console
 
 - Create an **OAuth 2.0 Web client**.
 - **Authorized redirect URI** must match `GOOGLE_OAUTH_REDIRECT_URI` exactly, typically  
-  `https://<public-origin>/api/auth/google/callback` (browser uses the same origin; the edge proxies `/api` to Nest).
+  `https://practice-api.aponika.com/auth/google/callback` (the API host forwards the path directly to Nest).
 
 ### Environment
 
 | Variable | Production notes |
 | --- | --- |
-| `GOOGLE_OAUTH_ENABLED` | `true` only when client id/secret and redirect URI are set |
-| `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | From secret store; never commit |
-| `GOOGLE_OAUTH_REDIRECT_URI` | `https` origin aligned with `FRONTEND_ORIGIN` + `/api/auth/google/callback` |
+| `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | Required runtime credentials from the secret store |
+| `GOOGLE_OAUTH_REDIRECT_URI` | HTTPS API origin followed by `/auth/google/callback` |
 | `FRONTEND_ORIGIN` | Public browser origin (no path); must match cookie `Secure` policy |
 | `AUTH_COOKIE_SECURE` | Must be `true` in production |
 | `SWAGGER_ENABLED` | `false` (OAuth redirect routes are not in OpenAPI either) |
 
-### Frontend build
+Before rolling out a new image, run `pnpm auth:preflight` with the production
+environment and verify a complete Google sign-in in staging. Google sign-in
+and Discover ship with the frontend. Discover uses the existing sign-in,
+sharing, and public-web access rules.
 
-Rebuild the SPA with `VITE_GOOGLE_OAUTH_ENABLED=true` when the backend flag is on. Mismatched flags hide or show Google UI without matching server support.
-
-### Rollback
-
-Set `GOOGLE_OAUTH_ENABLED=false` and rebuild frontend with `VITE_GOOGLE_OAUTH_ENABLED=false`. OAuth routes return 404; password auth and existing identity rows are unaffected.
+For application rollback, use the [release recovery procedure](deploy/recovery.md).
 
 ## Google RISC — Cross-Account Protection (optional)
 
@@ -82,16 +83,15 @@ Receiver is implemented in R4; **stream registration** is an ops task (R5). Full
 
 Google POSTs a Security Event Token (JWT string) to:
 
-`https://<public-origin>/api/auth/google/risc`
+`https://practice-api.aponika.com/auth/google/risc`
 
-The edge must proxy `/api` to Nest the same way as OAuth. No CSRF headers; raw JWT body (8KB cap).
+Google sends events directly to the API host. No CSRF headers; raw JWT body (8KB cap).
 
 ### Environment
 
 | Variable | Production notes |
 | --- | --- |
 | `GOOGLE_RISC_ENABLED` | `true` only after staging `stream:verify` and sign-off ([GOOGLE_RISC_R5_RESULTS.md](docs/GOOGLE_RISC_R5_RESULTS.md)) |
-| `GOOGLE_OAUTH_ENABLED` | Required `true` when RISC is on |
 | `GOOGLE_OAUTH_CLIENT_ID` | Primary SET `aud` |
 | `GOOGLE_RISC_AUDIENCE` | Optional override if Google assigns a distinct receiver id |
 | `GOOGLE_RISC_EVENT_TTL_SECONDS` | Optional receipt retention (default 30 days) |
@@ -99,7 +99,7 @@ The edge must proxy `/api` to Nest the same way as OAuth. No CSRF headers; raw J
 ### Preflight (no Google API)
 
 ```bash
-RISC_PUBLIC_URL="https://<public-origin>/api/auth/google/risc" pnpm preflight:google-risc
+RISC_PUBLIC_URL="https://practice-api.aponika.com/auth/google/risc" pnpm preflight:google-risc
 ```
 
 Empty POST → **400** when RISC enabled; **404** when disabled.

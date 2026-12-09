@@ -1,0 +1,62 @@
+name: solve-tracker
+
+services:
+  backend:
+    image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE to a release image}
+    init: true
+    restart: unless-stopped
+    env_file: ./config/backend.env
+    ports:
+      - "127.0.0.1:3101:3000"
+    networks:
+      - app
+      - data
+    mem_limit: 768m
+    cpus: 1.5
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  frontend:
+    image: ${FRONTEND_IMAGE:?Set FRONTEND_IMAGE to a release image}
+    init: true
+    restart: unless-stopped
+    env_file: ./config/frontend.env
+    ports:
+      - "127.0.0.1:3100:3001"
+    networks:
+      - app
+    mem_limit: 512m
+    cpus: 1
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    stop_grace_period: 30s
+
+  migration:
+    image: ${MIGRATION_IMAGE:?Set MIGRATION_IMAGE to the matching backend release image}
+    profiles: [migration]
+    init: true
+    restart: "no"
+    env_file: ./config/migration.env
+    networks:
+      - data
+    mem_limit: 512m
+    cpus: 1
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+networks:
+  app:
+    driver: bridge
+  data:
+    external: true
+    name: solve-tracker-data

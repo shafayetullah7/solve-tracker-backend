@@ -12,17 +12,16 @@ Do **not** commit access tokens, client secrets, or SET bodies.
 
 | Layer | Path |
 | --- | --- |
-| Public delivery (Google POST) | `https://<public-origin>/api/auth/google/risc` |
+| Public delivery (Google POST) | `https://<public-origin>/auth/google/risc` |
 | Nest (after edge strips `/api`) | `POST /auth/google/risc` |
 
-`<public-origin>` is the browser origin (`FRONTEND_ORIGIN`): staging and production each need their **own** delivery URL and stream configuration.
+`<public-origin>` is the public API origin: staging and production each need their **own** delivery URL and stream configuration.
 
 ### Environment (when RISC is on)
 
 | Variable | Notes |
 | --- | --- |
 | `GOOGLE_RISC_ENABLED` | `true` on the target environment **after** endpoint preflight passes |
-| `GOOGLE_OAUTH_ENABLED` | Must be `true` |
 | `GOOGLE_OAUTH_CLIENT_ID` | Primary JWT `aud` for SET validation |
 | `GOOGLE_RISC_AUDIENCE` | Set only if Google assigns a receiver id different from the OAuth client id |
 | `GOOGLE_RISC_EVENT_TTL_SECONDS` | Optional; default 30 days receipt retention |
@@ -30,7 +29,7 @@ Do **not** commit access tokens, client secrets, or SET bodies.
 Run preflight before registration:
 
 ```bash
-RISC_PUBLIC_URL="https://<staging-origin>/api/auth/google/risc" \
+RISC_PUBLIC_URL="https://<staging-api-host>/auth/google/risc" \
   pnpm preflight:google-risc
 ```
 
@@ -68,7 +67,7 @@ Obtain a bearer token with permission to manage the RISC stream (for example, an
 
 ```bash
 export RISC_ACCESS_TOKEN="$(gcloud auth print-access-token)"
-export DELIVERY_URL="https://<staging-origin>/api/auth/google/risc"
+export DELIVERY_URL="https://<staging-api-host>/auth/google/risc"
 ```
 
 Example update (adjust `DELIVERY_URL` per environment):
@@ -121,7 +120,7 @@ Google sends a verification Security Event Token to `DELIVERY_URL`.
 
 **Success criteria for Practice:**
 
-- HTTP **202** from `POST /api/auth/google/risc`
+- HTTP **202** from `POST /auth/google/risc`
 - Ops log from `GoogleRiscController` (no full SET in logs)
 - Optional row in `risc_event_receipts` (verify payloads may be **noop** — still acceptable)
 
@@ -171,7 +170,7 @@ Paste one row (ids only, no SET) into [GOOGLE_RISC_R5_RESULTS.md](GOOGLE_RISC_R5
 Google requires **HTTPS** for production stream URLs. For ad-hoc developer testing:
 
 1. Expose HTTPS via cloudflared, ngrok, or similar.
-2. If the tunnel terminates on the **frontend** origin, delivery URL is `https://<tunnel-host>/api/auth/google/risc`.
+2. If the tunnel terminates on the **frontend** origin, delivery URL is `https://<tunnel-host>/auth/google/risc`.
 3. If the tunnel points **directly at Nest**, use `https://<tunnel-host>/auth/google/risc` and ensure Google registration uses that exact URL (unusual; prefer frontend + `/api` proxy).
 4. Run **temporary** `stream:update` with the tunnel URL; run `stream:verify`.
 5. **Disable** the stream and stop the tunnel when finished.
@@ -207,7 +206,7 @@ Requires local Nest with `GOOGLE_RISC_ENABLED=true` and test JWKS override — *
 | **202** but no session revoke | Orphan `sub`; user not linked via Google on that env |
 | Error log: audience mismatch | Set `GOOGLE_RISC_AUDIENCE` and redeploy |
 | **429** | Rate limit; wait `Retry-After` ([R4 limits](GOOGLE_RISC_R4_RESULTS.md)) |
-| WAF blocks POST | Allow `POST /api/auth/google/risc` from Google egress |
+| WAF blocks POST | Allow `POST /auth/google/risc` from Google egress |
 
 ---
 

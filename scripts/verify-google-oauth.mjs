@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * GOOGLE-AUTH G7 — fast regression (no TEST_DATABASE_URL).
- * CI default: GOOGLE_OAUTH_ENABLED=false; no Google secrets required.
+ * Uses test credentials and never calls Google.
  */
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { authTestEnvironment } from '../test/auth-env.ts';
 
 const backendRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -24,25 +25,7 @@ function check(condition, message) {
 }
 
 const developmentEnv = {
-  JWT_ISSUER: 'practice-backend',
-  JWT_AUDIENCE: 'practice-api',
-  JWT_ACCESS_TTL_SECONDS: '600',
-  AUTH_SESSION_TTL_SECONDS: '604800',
-  PASSWORD_RESET_TTL_SECONDS: '1800',
-  ARGON2_MEMORY_KIB: '19456',
-  ARGON2_TIME_COST: '2',
-  ARGON2_PARALLELISM: '1',
-  AUTH_COOKIE_SECURE: 'false',
-  AUTH_ACCESS_COOKIE_NAME: 'practice_access',
-  AUTH_REFRESH_COOKIE_NAME: 'practice_refresh',
-  FRONTEND_ORIGIN: 'http://localhost:3001',
-  EMAIL_DELIVERY_MODE: 'mock',
-  JWT_ACCESS_SECRET: 'test-access-secret-not-for-production-0001',
-  JWT_REFRESH_SECRET: 'test-refresh-secret-not-for-production-0002',
-  CLOUDINARY_CLOUD_NAME: 'test_cloud',
-  CLOUDINARY_API_KEY: 'test_api_key',
-  CLOUDINARY_API_SECRET: 'test_api_secret',
-  GOOGLE_OAUTH_ENABLED: 'false',
+  ...authTestEnvironment,
   NODE_ENV: 'development',
   HOST: '0.0.0.0',
   PORT: '3000',
@@ -50,38 +33,21 @@ const developmentEnv = {
   SWAGGER_ENABLED: 'false',
 };
 
+const googleOAuth = {
+  GOOGLE_OAUTH_CLIENT_ID: 'test.apps.googleusercontent.com',
+  GOOGLE_OAUTH_CLIENT_SECRET: 'test-client-secret-value',
+  GOOGLE_OAUTH_REDIRECT_URI: 'http://localhost:3001/api/auth/google/callback',
+};
+
 async function checkEnvironmentSchema() {
   const { environmentSchema } = await import('../dist/config/environment.js');
   check(
     environmentSchema.safeParse(developmentEnv).success,
-    'environment accepts Google OAuth disabled',
+    'local development accepts no Google credentials',
   );
   check(
-    !environmentSchema.safeParse({
-      ...developmentEnv,
-      GOOGLE_OAUTH_ENABLED: 'true',
-    }).success,
-    'enabled OAuth requires Google credentials',
-  );
-  const enabled = environmentSchema.parse({
-    ...developmentEnv,
-    GOOGLE_OAUTH_ENABLED: 'true',
-    GOOGLE_OAUTH_CLIENT_ID: 'test.apps.googleusercontent.com',
-    GOOGLE_OAUTH_CLIENT_SECRET: 'test-secret-min-length',
-    GOOGLE_OAUTH_REDIRECT_URI:
-      'http://localhost:3001/api/auth/google/callback',
-  });
-  check(enabled.GOOGLE_OAUTH_ENABLED === true, 'enabled OAuth with redirect parses');
-}
-
-function checkAuthTestDefault() {
-  const text = fs.readFileSync(
-    path.join(backendRoot, 'test/auth-env.ts'),
-    'utf8',
-  );
-  check(
-    text.includes("GOOGLE_OAUTH_ENABLED: 'false'"),
-    'authTestEnvironment defaults Google OAuth off',
+    environmentSchema.safeParse({ ...developmentEnv, ...googleOAuth }).success,
+    'local development accepts a configured HTTP callback',
   );
 }
 
@@ -112,9 +78,9 @@ function checkStaticWiring() {
     'utf8',
   );
   check(
-    loginText.includes('isGoogleOAuthEnabled') &&
-      registerText.includes('isGoogleOAuthEnabled'),
-    'login/register gate Google UI on build flag',
+    loginText.includes('<ContinueWithGoogle ') &&
+      registerText.includes('<ContinueWithGoogle '),
+    'login and register render Google sign-in',
   );
 }
 
@@ -151,7 +117,7 @@ function checkClientBundlePatterns() {
 async function checkHttpSmoke() {
   const saved = { ...process.env };
   try {
-    Object.assign(process.env, developmentEnv);
+    Object.assign(process.env, developmentEnv, googleOAuth);
     const { AppModule } = await import('../dist/app.module.js');
     const { DatabaseService } = await import(
       '../dist/database/database.service.js'
@@ -162,55 +128,23 @@ async function checkHttpSmoke() {
       .useValue({})
       .compile();
     const app = moduleRef.createNestApplication({ logger: false });
-    configureApp(app, true);
-    await app.init();
-    await request(app.getHttpServer()).get('/auth/google').expect(404);
-    check(true, 'GET /auth/google returns 404 when OAuth disabled');
-    await app.close();
-
-    Object.assign(process.env, {
-      ...developmentEnv,
-      GOOGLE_OAUTH_ENABLED: 'true',
-      GOOGLE_OAUTH_CLIENT_ID: 'test.apps.googleusercontent.com',
-      GOOGLE_OAUTH_CLIENT_SECRET: 'test-client-secret-value',
-      GOOGLE_OAUTH_REDIRECT_URI:
-        'http://localhost:3001/api/auth/google/callback',
-    });
-    const { GoogleOAuthService } = await import(
-      '../dist/modules/auth/google/google-oauth.service.js'
-    );
-    const googleMock = {
-      isEnabled: () => true,
-      buildAuthorizationUrl: ({ state }) =>
-        `https://accounts.google.com/o/oauth2/v2/auth?state=${state}`,
-      exchangeCodeForIdToken: async () => 'mock',
-      verifyIdToken: async () => ({
-        subject: 'sub',
-        email: 'a@test',
-        name: 'A',
-      }),
-      clientId: () => process.env.GOOGLE_OAUTH_CLIENT_ID,
-      scopes: () => 'openid email profile',
-    };
-    const enabledModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(DatabaseService)
-      .useValue({})
-      .overrideProvider(GoogleOAuthService)
-      .useValue(googleMock)
-      .compile();
-    const enabledApp = enabledModule.createNestApplication({ logger: false });
-    configureApp(enabledApp, true);
-    await enabledApp.init();
-    const start = await request(enabledApp.getHttpServer())
-      .get('/auth/google')
-      .expect(302);
-    check(
-      start.headers.location?.startsWith('https://accounts.google.com'),
-      'GET /auth/google redirects when enabled',
-    );
-    await enabledApp.close();
+    try {
+      configureApp(app, true);
+      await app.init();
+      const agent = request(app.getHttpServer());
+      const start = await agent.get('/auth/google').expect(302);
+      const authorize = new URL(start.headers.location);
+      check(authorize.origin === 'https://accounts.google.com', 'sign-in redirects to Google');
+      check(authorize.searchParams.get('redirect_uri') === googleOAuth.GOOGLE_OAUTH_REDIRECT_URI,
+        'sign-in passes the configured callback');
+      check(authorize.searchParams.get('code_challenge_method') === 'S256',
+        'sign-in uses PKCE');
+      const callback = await agent.get('/auth/google/callback').expect(302);
+      check(callback.headers.location?.includes('oauth_error=OAUTH_STATE_INVALID'),
+        'callback rejects missing state');
+    } finally {
+      await app.close();
+    }
   } finally {
     for (const key of Object.keys(process.env)) {
       if (!(key in saved)) delete process.env[key];
@@ -224,7 +158,6 @@ async function main() {
     throw new Error('Missing dist/ — run pnpm build in solve-tracker-backend first.');
   }
   await checkEnvironmentSchema();
-  checkAuthTestDefault();
   checkStaticWiring();
   checkClientBundlePatterns();
   await checkHttpSmoke();

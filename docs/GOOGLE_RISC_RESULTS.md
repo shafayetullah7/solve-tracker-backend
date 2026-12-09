@@ -10,7 +10,7 @@ Rollup for **GOOGLE-RISC** (R0–R7). Phase-by-phase detail lives in `GOOGLE_RIS
 | Session impact | Sets `auth_sessions.revoked_at` via `AuthService.revokeAllSessionsForUser` — same as password reset |
 | Delivery URL | `https://<public-origin>/api/auth/google/risc` (edge proxies `/api` → Nest `POST /auth/google/risc`) |
 | Events | `sessions-revoked`, `tokens-revoked`, `account-disabled` (hybrid logging for disabled accounts) |
-| Feature gate | `GOOGLE_RISC_ENABLED=false` → webhook **404**; requires `GOOGLE_OAUTH_ENABLED=true` |
+| Feature gate | `GOOGLE_RISC_ENABLED=false` → webhook **404**; requires configured Google OAuth credentials and callback URL |
 | Default | **Off** until staging stream verified ([GOOGLE_RISC_R5_RESULTS.md](GOOGLE_RISC_R5_RESULTS.md)) |
 | Client | No RISC-specific UI; session invalidation via existing probe / refresh / coordinator |
 

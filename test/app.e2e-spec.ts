@@ -6,6 +6,7 @@ import { AppModule } from './../src/app.module.js';
 import { DatabaseService } from './../src/database/database.service.js';
 import { configureApp } from './../src/configure-app.js';
 import { z } from 'zod';
+import { authTestEnvironment } from './auth-env.js';
 
 vi.hoisted(() => {
   vi.stubEnv('NODE_ENV', 'test');
@@ -54,6 +55,39 @@ describe('AppController (e2e)', () => {
 
   afterEach(async () => {
     await app.close();
+  });
+
+  it('supports credentialed API preflights from the frontend origin', async () => {
+    const origin = authTestEnvironment.FRONTEND_ORIGIN;
+    const response = await request(app.getHttpServer())
+      .options('/auth/login')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type,x-requested-with')
+      .expect(204)
+      .expect('Access-Control-Allow-Origin', origin)
+      .expect('Access-Control-Allow-Credentials', 'true')
+      .expect('Vary', /Origin/);
+    expect(response.headers['access-control-allow-headers'].toLowerCase())
+      .toBe('content-type,x-requested-with');
+    await request(app.getHttpServer())
+      .get('/auth/session')
+      .set('Origin', origin)
+      .expect(401)
+      .expect('Access-Control-Allow-Origin', origin)
+      .expect('Access-Control-Expose-Headers', /Retry-After/i);
+  });
+
+  it('denies other origins and retains auth CSRF validation', async () => {
+    const response = await request(app.getHttpServer())
+      .options('/auth/login')
+      .set('Origin', 'https://other.example')
+      .set('Access-Control-Request-Method', 'POST');
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
+    await request(app.getHttpServer())
+      .post('/auth/logout')
+      .set('Origin', authTestEnvironment.FRONTEND_ORIGIN)
+      .expect(403);
   });
 
   it('validates and transforms a Zod body using the native Nest pipe', async () => {

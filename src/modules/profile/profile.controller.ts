@@ -14,9 +14,9 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
-import { AccessGuard, type AuthenticatedRequest } from '../auth/access.guard.js';
-import { AuthCookies } from '../auth/auth.cookies.js';
-import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
+import { AccessGuard, type AuthenticatedRequest } from '../auth/http/access.guard.js';
+import { AuthCookies } from '../auth/session/auth.cookies.js';
+import { AuthSecurityGuard } from '../auth/http/auth-security.guard.js';
 import { AuthService } from '../auth/auth.service.js';
 import { ProfileService } from './profile.service.js';
 import { DiscoverCountersService } from '../discover/discover-counters.service.js';
@@ -43,8 +43,6 @@ import {
   type UpdateEducationEntryInput,
   type UpdateWorkEntryInput,
 } from './schemas/profile.schema.js';
-import { DiscoverModeGuard } from '../discover/discover-mode.guard.js';
-import { DiscoverFullModeGuard } from '../discover/discover-full-mode.guard.js';
 import { FollowsService } from '../follows/follows.service.js';
 import {
   followersCountResponseSchema,
@@ -67,7 +65,6 @@ export class ProfileController {
   ) {}
 
   @Get('following')
-  @UseGuards(DiscoverModeGuard, DiscoverFullModeGuard)
   @ApiResponse({ status: 200, standardSchema: followingListResponseSchema })
   listFollowing(
     @Req() req: AuthenticatedRequest,
@@ -77,7 +74,6 @@ export class ProfileController {
   }
 
   @Get('followers/count')
-  @UseGuards(DiscoverModeGuard, DiscoverFullModeGuard)
   @ApiResponse({ status: 200, standardSchema: followersCountResponseSchema })
   followersCount(@Req() req: AuthenticatedRequest) {
     return this.follows.followersCount(req.auth.user.id);

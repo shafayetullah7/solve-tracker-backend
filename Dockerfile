@@ -20,13 +20,21 @@ FROM base AS production-build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build && pnpm prune --prod
+RUN pnpm build
+
+# One-shot release tooling; never use this target as the API server.
+FROM production-build AS migration
+USER node
+CMD ["pnpm", "db:migrate"]
+
+FROM production-build AS production-dependencies
+RUN pnpm prune --prod
 
 FROM node:26.13.1-bookworm-slim AS production
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=production-build --chown=node:node /app/package.json ./package.json
-COPY --from=production-build --chown=node:node /app/node_modules ./node_modules
+COPY --from=production-dependencies --chown=node:node /app/node_modules ./node_modules
 COPY --from=production-build --chown=node:node /app/dist ./dist
 USER node
 

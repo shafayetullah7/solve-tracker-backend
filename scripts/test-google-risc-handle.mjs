@@ -30,7 +30,6 @@ Object.assign(process.env, authTestEnvironment, {
   PORT: '3000',
   HOST: '127.0.0.1',
   SWAGGER_ENABLED: 'true',
-  GOOGLE_OAUTH_ENABLED: 'true',
   GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
   GOOGLE_OAUTH_CLIENT_SECRET: 'test-client-secret-value',
   GOOGLE_OAUTH_REDIRECT_URI: 'http://localhost:3001/api/auth/google/callback',
@@ -120,7 +119,7 @@ try {
     [sessionId, userId, `digest-${randomUUID()}`, expires],
   );
 
-  const set = await signSet(privateKey, { jti, sub });
+  const set = await signSet(privateKey, { jti, sub: subject });
   const verified = await risc.verifySet(set);
   check(verified.jti === jti, 'verifySet returns jti');
 

@@ -1,6 +1,6 @@
 # Launch UX captures (E7)
 
-Add staging screenshots here before production `DISCOVER_MODE=full`:
+Add staging screenshots here before promoting the release to production:
 
 - `mobile-for-you-375.png`
 - `mobile-hub-375.png`

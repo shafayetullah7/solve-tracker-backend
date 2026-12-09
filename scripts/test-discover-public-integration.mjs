@@ -45,7 +45,6 @@ async function bootstrap() {
     PORT: '3000',
     HOST: '127.0.0.1',
     SWAGGER_ENABLED: 'true',
-    DISCOVER_MODE: 'full',
   });
 
   const pool = new pg.Pool({ connectionString: target });

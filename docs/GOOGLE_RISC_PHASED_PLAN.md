@@ -1,5 +1,7 @@
 # Google Cross-Account Protection (RISC) — phased execution plan
 
+> This plan records the original implementation. For current configuration, see the [stream setup guide](GOOGLE_RISC_STREAM_SETUP.md).
+
 **Status:** R7 complete (2026-11-18). **Rollup:** [GOOGLE_RISC_RESULTS.md](GOOGLE_RISC_RESULTS.md). **Design lock:** [GOOGLE_RISC_A0_RESULTS.md](GOOGLE_RISC_A0_RESULTS.md). **R1:** [GOOGLE_RISC_R1_RESULTS.md](GOOGLE_RISC_R1_RESULTS.md). **R2:** [GOOGLE_RISC_R2_RESULTS.md](GOOGLE_RISC_R2_RESULTS.md). **R3:** [GOOGLE_RISC_R3_RESULTS.md](GOOGLE_RISC_R3_RESULTS.md). **R4:** [GOOGLE_RISC_R4_RESULTS.md](GOOGLE_RISC_R4_RESULTS.md). **R5:** [GOOGLE_RISC_R5_RESULTS.md](GOOGLE_RISC_R5_RESULTS.md). **R6:** [GOOGLE_RISC_RESULTS.md](GOOGLE_RISC_RESULTS.md). **R7:** [GOOGLE_RISC_R7_RESULTS.md](GOOGLE_RISC_R7_RESULTS.md). Staging smoke evidence pending in R5 results.  
 **Codename:** `GOOGLE-RISC` (phases **R0–R7** below).  
 **Problem:** Practice and Google sessions are **independent** ([GOOGLE_OAUTH_PHASED_PLAN.md](GOOGLE_OAUTH_PHASED_PLAN.md) §6). When a user revokes the app, signs out of **all** Google sessions, or Google disables the account, Practice `auth_sessions` and HttpOnly cookies can remain valid until TTL, logout, or password reset.  

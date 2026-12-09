@@ -4,7 +4,6 @@ import { AuthModule } from '../auth/auth.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { ProgressModule } from '../progress/progress.module.js';
 import { DiscoverCountersService } from './discover-counters.service.js';
-import { DiscoverModeGuard } from './discover-mode.guard.js';
 import { DiscoverProfileReadLimiter } from './discover-profile-read-limiter.js';
 import { DiscoverRateLimitGuard } from './discover-rate-limit.guard.js';
 import { DiscoverSubjectRepository } from './discover-subject.repository.js';
@@ -14,7 +13,6 @@ import {
   DiscoverSearchRateLimitGuard,
 } from './discover-bucket-rate-limit.guard.js';
 import { DiscoverController } from './discover.controller.js';
-import { DiscoverFullModeGuard } from './discover-full-mode.guard.js';
 import { DiscoverRepository } from './discover.repository.js';
 import { DiscoverService } from './discover.service.js';
 import { TopicDiscoverService } from './topic-discover.service.js';
@@ -59,8 +57,6 @@ import { DiscoverPublicRateLimitGuard } from './discover-public-rate-limit.guard
     DiscoverRepository,
     DiscoverSubjectRepository,
     DiscoverCountersService,
-    DiscoverModeGuard,
-    DiscoverFullModeGuard,
     DiscoverProfileReadLimiter,
     DiscoverRateLimitGuard,
     DiscoverBucketLimiter,

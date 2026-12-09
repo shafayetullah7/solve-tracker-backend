@@ -1,7 +1,9 @@
+import { ConfigService } from '@nestjs/config';
+import type { Environment } from './config/environment.js';
 import { json, text } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { httpResourcePath } from './common/http-resource-path.js';
-import { AuthErrorFilter } from './modules/auth/auth-error.filter.js';
+import { AuthErrorFilter } from './modules/auth/http/auth-error.filter.js';
 import {
   GOOGLE_RISC_MAX_BODY_BYTES,
   GOOGLE_RISC_RECEIVER_PATH,
@@ -35,6 +37,15 @@ export function configureApp(
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     next();
   });
+  const config = app.get<ConfigService<Environment, true>>(ConfigService);
+  app.enableCors({
+    origin: [config.getOrThrow('FRONTEND_ORIGIN', { infer: true })],
+    credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'X-Requested-With'],
+    exposedHeaders: ['Retry-After'],
+  });
+
   const parseAuthJson = json({ limit: '16kb' });
   // Keep large portable-JSON previews scoped to their single endpoint.
   // All other API JSON requests retain Nest's default body-size limit.

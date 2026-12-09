@@ -52,9 +52,7 @@ jobs:
       CLOUDINARY_CLOUD_NAME: test_cloud
       CLOUDINARY_API_KEY: test_api_key
       CLOUDINARY_API_SECRET: test_api_secret
-      GOOGLE_OAUTH_ENABLED: 'false'
       GOOGLE_RISC_ENABLED: 'false'
-      DISCOVER_MODE: 'off'
 
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +104,7 @@ jobs:
         run: node scripts/test-learning-privacy-integration.mjs
       - name: Verify cross-user profile entries and media boundaries
         run: node scripts/test-profile-integration.mjs
-      - name: Verify discovery visibility modes and public projections
+      - name: Verify discovery privacy and public projections
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/practice_discover_test
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/practice_discover_test

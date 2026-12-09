@@ -109,63 +109,59 @@ describe('environment schema', () => {
     ).toBe(false);
   });
 
-  it('parses with Google OAuth disabled and no Google secrets', () => {
+  it('allows local development without Google credentials', () => {
     expect(environmentSchema.safeParse(valid).success).toBe(true);
   });
 
-  it('requires Google credentials when OAuth is enabled', () => {
-    expect(
-      environmentSchema.safeParse({
-        ...valid,
-        GOOGLE_OAUTH_ENABLED: 'true',
-      }).success,
-    ).toBe(false);
-  });
-
-  it('accepts enabled Google OAuth with redirect and secrets', () => {
-    const config = environmentSchema.parse({
-      ...valid,
-      GOOGLE_OAUTH_ENABLED: 'true',
-      GOOGLE_OAUTH_CLIENT_ID: 'test.apps.googleusercontent.com',
-      GOOGLE_OAUTH_CLIENT_SECRET: 'test-secret-min-length',
-      GOOGLE_OAUTH_REDIRECT_URI:
-        'http://localhost:3001/api/auth/google/callback',
+  it.each([
+    'GOOGLE_OAUTH_CLIENT_ID',
+    'GOOGLE_OAUTH_CLIENT_SECRET',
+    'GOOGLE_OAUTH_REDIRECT_URI',
+  ])('requires production %s', (key) => {
+    const result = environmentSchema.safeParse({
+      ...productionEnvironmentFixture,
+      [key]: undefined,
     });
-    expect(config.GOOGLE_OAUTH_ENABLED).toBe(true);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((issue) => issue.path[0] === key)).toBe(true);
+    }
   });
 
-  it('rejects non-HTTPS Google redirect in production when enabled', () => {
-    expect(
-      environmentSchema.safeParse({
-        ...productionEnvironmentFixture,
-        GOOGLE_OAUTH_ENABLED: 'true',
-        GOOGLE_OAUTH_CLIENT_ID: 'prod.apps.googleusercontent.com',
-        GOOGLE_OAUTH_CLIENT_SECRET: 'prod-secret-min-length',
-        GOOGLE_OAUTH_REDIRECT_URI:
-          'http://practice.example.com/api/auth/google/callback',
-      }).success,
-    ).toBe(false);
+  it('rejects a blank Google client secret in production', () => {
+    expect(environmentSchema.safeParse({
+      ...productionEnvironmentFixture,
+      GOOGLE_OAUTH_CLIENT_SECRET: '   ',
+    }).success).toBe(false);
   });
 
-  it('accepts HTTPS Google redirect in production when enabled', () => {
-    expect(
-      environmentSchema.safeParse({
-        ...productionEnvironmentFixture,
-        GOOGLE_OAUTH_ENABLED: 'true',
-        GOOGLE_OAUTH_CLIENT_ID: 'prod.apps.googleusercontent.com',
-        GOOGLE_OAUTH_CLIENT_SECRET: 'prod-secret-min-length',
-        GOOGLE_OAUTH_REDIRECT_URI:
-          'https://practice.example.com/api/auth/google/callback',
-      }).success,
-    ).toBe(true);
+  it.each([
+    'http://practice.example.com/api/auth/google/callback',
+    'ftp://practice.example.com/api/auth/google/callback',
+    'https://practice.example.com/wrong-callback',
+    'not-a-url',
+  ])('rejects an invalid production callback URL %s', (GOOGLE_OAUTH_REDIRECT_URI) => {
+    const result = environmentSchema.safeParse({
+      ...productionEnvironmentFixture,
+      GOOGLE_OAUTH_REDIRECT_URI,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((issue) =>
+        issue.path[0] === 'GOOGLE_OAUTH_REDIRECT_URI',
+      )).toBe(true);
+    }
   });
 
-  const googleOauthOn = {
-    GOOGLE_OAUTH_ENABLED: 'true',
+  const googleOAuth = {
     GOOGLE_OAUTH_CLIENT_ID: 'test.apps.googleusercontent.com',
     GOOGLE_OAUTH_CLIENT_SECRET: 'test-secret-min-length',
     GOOGLE_OAUTH_REDIRECT_URI: 'http://localhost:3001/api/auth/google/callback',
   };
+
+  it('accepts a configured HTTP callback in development', () => {
+    expect(environmentSchema.safeParse({ ...valid, ...googleOAuth }).success).toBe(true);
+  });
 
   it('parses with Google RISC disabled and no RISC overrides', () => {
     expect(environmentSchema.safeParse({ ...valid }).success).toBe(true);
@@ -183,7 +179,7 @@ describe('environment schema', () => {
     ).toBe(false);
   });
 
-  it('rejects RISC enabled without OAuth enabled', () => {
+  it('rejects RISC enabled without Google credentials', () => {
     expect(
       environmentSchema.safeParse({
         ...valid,
@@ -195,33 +191,9 @@ describe('environment schema', () => {
   it('accepts RISC enabled when OAuth is fully configured', () => {
     const config = environmentSchema.parse({
       ...valid,
-      ...googleOauthOn,
+      ...googleOAuth,
       GOOGLE_RISC_ENABLED: 'true',
     });
     expect(config.GOOGLE_RISC_ENABLED).toBe(true);
-  });
-
-  it.each(['off', 'sharing', 'full'] as const)(
-    'parses DISCOVER_MODE %s',
-    (DISCOVER_MODE) => {
-      expect(environmentSchema.parse({ ...valid, DISCOVER_MODE }).DISCOVER_MODE).toBe(
-        DISCOVER_MODE,
-      );
-    },
-  );
-
-  it('defaults DISCOVER_MODE to off when unset or empty', () => {
-    const without = { ...valid };
-    delete (without as Record<string, unknown>).DISCOVER_MODE;
-    expect(environmentSchema.parse(without).DISCOVER_MODE).toBe('off');
-    expect(
-      environmentSchema.parse({ ...valid, DISCOVER_MODE: '' }).DISCOVER_MODE,
-    ).toBe('off');
-  });
-
-  it('rejects invalid DISCOVER_MODE', () => {
-    expect(
-      environmentSchema.safeParse({ ...valid, DISCOVER_MODE: 'enabled' }).success,
-    ).toBe(false);
   });
 });

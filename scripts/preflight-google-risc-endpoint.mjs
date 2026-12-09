@@ -3,7 +3,7 @@
  * GOOGLE-RISC R5 — public endpoint preflight (no Google API calls).
  *
  * Usage:
- *   RISC_PUBLIC_URL=https://staging.example/api/auth/google/risc pnpm preflight:google-risc
+ *   RISC_PUBLIC_URL=https://staging.example/auth/google/risc pnpm preflight:google-risc
  *   EXPECT_RISC_ENABLED=true pnpm preflight:google-risc   # default when unset: true
  */
 import assert from 'node:assert/strict';
@@ -13,16 +13,11 @@ const expectEnabled =
   process.env.EXPECT_RISC_ENABLED !== '0';
 
 function resolvePublicUrl() {
-  if (process.env.RISC_PUBLIC_URL) {
-    return new URL(process.env.RISC_PUBLIC_URL);
+  const url = process.env.RISC_PUBLIC_URL;
+  if (!url) {
+    throw new Error('Set RISC_PUBLIC_URL to the full endpoint on the API host.');
   }
-  const origin = process.env.FRONTEND_ORIGIN;
-  if (!origin) {
-    throw new Error(
-      'Set RISC_PUBLIC_URL or FRONTEND_ORIGIN (e.g. https://staging.example.com).',
-    );
-  }
-  return new URL('/api/auth/google/risc', origin.replace(/\/$/, '') + '/');
+  return new URL(url);
 }
 
 let checks = 0;

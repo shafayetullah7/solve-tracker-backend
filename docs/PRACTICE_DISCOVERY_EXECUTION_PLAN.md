@@ -1,5 +1,7 @@
 # Practice discovery — synchronous execution plan
 
+> This plan records the original implementation. For current configuration, see the [rollout runbook](DISCOVER_LAUNCH_RESULTS.md#rollout-runbook-e73).
+
 **Executes:** [PRACTICE_DISCOVERY_PHASED_PLAN.md](PRACTICE_DISCOVERY_PHASED_PLAN.md) (the “design doc”) — phases D0–D8 and the launch gate.  
 **Status:** **E1 complete** (E2 not started).  
 **Codename:** `DISCOVER`.
