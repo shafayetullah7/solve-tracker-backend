@@ -64,7 +64,21 @@ try {
   await login(email).expect(401); track();
   await verify(pending, pending.token, 'unrelated=token').expect(400); track();
   await verify(pending, 'A'.repeat(43)).expect(400); track();
+  const duplicates = await Promise.all([verify(pending), verify(pending)]);
+  assert.deepEqual(duplicates.map(response => response.status), [204, 204]);
+  assert.ok(duplicates.every(response => !response.headers['set-cookie']),
+    'verification neither starts a session nor replaces a concurrent registration cookie');
+  const activated = await pool.query('SELECT count(*)::int AS n FROM users WHERE email = $1', [email]);
+  assert.equal(activated.rows[0].n, 1); track();
   await verify(pending).expect(204); track();
+  await verify(pending, pending.token, 'unrelated=token').expect(400); track();
+  await verify(pending, 'A'.repeat(43)).expect(400); track();
+  await request(server).post('/auth/resend-verification').set(headers)
+    .set('Cookie', pending.cookie).send({ registrationId: pending.id }).expect(400); track();
+  await pool.query(
+    "UPDATE registration_verification_receipts SET expires_at = now() - interval '1 second' WHERE registration_id = $1",
+    [pending.id],
+  );
   await verify(pending).expect(400); track();
   const logged = await login(email).expect(200);
   const sessionCookie = logged.headers['set-cookie'].map(c => c.split(';')[0]).join('; ');

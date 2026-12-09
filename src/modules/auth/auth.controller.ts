@@ -118,14 +118,10 @@ export class AuthController {
   async verifyEmail(@Body({ schema: z.strictObject({
     registrationId: z.uuid(), token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   }) }) body: { registrationId: string; token: string },
-    @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    @Req() req: Request) {
+    // The existing browser proof is needed to retry after a lost response.
     await this.pending.activate(body.registrationId, body.token,
       this.pendingCookie(req, body.registrationId));
-    res.setHeader('Set-Cookie', stringifySetCookie({
-      name: this.pendingCookieName(), value: '', path: '/', httpOnly: true,
-      secure: this.config.getOrThrow('AUTH_COOKIE_SECURE', { infer: true }),
-      sameSite: 'lax', maxAge: 0,
-    }));
   }
 
   @Post('resend-verification')

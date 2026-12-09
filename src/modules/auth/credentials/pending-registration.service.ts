@@ -1,8 +1,12 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseService } from '../../../database/database.service.js';
-import { pendingRegistrations, users } from '../../../database/schema/index.js';
+import {
+  pendingRegistrations,
+  registrationVerificationReceipts,
+  users,
+} from '../../../database/schema/index.js';
 import { systemHandleFromUserId } from '../../../common/schemas/user-handle-assign.js';
 import type { RegisterInput } from '../schemas/auth.schema.js';
 import { AuthLimiter } from '../http/auth-security.guard.js';
@@ -88,23 +92,45 @@ export class PendingRegistrationService {
 
   async activate(registrationId: string, verificationToken: string, initiator: string): Promise<void> {
     if (!/^[a-f0-9-]{36}$/i.test(registrationId) ||
-        !/^[A-Za-z0-9_-]{43}$/.test(verificationToken)) this.reject();
+        !/^[A-Za-z0-9_-]{43}$/.test(verificationToken) ||
+        !/^[A-Za-z0-9_-]{43}$/.test(initiator)) this.reject();
+    const challengeDigest = digest(verificationToken);
+    const initiatorDigest = digest(initiator);
     try {
       await this.database.db.transaction(async (tx) => {
+        const [registration] = await tx.select({ email: pendingRegistrations.email })
+          .from(pendingRegistrations).where(eq(pendingRegistrations.id, registrationId));
+        if (registration) {
+          // Serialize different pending registrations for the same address before
+          // locking a row. The winner removes all pending rows for that address.
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${registration.email}, 0))`);
+        }
         const [p] = await tx.select().from(pendingRegistrations)
           .where(eq(pendingRegistrations.id, registrationId)).for('update');
-        if (!p || p.expiresAt.getTime() <= Date.now() ||
-            p.challengeExpiresAt.getTime() <= Date.now() ||
-            !sameDigest(p.challengeDigest, digest(verificationToken)) ||
-            !sameDigest(p.initiatorDigest, digest(initiator))) this.reject();
-        const now = new Date(), id = randomUUID();
+        const now = new Date();
+        if (!p) {
+          // A concurrent activation may have committed while the pending row was locked.
+          const [receipt] = await tx.select().from(registrationVerificationReceipts)
+            .where(eq(registrationVerificationReceipts.registrationId, registrationId));
+          if (!receipt || receipt.expiresAt <= now ||
+              !sameDigest(receipt.challengeDigest, challengeDigest) ||
+              !sameDigest(receipt.initiatorDigest, initiatorDigest)) this.reject();
+          return;
+        }
+        if (p.expiresAt <= now || p.challengeExpiresAt <= now ||
+            !sameDigest(p.challengeDigest, challengeDigest) ||
+            !sameDigest(p.initiatorDigest, initiatorDigest)) this.reject();
+        const id = randomUUID();
         // Conflicting email or handle must not silently switch the recipient account.
         const handle = p.handle ?? systemHandleFromUserId(id);
         await tx.insert(users).values({
           id, name: p.name, email: p.email, passwordHash: p.passwordHash,
           handle, emailVerifiedAt: now,
         });
-        await tx.delete(pendingRegistrations).where(eq(pendingRegistrations.id, p.id));
+        await tx.insert(registrationVerificationReceipts).values({
+          registrationId, challengeDigest, initiatorDigest,
+          expiresAt: new Date(now.getTime() + VERIFY_MS),
+        });
         // Other registrations with the same email are stale after first activation.
         await tx.delete(pendingRegistrations).where(eq(pendingRegistrations.email, p.email));
       });
