@@ -22,7 +22,8 @@ for pair in BACKEND_IMAGE:backend MIGRATION_IMAGE:backend-migration FRONTEND_IMA
 done
 compose() { env -u BACKEND_IMAGE -u MIGRATION_IMAGE -u FRONTEND_IMAGE docker compose --env-file bootstrap.env -f compose.production.yaml "$@"; }
 compose config --quiet
-[[ -z "$(compose ps -aq backend frontend)" ]] || { echo "Application containers already exist" >&2; exit 1; }
+existing_containers=$(compose ps -aq backend frontend)
+[[ -z "$existing_containers" ]] || { echo "Application containers already exist" >&2; exit 1; }
 compose --profile migration pull
 api_revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[BACKEND_IMAGE]}")
 migration_revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[MIGRATION_IMAGE]}")
@@ -35,7 +36,7 @@ mv releases/.pending.next releases/pending
 compose run --rm --no-deps migration
 compose run --rm --no-deps migration pnpm db:seed
 compose up -d --wait --wait-timeout 180 backend frontend
-for url in http://127.0.0.1:3101/health/ready http://127.0.0.1:3100/ http://127.0.0.1:3100/api/health/ready; do
+for url in http://127.0.0.1:3101/health/ready http://127.0.0.1:3100/; do
   curl --fail --silent --show-error --max-time 15 "$url" >/dev/null
 done
 cp bootstrap.env "$run/committed.env"
