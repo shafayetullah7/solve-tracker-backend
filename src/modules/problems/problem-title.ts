@@ -1,5 +1,5 @@
 import { measureCodePoints } from '../../common/unicode.js';
-import { PROBLEM_TITLE_MAX, PROBLEM_TITLE_MIN } from './problem-fields.js';
+import { PROBLEM_TITLE_MAX, PROBLEM_TITLE_MIN } from './constants/problem-fields.js';
 
 export class ProblemTitleError extends Error {
   constructor(readonly code: 'EMPTY' | 'TOO_LONG') {

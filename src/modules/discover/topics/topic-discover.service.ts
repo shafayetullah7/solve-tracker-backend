@@ -15,9 +15,9 @@ import {
   getDiscoverVersion,
 } from '../discover-cache.js';
 import { profileNotFound } from '../discover.errors.js';
-import { DiscoverCountersService } from '../discover-counters.service.js';
+import { DiscoverCountersService } from '../services/discover-counters.service.js';
 import { DiscoverRepository } from '../discover.repository.js';
-import { MediaService } from '../../media/media.service.js';
+import { MediaService } from '../../media/services/media.service.js';
 import { decodeTopicKey, encodeTopicKey } from './topic-key.js';
 import { TopicMaterialRepository } from './topic-material.repository.js';
 import {

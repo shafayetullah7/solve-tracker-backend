@@ -10,7 +10,7 @@ import type { User } from '../../database/schema/index.js';
 import type { UserEducationEntry } from '../../database/schema/profile/user-education-entries.table.js';
 import type { UserWorkEntry } from '../../database/schema/profile/user-work-entries.table.js';
 import type { DbTx } from '../../database/user-lock.repository.js';
-import { MAX_EDUCATION_ENTRIES } from './profile.constants.js';
+import { MAX_EDUCATION_ENTRIES } from './constants/profile.constants.js';
 
 @Injectable()
 export class ProfileRepository {

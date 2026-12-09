@@ -2,7 +2,7 @@ import { Module, forwardRef } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module.js';
 import { EmailModule } from '../email/email.module.js';
 import { AuthController } from './auth.controller.js';
-import { AuthService } from './auth.service.js';
+import { AuthService } from './services/auth.service.js';
 import { PendingRegistrationService } from './credentials/pending-registration.service.js';
 import { ExistingEmailVerificationService } from './credentials/existing-email-verification.service.js';
 import { AuthRepository } from './auth.repository.js';

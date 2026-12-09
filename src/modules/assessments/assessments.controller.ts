@@ -3,7 +3,7 @@ import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AccessGuard, type AuthenticatedRequest } from '../auth/http/access.guard.js';
 import { AuthSecurityGuard } from '../auth/http/auth-security.guard.js';
 import { learningErrorSchema } from '../learning/schemas/learning-guides.schema.js';
-import { AssessmentsService } from './assessments.service.js';
+import { AssessmentsService } from './services/assessments.service.js';
 import { addQuestionRequestSchema, replaceDraftQuestionsSchema, type ReplaceDraftQuestionsInput, type AddQuestionRequest, type AddQuestionInput } from './schemas/assessment-question.schema.js';
 import {
   assessmentListSchema,

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
 import { DatabaseService } from '../../../database/database.service.js';
 import { learningGuides, learningMediaLinks, media } from '../../../database/schema/index.js';
-import { MediaService } from '../../media/media.service.js';
+import { MediaService } from '../../media/services/media.service.js';
 import { learningError } from '../learning.errors.js';
 
 /** Resolve only Cloudinary media currently referenced by an owned guide. */

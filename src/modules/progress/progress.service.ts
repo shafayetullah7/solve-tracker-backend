@@ -4,9 +4,9 @@ import {
   activityRangeSince,
   buildWeekRange,
   mergeActivityWeeks,
-} from './progress-activity-weeks.js';
+} from './utils/progress-activity-weeks.js';
 import { buildPlatformProgressFromSlugCounts } from './progress-platform-breakdown.js';
-import { percentComplete } from './progress-percent.js';
+import { percentComplete } from './utils/progress-percent.js';
 import { ProgressRepository } from './progress.repository.js';
 import type { ProgressActivityResponse } from './schemas/activity.schema.js';
 import type {

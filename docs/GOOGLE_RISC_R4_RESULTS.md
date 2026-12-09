@@ -34,7 +34,7 @@
 | Per IP | 120 / 60s |
 | Global | 600 / 60s |
 
-Constants: `GOOGLE_RISC_RATE_LIMIT_*` in [`google-risc.constants.ts`](../src/modules/auth/risc/google-risc.constants.ts).
+Constants: `GOOGLE_RISC_RATE_LIMIT_*` in [`google-risc.constants.ts`](../src/modules/auth/constants/google-risc.constants.ts).
 
 ## Manual curl (local, RISC enabled)
 

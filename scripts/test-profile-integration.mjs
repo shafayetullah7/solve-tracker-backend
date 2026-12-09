@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { authTestEnvironment } from '../test/auth-env.ts';
 import { EmailService } from '../dist/modules/email/email.service.js';
 import { withVerificationEmailService, activateTestRegistration } from './lib/verification-test-outbox.mjs';
-import { CloudinaryService } from '../dist/modules/media/cloudinary.service.js';
+import { CloudinaryService } from '../dist/modules/media/services/cloudinary.service.js';
 
 const target = process.env.TEST_DATABASE_URL;
 if (!target || !new URL(target).pathname.endsWith('_test'))

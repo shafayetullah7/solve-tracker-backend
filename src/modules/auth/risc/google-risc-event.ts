@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import {
   GOOGLE_RISC_SUBSCRIBED_EVENT_TYPES,
-} from './google-risc.constants.js';
+} from '../constants/google-risc.constants.js';
 import type { VerifiedRiscEvent, VerifiedRiscEventEntry } from './google-risc.types.js';
 
 const ACCOUNT_DISABLED =

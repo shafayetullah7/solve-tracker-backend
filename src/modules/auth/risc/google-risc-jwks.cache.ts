@@ -6,7 +6,7 @@ import {
   GOOGLE_RISC_CONFIGURATION_URL,
   GOOGLE_RISC_JWKS_CACHE_TTL_MS,
   GOOGLE_RISC_JWKS_FETCH_TIMEOUT_MS,
-} from './google-risc.constants.js';
+} from '../constants/google-risc.constants.js';
 
 type RiscConfiguration = { jwks_uri?: string; issuer?: string };
 

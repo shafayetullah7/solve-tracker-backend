@@ -41,7 +41,7 @@ const { Test } = await import('@nestjs/testing');
 const { AppModule } = await import('../dist/app.module.js');
 const { EmailService } = await import('../dist/modules/email/email.service.js');
 const { configureApp } = await import('../dist/configure-app.js');
-const { AuthService } = await import('../dist/modules/auth/auth.service.js');
+const { AuthService } = await import('../dist/modules/auth/services/auth.service.js');
 
 const module = await Test.createTestingModule({ imports: [AppModule] })
   .overrideProvider(EmailService)

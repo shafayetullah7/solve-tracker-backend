@@ -24,7 +24,7 @@ Object.assign(process.env, authTestEnvironment, {
 });
 const pool = new pg.Pool({ connectionString: target });
 const { AppModule } = await import('../dist/app.module.js');
-const { AuthService } = await import('../dist/modules/auth/auth.service.js');
+const { AuthService } = await import('../dist/modules/auth/services/auth.service.js');
 const { PendingRegistrationService } = await import('../dist/modules/auth/credentials/pending-registration.service.js');
 const { PasswordService } =
   await import('../dist/modules/auth/credentials/password.service.js');
