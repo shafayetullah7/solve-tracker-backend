@@ -39,7 +39,10 @@ for SCENARIO in success existing ps_fail pull_fail mismatch migration_fail seed_
     grep -q 'db:seed' "$TEST_LOG"
     grep -q 'curl .*http://127.0.0.1:3101/health/ready$' "$TEST_LOG"
     grep -q 'curl .*http://127.0.0.1:3100/$' "$TEST_LOG"
-    ! grep -q '3100/api/' "$TEST_LOG"
+    if grep -Fq '3100/api/' "$TEST_LOG"; then
+      echo 'Bootstrap must not probe the retired frontend API proxy' >&2
+      exit 1
+    fi
   else
     [[ $status != 0 ]]
     test ! -e "$root/app/images.env"
@@ -49,7 +52,12 @@ for SCENARIO in success existing ps_fail pull_fail mismatch migration_fail seed_
     *) test ! -e "$root/app/releases/pending" ;;
   esac
   case "$SCENARIO" in
-    existing|ps_fail|pull_fail|mismatch|migration_fail|seed_fail|pending) ! grep -q ' up ' "$TEST_LOG" ;;
+    existing|ps_fail|pull_fail|mismatch|migration_fail|seed_fail|pending)
+      if grep -Fq ' up ' "$TEST_LOG"; then
+        echo "Bootstrap started application containers during $SCENARIO" >&2
+        exit 1
+      fi
+      ;;
   esac
   echo "PASS: bootstrap $SCENARIO"
 done
