@@ -30,6 +30,14 @@ export class LearningImagesController {
     const url = await this.images.deliveryUrlOwned(req.auth.user.id, guideId, mediaId);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    // Cross-origin <img> requests cannot send the host-only session cookie, and a
+    // manual redirect hides Location. Browsers ask for JSON and then load the URL.
+    const rawAccept = req.get?.('accept') ?? req.headers?.accept;
+    const accept = Array.isArray(rawAccept) ? rawAccept.join(',') : rawAccept ?? '';
+    if (accept.includes('application/json')) {
+      res.status(200).json({ url });
+      return;
+    }
     res.redirect(302, url);
   }
 }

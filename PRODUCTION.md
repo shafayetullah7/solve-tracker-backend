@@ -43,7 +43,10 @@ Serve the frontend at `https://practice.aponika.com` and terminate TLS for
 host to `127.0.0.1:3101` with paths unchanged. Nest uses the exact
 `FRONTEND_ORIGIN=https://practice.aponika.com` for CORS and CSRF validation.
 Cookies are host-only on the API hostname. Keep authenticated API responses
-out of shared caches.
+out of shared caches. Owned guide images stay a `302` to Cloudinary unless the
+request `Accept` header includes `application/json`, in which case the response
+is `{ "url": "<https delivery url>" }` so the browser can load the asset
+without reading a cross-origin redirect.
 
 ## Google OAuth
 

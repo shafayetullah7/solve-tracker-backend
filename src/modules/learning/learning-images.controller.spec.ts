@@ -29,6 +29,29 @@ describe('learning Cloudinary delivery', () => {
     expect(redirect).toHaveBeenCalledWith(302, url);
   });
 
+  it('returns the delivery URL as JSON when the browser asks for it', async () => {
+    const url = 'https://res.cloudinary.com/demo/image/upload/example.webp';
+    const json = vi.fn();
+    const headers = new Map<string, string>();
+    const response = {
+      setHeader: (key: string, value: string) => { headers.set(key, value); },
+      status: vi.fn().mockReturnValue({ json }),
+      redirect: vi.fn(),
+    } as unknown as Response;
+    const controller = new LearningImagesController(
+      { deliveryUrlOwned: vi.fn().mockResolvedValue(url) } as unknown as LearningImagesService,
+    );
+    const req = {
+      auth: { user: { id: userId } },
+      get: (name: string) => (name === 'accept' ? 'application/json' : undefined),
+      headers: { accept: 'application/json' },
+    } as unknown as AuthenticatedRequest;
+    await controller.get(req, guideId, mediaId, response);
+    expect(response.status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith({ url });
+    expect(headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
   it('rejects malformed IDs before accessing shared media', async () => {
     const deliveryUrlOwned = vi.fn();
     const controller = new LearningImagesController(
