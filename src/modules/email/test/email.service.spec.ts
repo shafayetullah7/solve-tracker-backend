@@ -8,7 +8,7 @@ vi.mock('resend', () => ({
     emails = { send };
   },
 }));
-describe('Resend reset mail', () => {
+describe('Resend account mail', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     send.mockReset();
@@ -37,8 +37,36 @@ describe('Resend reset mail', () => {
     expect(send.mock.calls[0][0].text).toContain(
       'https://practice.example.test/reset-password#token=secret',
     );
+    expect(send.mock.calls[0][0].html).toContain(
+      'href="https://practice.example.test/reset-password#token=secret"',
+    );
+    expect(send.mock.calls[0][0].html).toContain('>Reset password</a>');
+    expect(send.mock.calls[0][0].html).toContain('expires in 30 minutes');
     expect(send.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
   });
+  it.each(['registration', 'legacy'] as const)(
+    'sends branded verification with the same fragment link in both formats (%s)',
+    async (purpose) => {
+      send.mockResolvedValue({ data: { id: 'test' }, error: null });
+      await new EmailService(config('resend')).sendVerification(
+        'user@example.test',
+        'registration-id',
+        'test&token',
+        purpose,
+      );
+
+      const link =
+        'https://practice.example.test/verify-email?registrationId=registration-id' +
+        `#token=test%26token&purpose=${purpose}`;
+      const message = send.mock.calls[0][0];
+      expect(message.subject).toBe('Verify your Practice email');
+      expect(message.text).toContain(link);
+      expect(message.html).toContain('>Practice</td>');
+      expect(message.html).toContain('>Verify email</a>');
+      expect(message.html).toContain(`href="${link.replace('&', '&amp;')}"`);
+      expect(message.html).toContain('expires in 15 minutes');
+    },
+  );
   it('handles provider rejection without exposing credentials or failing recovery', async () => {
     const logger = vi
       .spyOn(Logger.prototype, 'error')
