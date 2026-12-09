@@ -14,12 +14,12 @@ import {
   normalizeBlockPayload,
   textPayloadSchema,
   calloutPayloadSchema,
-} from '../learning-block-payload.js';
-import { activityPayloadSchema } from '../learning-activity-payload.js';
-import { diagramPayloadSchema } from '../learning-diagram-payload.js';
-import { mathPayloadSchema } from '../learning-math-payload.js';
-import { learningImageBlockPayloadSchema } from '../learning-image-block-payload.js';
-import { problemResolutionSchema } from '../learning-problem-resolution.js';
+} from '../blocks/learning-block-payload.js';
+import { activityPayloadSchema } from '../blocks/learning-activity-payload.js';
+import { diagramPayloadSchema } from '../blocks/learning-diagram-payload.js';
+import { mathPayloadSchema } from '../blocks/learning-math-payload.js';
+import { learningImageBlockPayloadSchema } from '../blocks/learning-image-block-payload.js';
+import { problemResolutionSchema } from '../blocks/learning-problem-resolution.js';
 
 const blockTypeSchema = z.enum(LEARNING_BLOCK_TYPES);
 

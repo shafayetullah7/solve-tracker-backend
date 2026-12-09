@@ -43,8 +43,8 @@ requireSql(/ADD VALUE(?: IF NOT EXISTS)? 'image'/i,
 const [schema, learningModule, payload, repository] = await Promise.all([
   read('src/database/schema/learning/index.ts'),
   read('src/modules/learning/learning.module.ts'),
-  read('src/modules/learning/learning-image-block-payload.ts'),
-  read('src/modules/learning/learning-guide-mutations.repository.ts'),
+  read('src/modules/learning/blocks/learning-image-block-payload.ts'),
+  read('src/modules/learning/guides/learning-guide-mutations.repository.ts'),
 ]);
 if (!schema.includes("learning-media-links.table.js"))
   failures.push('Shared media link schema must be exported.');
