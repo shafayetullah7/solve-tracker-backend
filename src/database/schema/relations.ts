@@ -6,6 +6,7 @@ import { platforms } from './platforms/platforms.table.js';
 import { users } from './users/users.table.js';
 import { authSessions } from './auth/auth-sessions.table.js';
 import { pendingRegistrations } from './auth/pending-registrations.table.js';
+import { registrationVerificationReceipts } from './auth/registration-verification-receipts.table.js';
 import { emailVerificationChallenges } from './auth/email-verification-challenges.table.js';
 import { passwordResetTokens } from './auth/password-reset-tokens.table.js';
 import { authProviderIdentities } from './auth/auth-provider-identities.table.js';
@@ -67,6 +68,7 @@ const tables = {
   authSessions,
   passwordResetTokens,
   pendingRegistrations,
+  registrationVerificationReceipts,
   emailVerificationChallenges,
   authProviderIdentities,
   riscEventReceipts,
