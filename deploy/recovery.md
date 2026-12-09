@@ -2,8 +2,8 @@
 
 Install release.sh as /opt/scripts/solve-tracker-release, root:root 0755.
 Only invoke through the dispatcher, which holds the shared flock.
-Bootstrap manually with all three immutable digest references in images.env
-and verify both services before enabling automated deployment.
+For first installation use bootstrap.env and the bootstrap script as described
+in INSTALLATION.md. It creates images.env only after successful verification.
 
 Each transaction records previous.env, candidate.env and component under
 releases/. A pending marker blocks subsequent releases if migration fails,
@@ -21,4 +21,4 @@ For manual recovery use the recorded previous.env or candidate.env with
 docker compose --env-file FILE -f compose.production.yaml up -d --no-deps
 --wait COMPONENT, verify readiness and reconcile images.env atomically
 before clearing pending. Do not prune retained release images indiscriminately.
-Reference data seeding remains a separate first-install operator task.
+The bootstrap script seeds reference data on first installation.
