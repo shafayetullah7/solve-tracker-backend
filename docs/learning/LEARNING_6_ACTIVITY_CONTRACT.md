@@ -54,8 +54,8 @@ The progress module has **no** imports from learning tables or services.
 
 ### Implementation (backend)
 
-- [`learning-progress.ts`](../../src/modules/learning/learning-progress.ts) — required-step denominator and percent
-- [`learning-gated-completion.ts`](../../src/modules/learning/learning-gated-completion.ts) — gates read problem solve status and assessment scores; does not write problem rows
+- [`learning-progress.ts`](../../src/modules/learning/progress/learning-progress.ts) — required-step denominator and percent
+- [`learning-gated-completion.ts`](../../src/modules/learning/progress/learning-gated-completion.ts) — gates read problem solve status and assessment scores; does not write problem rows
 
 ### Definitions
 

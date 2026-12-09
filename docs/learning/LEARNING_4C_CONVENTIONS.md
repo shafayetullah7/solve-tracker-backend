@@ -5,7 +5,7 @@
 
 ## Assessment block links
 
-On `replaceNodeContent`, each `assessment` block runs [`assertLinkableGateAssessment`](../src/modules/learning/learning-gate-assessment.validation.ts):
+On `replaceNodeContent`, each `assessment` block runs [`assertLinkableGateAssessment`](../../src/modules/learning/blocks/learning-gate-assessment.validation.ts):
 
 | Check | HTTP |
 |--------|------|
@@ -22,7 +22,7 @@ Composite FKs on `learning_assessment_links` remain the database backstop.
 
 ## Gated completion (tree read)
 
-Implemented in [`learning-gated-completion.ts`](../src/modules/learning/learning-gated-completion.ts) (orchestrated by [`LearningGatedCompletionService`](../src/modules/learning/learning-gated-completion.service.ts) on tree GET; assessment-only path still available on [`AttemptsRepository.resolveGatedCompleteNodeIds`](../src/modules/assessments/attempts.repository.ts)):
+Implemented in [`learning-gated-completion.ts`](../../src/modules/learning/progress/learning-gated-completion.ts) (orchestrated by [`LearningGatedCompletionService`](../../src/modules/learning/progress/learning-gated-completion.service.ts) on tree GET; assessment-only path still available on [`AttemptsRepository.resolveGatedCompleteNodeIds`](../src/modules/assessments/attempts.repository.ts)):
 
 - Collect all assessment IDs from gated nodes via `learning_assessment_links` (problem links AND rule: [LEARNING_5D_CONVENTIONS.md](./LEARNING_5D_CONVENTIONS.md)).
 - **One query** for active-revision `passingBasisPoints` per assessment (`loadPublishedGateThresholds`).

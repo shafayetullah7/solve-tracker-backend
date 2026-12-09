@@ -45,7 +45,7 @@ Stress tier not run in this slice (manual per [LEARNING_7_DECISIONS.md](./LEARNI
 
 ## SQL statement count (tree)
 
-Documented **~6** HTTP-layer round-trips in [`LearningGuidesService.tree`](../../src/modules/learning/learning-guides.service.ts) (tree, completed ids, enrollment, gated resolution, problem links, problem statuses). Exceeds architecture target of ≤8 including auth — **acceptable** at ci/large HTTP p95; no DB bottleneck found.
+Documented **~6** HTTP-layer round-trips in [`LearningGuidesService.tree`](../../src/modules/learning/guides/learning-guides.service.ts) (tree, completed ids, enrollment, gated resolution, problem links, problem statuses). Exceeds architecture target of ≤8 including auth — **acceptable** at ci/large HTTP p95; no DB bottleneck found.
 
 ## Search / indexes
 

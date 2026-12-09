@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { loadPublishedGateThresholds } from '../learning/learning-gate-assessment.validation.js';
+import { loadPublishedGateThresholds } from '../learning/blocks/learning-gate-assessment.validation.js';
 import {
   collectAssessmentIds,
   groupAssessmentLinksByNode,
   resolveGatedCompleteNodeIdsFromData,
-} from '../learning/learning-gated-completion.js';
+} from '../learning/progress/learning-gated-completion.js';
 import { DatabaseService } from '../../database/database.service.js';
 import {
   learningAnswers,

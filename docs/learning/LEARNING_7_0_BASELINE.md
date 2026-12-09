@@ -41,10 +41,10 @@ Learner attempts run via study blocks and API (`AttemptsController`); no separat
 |---------|----------|--------|
 | Authentication | `AccessGuard` on learning + assessments controllers | Cookie session |
 | CSRF / mutation headers | `AuthSecurityGuard` | Origin + `X-Requested-With: practice` |
-| Text XSS | `sanitizeTextBody` in [`learning-block-payload.ts`](../../src/modules/learning/learning-block-payload.ts) | Strip tags on text blocks |
-| Hierarchy abuse | [`learning-hierarchy.ts`](../../src/modules/learning/learning-hierarchy.ts) | `MAX_NODES` 2000, `MAX_DEPTH` 32, `MAX_SIBLINGS` 500 |
-| Repository quotas | [`learning-guide-mutations.repository.ts`](../../src/modules/learning/learning-guide-mutations.repository.ts) | `MAX_GUIDES` 100, `MAX_BLOCKS_PER_NODE` 200, `MAX_RECEIPTS` 10000, etc. |
-| Import previews | [`learning-portability.service.ts`](../../src/modules/learning/learning-portability.service.ts) | Active preview cap (`LEARNING_IMPORT_LIMIT`) |
+| Text XSS | `sanitizeTextBody` in [`learning-block-payload.ts`](../../src/modules/learning/blocks/learning-block-payload.ts) | Strip tags on text blocks |
+| Hierarchy abuse | [`learning-hierarchy.ts`](../../src/modules/learning/guides/learning-hierarchy.ts) | `MAX_NODES` 2000, `MAX_DEPTH` 32, `MAX_SIBLINGS` 500 |
+| Repository quotas | [`learning-guide-mutations.repository.ts`](../../src/modules/learning/guides/learning-guide-mutations.repository.ts) | `MAX_GUIDES` 100, `MAX_BLOCKS_PER_NODE` 200, `MAX_RECEIPTS` 10000, etc. |
+| Import previews | [`learning-portability.service.ts`](../../src/modules/learning/portability/learning-portability.service.ts) | Active preview cap (`LEARNING_IMPORT_LIMIT`) |
 
 **7A delivered:** Process-local rate limits on import preview/commit and assessment attempt start ([`learning-rate-limit.module.ts`](../../src/modules/learning/learning-rate-limit.module.ts)). **Remaining gap:** general `/learning/*` mutation buckets per [SECURITY_RECOVERY_ARCHITECTURE.md](./SECURITY_RECOVERY_ARCHITECTURE.md).
 
