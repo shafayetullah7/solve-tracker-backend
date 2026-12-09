@@ -1,4 +1,4 @@
-import type { ProblemLinkStatus } from '../../problems/problems-learning-read.service.js';
+import type { ProblemLinkStatus } from '../../problems/services/problems-learning-read.service.js';
 
 export type ProblemStatusMap = Map<string, { problemId: string; status: ProblemLinkStatus }>;
 

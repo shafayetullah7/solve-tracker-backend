@@ -8,7 +8,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { authTestEnvironment } from '../test/auth-env.ts';
-import { GOOGLE_OAUTH_STATE_COOKIE } from '../dist/modules/auth/google/google-oauth.constants.js';
+import { GOOGLE_OAUTH_STATE_COOKIE } from '../dist/modules/auth/constants/google-oauth.constants.js';
 import { EmailService } from '../dist/modules/email/email.service.js';
 import { withVerificationEmailService, activateTestRegistration } from './lib/verification-test-outbox.mjs';
 

@@ -2,9 +2,9 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { ProblemsController } from './problems.controller.js';
-import { ProblemsService } from './problems.service.js';
+import { ProblemsService } from './services/problems.service.js';
 import { ProblemsRepository } from './problems.repository.js';
-import { ProblemsLearningReadService } from './problems-learning-read.service.js';
+import { ProblemsLearningReadService } from './services/problems-learning-read.service.js';
 
 @Module({
   imports: [DatabaseModule, AuthModule],

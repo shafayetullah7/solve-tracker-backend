@@ -11,7 +11,7 @@ import {
   PROBLEM_PLATFORM_ID_MAX,
   PROBLEM_RATING_MAX,
   PROBLEM_RATING_MIN,
-} from '../problem-fields.js';
+} from '../constants/problem-fields.js';
 
 const LIST_SEARCH_MAX = 200;
 

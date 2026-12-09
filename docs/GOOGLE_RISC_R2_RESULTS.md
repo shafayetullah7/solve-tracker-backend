@@ -7,7 +7,7 @@
 
 | Piece | Path |
 | --- | --- |
-| Constants + issuers + event types | `src/modules/auth/risc/google-risc.constants.ts` |
+| Constants + issuers + event types | `src/modules/auth/constants/google-risc.constants.ts` |
 | Types | `src/modules/auth/risc/google-risc.types.ts` |
 | Zod payload | `src/modules/auth/risc/google-risc.schema.ts` |
 | Errors | `src/modules/auth/risc/google-risc.errors.ts` |

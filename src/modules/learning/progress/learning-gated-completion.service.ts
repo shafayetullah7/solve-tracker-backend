@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AttemptsRepository } from '../../assessments/attempts.repository.js';
 import { DatabaseService } from '../../../database/database.service.js';
-import { ProblemsLearningReadService } from '../../problems/problems-learning-read.service.js';
+import { ProblemsLearningReadService } from '../../problems/services/problems-learning-read.service.js';
 import { loadPublishedGateThresholds } from '../blocks/learning-gate-assessment.validation.js';
 import { LearningGuidesRepository } from '../guides/learning-guides.repository.js';
 import {

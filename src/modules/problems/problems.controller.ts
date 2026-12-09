@@ -14,7 +14,7 @@ import {
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AccessGuard, type AuthenticatedRequest } from '../auth/http/access.guard.js';
 import { AuthSecurityGuard } from '../auth/http/auth-security.guard.js';
-import { ProblemsService } from './problems.service.js';
+import { ProblemsService } from './services/problems.service.js';
 import {
   createProblemSchema,
   updateProblemSchema,

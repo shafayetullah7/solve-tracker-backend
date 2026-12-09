@@ -14,7 +14,7 @@ import { ConfigService } from '@nestjs/config';
 import { ApiExcludeEndpoint, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { Environment } from '../../config/environment.js';
-import { AuthService } from './auth.service.js';
+import { AuthService } from './services/auth.service.js';
 import { PendingRegistrationService, registrationCookieName } from './credentials/pending-registration.service.js';
 import { ExistingEmailVerificationService, legacyCookieName } from './credentials/existing-email-verification.service.js';
 import { parseCookie, stringifySetCookie } from 'cookie';
@@ -30,7 +30,7 @@ import {
   frontendAppUrl,
   frontendLoginErrorUrl,
   frontendProfileUrl,
-} from './google/oauth-redirect.js';
+} from './google/utils/oauth-redirect.js';
 import { AuthSecurityGuard, AuthLimiter } from './http/auth-security.guard.js';
 import { AccessGuard } from './http/access.guard.js';
 import type { AuthenticatedRequest } from './http/access.guard.js';

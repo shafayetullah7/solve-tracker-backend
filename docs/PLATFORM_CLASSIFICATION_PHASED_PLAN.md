@@ -122,7 +122,7 @@ solve-tracker-frontend/
 
 ## P2 — Write path (create / update)
 
-**Status:** **complete**. Helper [`problem-platform-slug.ts`](../src/modules/problems/problem-platform-slug.ts); gate: `TEST_DATABASE_URL=…/_test pnpm verify:platform-p2`. Inserts no longer rely on the column default `'other'`.
+**Status:** **complete**. Helper [`problem-platform-slug.ts`](../src/modules/problems/utils/problem-platform-slug.ts); gate: `TEST_DATABASE_URL=…/_test pnpm verify:platform-p2`. Inserts no longer rely on the column default `'other'`.
 
 ### Work
 

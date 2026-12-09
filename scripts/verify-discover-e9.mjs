@@ -50,7 +50,7 @@ await run(
 );
 await run(
   'pnpm',
-  ['exec', 'vitest', 'run', 'src/modules/discover-safety/discover-safety.service.spec.ts'],
+  ['exec', 'vitest', 'run', 'src/modules/discover-safety/test/discover-safety.service.spec.ts'],
   backendRoot,
   env,
 );

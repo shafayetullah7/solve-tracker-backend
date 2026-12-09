@@ -1,5 +1,5 @@
 import { measureCodePoints } from '../../common/unicode.js';
-import { PROBLEM_URL_MAX } from './problem-fields.js';
+import { PROBLEM_URL_MAX } from './constants/problem-fields.js';
 
 export class ProblemUrlError extends Error {
   constructor(

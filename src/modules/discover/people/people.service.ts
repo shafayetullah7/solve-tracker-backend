@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { practiceGoalSchema } from '../../../common/schemas/practice-discovery.schema.js';
-import { percentComplete } from '../../progress/progress-percent.js';
+import { percentComplete } from '../../progress/utils/progress-percent.js';
 import { ProgressService } from '../../progress/progress.service.js';
-import { MediaService } from '../../media/media.service.js';
+import { MediaService } from '../../media/services/media.service.js';
 import { profileNotFound } from '../discover.errors.js';
-import { DiscoverCountersService } from '../discover-counters.service.js';
-import { DiscoverService } from '../discover.service.js';
+import { DiscoverCountersService } from '../services/discover-counters.service.js';
+import { DiscoverService } from '../services/discover.service.js';
 import { TopicDiscoverService } from '../topics/topic-discover.service.js';
 import type { SimilarQuery } from '../schemas/discover.schema.js';
 import { buildDifficultyHistogram } from './difficulty-histogram.js';

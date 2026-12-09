@@ -16,7 +16,7 @@ import {
   DiscoverReadRateLimitGuard,
   DiscoverSearchRateLimitGuard,
 } from './rate-limits/discover-bucket-rate-limit.guard.js';
-import { DiscoverService } from './discover.service.js';
+import { DiscoverService } from './services/discover.service.js';
 import { TopicDiscoverService } from './topics/topic-discover.service.js';
 import { CompareService } from './compare/compare.service.js';
 import { DiscoverSafetyService } from '../discover-safety/discover-safety.service.js';

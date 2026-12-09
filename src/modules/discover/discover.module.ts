@@ -3,7 +3,7 @@ import { DatabaseModule } from '../../database/database.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { ProgressModule } from '../progress/progress.module.js';
-import { DiscoverCountersService } from './discover-counters.service.js';
+import { DiscoverCountersService } from './services/discover-counters.service.js';
 import { DiscoverProfileReadLimiter } from './rate-limits/discover-profile-read-limiter.js';
 import { DiscoverRateLimitGuard } from './rate-limits/discover-rate-limit.guard.js';
 import { DiscoverSubjectRepository } from './discover-subject.repository.js';
@@ -14,7 +14,7 @@ import {
 } from './rate-limits/discover-bucket-rate-limit.guard.js';
 import { DiscoverController } from './discover.controller.js';
 import { DiscoverRepository } from './discover.repository.js';
-import { DiscoverService } from './discover.service.js';
+import { DiscoverService } from './services/discover.service.js';
 import { TopicDiscoverService } from './topics/topic-discover.service.js';
 import { TopicMaterialRepository } from './topics/topic-material.repository.js';
 import { CompareService } from './compare/compare.service.js';

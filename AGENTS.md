@@ -10,6 +10,10 @@ and testing conventions. Check [REQUIREMENTS.md](./REQUIREMENTS.md) for product
 scope and unresolved decisions. Update the relevant documents when a change
 alters an established convention or workflow.
 
+Put module unit specs in the owning module's `test/` and follow the backend
+conventions for `services/`, `constants/`, and `utils/`. Keep application-wide
+HTTP suites in the top-level `test/`.
+
 Before implementing uploads, gallery, or profile avatars, read
 [MEDIA_CONVENTIONS.md](./MEDIA_CONVENTIONS.md). All user images use the
 `media` table, Cloudinary storage, and `usage_count` slot rules (gallery +

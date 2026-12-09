@@ -7,12 +7,12 @@ import type { Environment } from '../../../config/environment.js';
 import {
   GOOGLE_OAUTH_DEFAULT_STATE_TTL_SECONDS,
   GOOGLE_OAUTH_STATE_COOKIE,
-} from './google-oauth.constants.js';
+} from '../constants/google-oauth.constants.js';
 import {
   GoogleOAuthError,
   GoogleOAuthErrorCodes,
 } from './google-oauth.errors.js';
-import { codeChallengeS256, generateCodeVerifier } from './oauth-pkce.js';
+import { codeChallengeS256, generateCodeVerifier } from './utils/oauth-pkce.js';
 import { oauthReturnPath } from './oauth-return-path.js';
 
 type StatePayload = {

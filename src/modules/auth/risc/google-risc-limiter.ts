@@ -3,7 +3,7 @@ import {
   GOOGLE_RISC_RATE_LIMIT_GLOBAL,
   GOOGLE_RISC_RATE_LIMIT_PER_IP,
   GOOGLE_RISC_RATE_LIMIT_WINDOW_MS,
-} from './google-risc.constants.js';
+} from '../constants/google-risc.constants.js';
 
 @Injectable()
 export class GoogleRiscLimiter {

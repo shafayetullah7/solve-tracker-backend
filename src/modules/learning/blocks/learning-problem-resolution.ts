@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { learningBlockType } from '../../../database/schema/learning/learning-block-type.enum.js';
-import type { ProblemLinkStatus } from '../../problems/problems-learning-read.service.js';
+import type { ProblemLinkStatus } from '../../problems/services/problems-learning-read.service.js';
 import type { BlockResponse } from '../schemas/learning-blocks.schema.js';
 
 export const PROBLEM_RESOLUTION_VALUES = [

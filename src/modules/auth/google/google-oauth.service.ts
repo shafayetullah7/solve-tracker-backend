@@ -8,7 +8,7 @@ import {
   GOOGLE_OAUTH_AUTHORIZE_URL,
   GOOGLE_OAUTH_DEFAULT_SCOPES,
   GOOGLE_OAUTH_TOKEN_URL,
-} from './google-oauth.constants.js';
+} from '../constants/google-oauth.constants.js';
 import {
   GoogleOAuthError,
   GoogleOAuthErrorCodes,

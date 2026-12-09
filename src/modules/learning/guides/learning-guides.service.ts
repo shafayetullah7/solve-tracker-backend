@@ -25,7 +25,7 @@ import type { CreateNodeInput, MoveNodeInput, PatchNodeInput, TreeResponse, Reco
 import type { NodeCompletionInput, NodeContentResponse, ReplaceNodeContentInput } from '../schemas/learning-blocks.schema.js';
 import { toBlockResponse } from '../schemas/learning-blocks.schema.js';
 import { summarizeProgress } from '../progress/learning-progress.js';
-import { ProblemsLearningReadService } from '../../problems/problems-learning-read.service.js';
+import { ProblemsLearningReadService } from '../../problems/services/problems-learning-read.service.js';
 import { LearningGatedCompletionService } from '../progress/learning-gated-completion.service.js';
 import {
   enrichBlocksWithProblemResolution,

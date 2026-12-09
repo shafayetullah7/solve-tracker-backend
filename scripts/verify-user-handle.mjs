@@ -81,7 +81,7 @@ function checkStaticWiring() {
   check(authSchema.includes('optionalUserHandleSchema'), 'register schema optional handle');
 
   const authService = fs.readFileSync(
-    path.join(backendRoot, 'src/modules/auth/auth.service.ts'),
+    path.join(backendRoot, 'src/modules/auth/services/auth.service.ts'),
     'utf8',
   );
   check(authService.includes('handle'), 'auth.service references handle');
@@ -141,8 +141,8 @@ function runVitestUserHandle() {
         'run',
         'src/common/schemas/user-handle.schema.spec.ts',
         'src/common/schemas/user-handle-assign.spec.ts',
-        'src/modules/auth/auth-handle.spec.ts',
-        'src/modules/profile/profile.service.spec.ts',
+        'src/modules/auth/test/auth-handle.spec.ts',
+        'src/modules/profile/test/profile.service.spec.ts',
       ],
       {
         cwd: backendRoot,

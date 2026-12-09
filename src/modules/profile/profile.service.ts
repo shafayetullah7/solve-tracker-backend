@@ -16,13 +16,13 @@ import type { UserEducationEntry } from '../../database/schema/profile/user-educ
 import type { User } from '../../database/schema/index.js';
 import type { UserWorkEntry } from '../../database/schema/profile/user-work-entries.table.js';
 import { UserLockRepository } from '../../database/user-lock.repository.js';
-import { MediaService } from '../media/media.service.js';
+import { MediaService } from '../media/services/media.service.js';
 import {
   acquireProfileSlot,
   releaseProfileSlot,
 } from '../media/media-usage.js';
 import { bumpDiscoverVersion } from '../discover/discover-cache.js';
-import { MAX_EDUCATION_ENTRIES } from './profile.constants.js';
+import { MAX_EDUCATION_ENTRIES } from './constants/profile.constants.js';
 import { profileError } from './profile.errors.js';
 import { ProfileRepository } from './profile.repository.js';
 import {

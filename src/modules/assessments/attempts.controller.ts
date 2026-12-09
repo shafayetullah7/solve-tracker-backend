@@ -5,7 +5,7 @@ import { AccessGuard, type AuthenticatedRequest } from '../auth/http/access.guar
 import { AuthSecurityGuard } from '../auth/http/auth-security.guard.js';
 import { LearningAttemptRateLimitGuard } from '../learning/progress/learning-attempt-rate-limit.guard.js';
 import { learningErrorSchema } from '../learning/schemas/learning-guides.schema.js';
-import { AttemptsService } from './attempts.service.js';
+import { AttemptsService } from './services/attempts.service.js';
 import { attemptResponseSchema, saveAnswerSchema, submitAttemptSchema } from './schemas/attempt.schema.js';
 import type { SaveAnswerInput, SubmitAttemptInput } from './schemas/attempt.schema.js';
 

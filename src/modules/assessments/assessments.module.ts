@@ -7,9 +7,9 @@ import { AttemptMutationsRepository } from './attempt-mutations.repository.js';
 import { AssessmentsController } from './assessments.controller.js';
 import { AttemptsController } from './attempts.controller.js';
 import { AssessmentsRepository } from './assessments.repository.js';
-import { AssessmentsService } from './assessments.service.js';
+import { AssessmentsService } from './services/assessments.service.js';
 import { AttemptsRepository } from './attempts.repository.js';
-import { AttemptsService } from './attempts.service.js';
+import { AttemptsService } from './services/attempts.service.js';
 
 @Module({
   imports: [DatabaseModule, AuthModule, LearningRateLimitModule],
