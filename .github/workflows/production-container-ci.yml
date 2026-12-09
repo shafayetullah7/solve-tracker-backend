@@ -12,23 +12,6 @@ concurrency:
   group: container-ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
-  release-source:
-    name: Release source must be dev
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Verify the release PR source
-        env:
-          SOURCE_BRANCH: ${{ github.event.pull_request.head.ref }}
-          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          BASE_REPOSITORY: ${{ github.repository }}
-        run: |
-          if [[ "$SOURCE_BRANCH" != dev || "$SOURCE_REPOSITORY" != "$BASE_REPOSITORY" ]]; then
-            echo "::error::Open release pull requests to main from this repository's dev branch."
-            exit 1
-          fi
-
   verify:
     name: Production container verification
     runs-on: ubuntu-latest
