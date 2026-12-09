@@ -4,6 +4,7 @@ import { Resend } from 'resend';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { Environment } from '../../config/environment.js';
+import { accountActionEmail } from './templates/account-action.email.js';
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -34,7 +35,13 @@ export class EmailService {
       .emails.send({
         from: this.config.getOrThrow('RESEND_FROM', { infer: true }),
         to, subject: 'Verify your Practice email',
-        text: `Open this link to verify your email: ${url.toString()}\nThe link expires in 15 minutes. If you did not request it, ignore this message.`,
+        ...accountActionEmail({
+          heading: 'Verify your email',
+          description: 'Confirm this email address for your Practice account.',
+          button: 'Verify email',
+          expiresInMinutes: 15,
+          url,
+        }),
       }, { signal: AbortSignal.timeout(10000) });
     if (result.error) throw new Error('Verification email provider rejected request');
   }
@@ -57,7 +64,13 @@ export class EmailService {
           from: this.config.getOrThrow('RESEND_FROM', { infer: true }),
           to,
           subject: 'Reset your Practice password',
-          text: `Use this link to reset your password: ${url.toString()}\nThis link expires in ${this.config.getOrThrow('PASSWORD_RESET_TTL_SECONDS', { infer: true }) / 60} minutes. If you did not request this, ignore this email.`,
+          ...accountActionEmail({
+            heading: 'Reset your password',
+            description: 'Use the button below to choose a new password for your Practice account.',
+            button: 'Reset password',
+            expiresInMinutes: this.config.getOrThrow('PASSWORD_RESET_TTL_SECONDS', { infer: true }) / 60,
+            url,
+          }),
         },
         { signal: AbortSignal.timeout(10000) },
       );
