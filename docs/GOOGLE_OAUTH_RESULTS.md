@@ -39,7 +39,7 @@ Browser navigation and `302` redirects; excluded from generated client types (`@
 
 **Errors:** Login/register → `/login?oauth_error=<code>`. Profile link → `/app/profile?oauth_error=<code>`. Map codes in frontend `oauth-error-copy.ts`.
 
-**Proxy:** Browser hits same-origin `/api/auth/google*`; edge forwards to Nest. Callback is never an SPA route.
+**Routing:** The browser uses `/auth/google*` on the public API origin. The backend handles the callback and redirects to the frontend.
 
 ## Operations
 

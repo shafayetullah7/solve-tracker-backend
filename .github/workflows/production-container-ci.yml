@@ -33,6 +33,7 @@ jobs:
           bash deploy/test-bootstrap.sh
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm test:e2e
       - run: pnpm build
       - run: pnpm db:check
         env:
