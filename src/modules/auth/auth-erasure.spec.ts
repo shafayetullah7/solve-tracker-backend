@@ -6,8 +6,8 @@ import { authTestEnvironment } from '../../../test/auth-env.js';
 import { AuthService } from './auth.service.js';
 import type { AuthRepository } from './auth.repository.js';
 import type { AuthProviderIdentityRepository } from './google/auth-provider-identity.repository.js';
-import type { PasswordService } from './password.service.js';
-import type { TokenService } from './token.service.js';
+import type { PasswordService } from './credentials/password.service.js';
+import type { TokenService } from './session/token.service.js';
 import type { EmailService } from '../email/email.service.js';
 
 function environment(): Environment {

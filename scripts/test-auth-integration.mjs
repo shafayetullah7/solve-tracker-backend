@@ -25,11 +25,11 @@ Object.assign(process.env, authTestEnvironment, {
 const pool = new pg.Pool({ connectionString: target });
 const { AppModule } = await import('../dist/app.module.js');
 const { AuthService } = await import('../dist/modules/auth/auth.service.js');
-const { PendingRegistrationService } = await import('../dist/modules/auth/pending-registration.service.js');
+const { PendingRegistrationService } = await import('../dist/modules/auth/credentials/pending-registration.service.js');
 const { PasswordService } =
-  await import('../dist/modules/auth/password.service.js');
+  await import('../dist/modules/auth/credentials/password.service.js');
 const { TokenService, digest } =
-  await import('../dist/modules/auth/token.service.js');
+  await import('../dist/modules/auth/session/token.service.js');
 const { EmailService } = await import('../dist/modules/email/email.service.js');
 const { configureApp, createApiDocument } =
   await import('../dist/configure-app.js');
@@ -510,7 +510,7 @@ try {
     Boolean(limited.headers['retry-after']),
     'Rate limit applies to route aliases and returns Retry-After',
   );
-  const { AuthCookies } = await import('../dist/modules/auth/auth.cookies.js');
+  const { AuthCookies } = await import('../dist/modules/auth/session/auth.cookies.js');
   const productionCookies = new AuthCookies(
     new ConfigService({
       AUTH_COOKIE_SECURE: true,

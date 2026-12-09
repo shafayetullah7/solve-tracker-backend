@@ -1,13 +1,13 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { DatabaseService } from '../../database/database.service.js';
-import { emailVerificationChallenges, users } from '../../database/schema/index.js';
-import { AuthRepository } from './auth.repository.js';
-import { AuthLimiter } from './auth-security.guard.js';
-import { EmailService } from '../email/email.service.js';
-import { authError } from './auth.errors.js';
-import { digest, sameDigest } from './token.service.js';
+import { DatabaseService } from '../../../database/database.service.js';
+import { emailVerificationChallenges, users } from '../../../database/schema/index.js';
+import { AuthRepository } from '../auth.repository.js';
+import { AuthLimiter } from '../http/auth-security.guard.js';
+import { EmailService } from '../../email/email.service.js';
+import { authError } from '../auth.errors.js';
+import { digest, sameDigest } from '../session/token.service.js';
 
 const secret = () => randomBytes(32).toString('base64url');
 export const legacyCookieName = (secure: boolean) =>

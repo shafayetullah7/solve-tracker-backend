@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as argon2 from 'argon2';
 import { randomBytes } from 'node:crypto';
-import type { Environment } from '../../config/environment.js';
+import type { Environment } from '../../../config/environment.js';
 @Injectable()
 export class PasswordService {
   private dummy?: Promise<string>;

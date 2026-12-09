@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
-import { httpResourcePath } from '../../common/http-resource-path.js';
-import type { Environment } from '../../config/environment.js';
-import { digest } from './token.service.js';
-import { authError } from './auth.errors.js';
+import { httpResourcePath } from '../../../common/http-resource-path.js';
+import type { Environment } from '../../../config/environment.js';
+import { digest } from '../session/token.service.js';
+import { authError } from '../auth.errors.js';
 @Injectable()
 export class AuthLimiter {
   private readonly entries = new Map<string, { count: number; end: number }>();
