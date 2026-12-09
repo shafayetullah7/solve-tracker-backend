@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { DatabaseService } from '../../database/database.service.js';
-import { topics } from '../../database/schema/index.js';
-import { ProgressService } from '../progress/progress.service.js';
+import { DatabaseService } from '../../../database/database.service.js';
+import { topics } from '../../../database/schema/index.js';
+import { ProgressService } from '../../progress/progress.service.js';
 import {
   buildCompareSide,
   buildTopicCompareRows,
@@ -12,16 +12,16 @@ import {
   COMPARE_WEEKS_DEFAULT,
   MIN_PEERS_BENCHMARK,
   PEER_COMPARE_POOL,
-} from './discover.config.js';
-import { profileNotFound } from './discover.errors.js';
-import { DiscoverRepository } from './discover.repository.js';
-import { DiscoverSubjectRepository } from './discover-subject.repository.js';
+} from '../discover.config.js';
+import { profileNotFound } from '../discover.errors.js';
+import { DiscoverRepository } from '../discover.repository.js';
+import { DiscoverSubjectRepository } from '../discover-subject.repository.js';
 import { buildCompareInsights, firstInsight } from './insights.js';
-import { buildRailByKind } from './rails.js';
-import { assertViewable } from './visibility.js';
-import type { CompareQuery } from './schemas/compare.schema.js';
-import { PeopleRepository } from './people.repository.js';
-import { DiscoverSafetyService } from '../discover-safety/discover-safety.service.js';
+import { buildRailByKind } from '../rails.js';
+import { assertViewable } from '../visibility.js';
+import type { CompareQuery } from '../schemas/compare.schema.js';
+import { PeopleRepository } from '../people/people.repository.js';
+import { DiscoverSafetyService } from '../../discover-safety/discover-safety.service.js';
 
 @Injectable()
 export class CompareService {

@@ -11,15 +11,15 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
-import { AccessGuard, type AuthenticatedRequest } from '../auth/http/access.guard.js';
-import { AuthSecurityGuard } from '../auth/http/auth-security.guard.js';
-import { DiscoverRateLimitGuard } from './discover-rate-limit.guard.js';
+import { AccessGuard, type AuthenticatedRequest } from '../../auth/http/access.guard.js';
+import { AuthSecurityGuard } from '../../auth/http/auth-security.guard.js';
+import { DiscoverRateLimitGuard } from '../rate-limits/discover-rate-limit.guard.js';
 import { PeopleService } from './people.service.js';
 import {
   activityQuerySchema,
   progressActivityResponseSchema,
   type ActivityQuery,
-} from '../progress/schemas/activity.schema.js';
+} from '../../progress/schemas/activity.schema.js';
 import {
   errorSchema,
   listPeopleProblemsQuerySchema,
@@ -28,23 +28,23 @@ import {
   personHeaderResponseSchema,
   publicTopicHeaderSchema,
   type ListPeopleProblemsQuery,
-} from './schemas/people.schema.js';
+} from '../schemas/people.schema.js';
 import {
   similarQuerySchema,
   similarResponseSchema,
   type SimilarQuery,
-} from './schemas/discover.schema.js';
-import { CompareService } from './compare.service.js';
+} from '../schemas/discover.schema.js';
+import { CompareService } from '../compare/compare.service.js';
 import {
   compareQuerySchema,
   compareResponseSchema,
   copyTopicResponseSchema,
   type CompareQuery,
-} from './schemas/compare.schema.js';
+} from '../schemas/compare.schema.js';
 import { PeopleCopyService } from './people-copy.service.js';
-import { DiscoverCopyRateLimitGuard } from './discover-copy-rate-limit.guard.js';
-import { FollowsService } from '../follows/follows.service.js';
-import { DiscoverSafetyService } from '../discover-safety/discover-safety.service.js';
+import { DiscoverCopyRateLimitGuard } from '../rate-limits/discover-copy-rate-limit.guard.js';
+import { FollowsService } from '../../follows/follows.service.js';
+import { DiscoverSafetyService } from '../../discover-safety/discover-safety.service.js';
 
 @ApiTags('People')
 @ApiResponse({ status: '4XX', standardSchema: errorSchema })

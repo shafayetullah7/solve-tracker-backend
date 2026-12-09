@@ -1,21 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
-import { DatabaseService } from '../../database/database.service.js';
-import type { PracticeGoal } from '../../database/schema/users/practice-goal.enum.js';
+import { DatabaseService } from '../../../database/database.service.js';
+import type { PracticeGoal } from '../../../database/schema/users/practice-goal.enum.js';
 import {
   problemTopics,
   problems,
   topics,
   users,
-} from '../../database/schema/index.js';
+} from '../../../database/schema/index.js';
 import {
   MIN_OWNERS_COMMONLY_TRACKED,
   PUBLIC_LIST_MIN_PROBLEMS,
   SPECIALIST_MIN_COMPLETION,
   SPECIALIST_MIN_PROBLEMS,
-} from './discover.config.js';
+} from '../discover.config.js';
 import type { PublicListRankRow } from './topic-material.js';
-import { eligiblePublicTopicConditions } from './visibility.js';
+import { eligiblePublicTopicConditions } from '../visibility.js';
 
 export type TopicSizeRow = {
   topicId: string;

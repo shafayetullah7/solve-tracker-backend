@@ -3,7 +3,7 @@ import {
   INSIGHT_MAX,
   INSIGHT_PLATFORM_GAP_MIN,
   INSIGHT_TOPIC_SHARE_GAP_MIN,
-} from './discover.config.js';
+} from '../discover.config.js';
 import type { CompareSide, CompareTopicRow } from './compare.js';
 
 export type InsightActionKind =

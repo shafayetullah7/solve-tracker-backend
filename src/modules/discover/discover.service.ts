@@ -41,7 +41,7 @@ import type {
   SearchQuery,
   SimilarQuery,
 } from './schemas/discover.schema.js';
-import { TopicDiscoverService } from './topic-discover.service.js';
+import { TopicDiscoverService } from './topics/topic-discover.service.js';
 import { FollowsService } from '../follows/follows.service.js';
 import { DiscoverSafetyService } from '../discover-safety/discover-safety.service.js';
 import { assertViewable } from './visibility.js';

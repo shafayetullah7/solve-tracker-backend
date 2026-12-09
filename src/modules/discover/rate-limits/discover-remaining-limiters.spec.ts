@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { DiscoverCopyLimiter } from './discover-copy-limiter.js';
 import { DiscoverPublicReadLimiter } from './discover-public-read-limiter.js';
-import { LearningAttemptRateLimiter } from '../learning/learning-attempt-rate-limiter.js';
+import { LearningAttemptRateLimiter } from '../../learning/learning-attempt-rate-limiter.js';
 
 describe('expensive endpoint limiter budgets', () => {
   beforeEach(() => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExecutionContext } from '@nestjs/common';
-import { RATE_LIMIT_PROFILE_READ_PER_MIN } from './discover.config.js';
+import { RATE_LIMIT_PROFILE_READ_PER_MIN } from '../discover.config.js';
 import { DiscoverProfileReadLimiter } from './discover-profile-read-limiter.js';
 import { DiscoverRateLimitGuard } from './discover-rate-limit.guard.js';
 

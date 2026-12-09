@@ -1,7 +1,7 @@
-import { measureCodePoints } from '../../common/unicode.js';
-import { normalizeTopicName } from '../topics/topic-name.js';
-import { TOPIC_KEY_MAX_CODE_POINTS } from './discover.config.js';
-import { profileNotFound } from './discover.errors.js';
+import { measureCodePoints } from '../../../common/unicode.js';
+import { normalizeTopicName } from '../../topics/topic-name.js';
+import { TOPIC_KEY_MAX_CODE_POINTS } from '../discover.config.js';
+import { profileNotFound } from '../discover.errors.js';
 
 export function encodeTopicKey(normalizedName: string): string {
   return encodeURIComponent(normalizedName.trim());

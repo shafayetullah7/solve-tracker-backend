@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { practiceGoalSchema } from '../../common/schemas/practice-discovery.schema.js';
+import { practiceGoalSchema } from '../../../common/schemas/practice-discovery.schema.js';
 import {
   DISCOVER_CACHE_TTL_MS,
   HUB_LIST_PAGE_TOP,
@@ -8,16 +8,16 @@ import {
   MIN_USERS_PATTERN,
   RAIL_CARD_LIMIT,
   RAIL_MIN_CARDS,
-} from './discover.config.js';
+} from '../discover.config.js';
 import {
   discoverCacheGet,
   discoverCacheSet,
   getDiscoverVersion,
-} from './discover-cache.js';
-import { profileNotFound } from './discover.errors.js';
-import { DiscoverCountersService } from './discover-counters.service.js';
-import { DiscoverRepository } from './discover.repository.js';
-import { MediaService } from '../media/media.service.js';
+} from '../discover-cache.js';
+import { profileNotFound } from '../discover.errors.js';
+import { DiscoverCountersService } from '../discover-counters.service.js';
+import { DiscoverRepository } from '../discover.repository.js';
+import { MediaService } from '../../media/media.service.js';
 import { decodeTopicKey, encodeTopicKey } from './topic-key.js';
 import { TopicMaterialRepository } from './topic-material.repository.js';
 import {
@@ -28,7 +28,7 @@ import {
 import type {
   HubListsQuery,
   HubProblemsQuery,
-} from './schemas/discover.schema.js';
+} from '../schemas/discover.schema.js';
 
 function formatListReason(total: number, solved: number, copies30d: number): string {
   const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
