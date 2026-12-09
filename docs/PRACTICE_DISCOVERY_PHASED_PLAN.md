@@ -1,5 +1,7 @@
 # Practice discovery — product design and phased execution plan
 
+> This plan records the original implementation. For current configuration, see the [rollout runbook](DISCOVER_LAUNCH_RESULTS.md#rollout-runbook-e73).
+
 **Status:** **in progress** — **D0 complete** (requirements + decisions); execution **E1+** pending.  
 **Codename:** `DISCOVER` (phases **D0–D8** below).
 

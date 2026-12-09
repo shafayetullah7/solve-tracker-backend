@@ -14,6 +14,7 @@ const required = [
   'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'JWT_ISSUER', 'JWT_AUDIENCE',
   'SWAGGER_ENABLED', 'CLOUDINARY_CLOUD_NAME',
   'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET',
+  'GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI',
 ];
 
 const placeholder = /(?:replace|placeholder|example\.com|example\.test|your[-_]|changeme|dummy|fake|test[-_](?:only|key)|not[-_](?:for|production))/i;
@@ -75,6 +76,13 @@ export function validateAuthProductionEnvironment(env) {
       fail(key, 'must be a non-placeholder production credential');
     }
   }
+  if (env.GOOGLE_OAUTH_REDIRECT_URI?.trim()) {
+    const callback = URL.parse(env.GOOGLE_OAUTH_REDIRECT_URI);
+    if (callback?.protocol !== 'https:' ||
+        !callback.pathname.endsWith('/auth/google/callback')) {
+      fail('GOOGLE_OAUTH_REDIRECT_URI', 'must be an HTTPS URL ending in /auth/google/callback');
+    }
+  }
   if (env.TEST_EMAIL_OUTBOX_FILE)
     fail('TEST_EMAIL_OUTBOX_FILE', 'must be unset outside disposable tests');
   return problems;
@@ -108,7 +116,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  console.log('PASS Production auth and Resend configuration shape');
+  console.log('PASS Production auth, Google OAuth and Resend configuration shape');
   console.log('MANUAL Verify Resend sender domain SPF/DKIM, real inbox delivery, HTTPS reverse proxy and backups');
   if (process.argv.includes('--db-report')) {
     const counts = await inspectLegacyAccountCounts(process.env.DATABASE_URL);

@@ -21,7 +21,7 @@ node scripts/test-auth-integration.mjs
 | `test-problems-integration.mjs` | Problems, progress-related matrix |
 | `test-profile-integration.mjs` | Profile / media linkage |
 | `test-learning-integration.mjs` | Learning guides API |
-| `test-learning-privacy-integration.mjs` | Learning data must not leak via Discover/profile/public/progress (`DISCOVER_MODE=full`) |
+| `test-learning-privacy-integration.mjs` | Learning data must not leak via Discover/profile/public/progress |
 | `seed-learning-perf-fixture.ts` | Synthetic learning perf data (`--tier=ci\|large`; stress needs `LEARNING_PERF_STRESS=1`) |
 | `benchmark-learning-reads.mjs` | `EXPLAIN` + warmed HTTP on list/tree/attempt reads; `--ci` for soft regression asserts |
 | `seed-coding-only-rehearsal.ts` | Pre-learning coding fixture for migration rehearsal |

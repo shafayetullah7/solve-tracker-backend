@@ -28,7 +28,6 @@ const enabledEnv = {
   PORT: '3000',
   DATABASE_URL: 'postgresql://test:test@localhost/test',
   SWAGGER_ENABLED: 'false',
-  GOOGLE_OAUTH_ENABLED: 'true',
   GOOGLE_OAUTH_CLIENT_ID: 'client.apps.googleusercontent.com',
   GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
   GOOGLE_OAUTH_REDIRECT_URI: 'http://localhost:3001/api/auth/google/callback',

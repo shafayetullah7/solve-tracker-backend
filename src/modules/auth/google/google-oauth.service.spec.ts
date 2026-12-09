@@ -21,7 +21,6 @@ const enabledEnv = {
   PORT: '3000',
   DATABASE_URL: 'postgresql://test:test@localhost/test',
   SWAGGER_ENABLED: 'false',
-  GOOGLE_OAUTH_ENABLED: 'true',
   GOOGLE_OAUTH_CLIENT_ID: CLIENT_ID,
   GOOGLE_OAUTH_CLIENT_SECRET: 'test-client-secret-value',
   GOOGLE_OAUTH_REDIRECT_URI: 'http://localhost:3001/api/auth/google/callback',
@@ -53,8 +52,8 @@ async function signIdToken(
 }
 
 describe('GoogleOAuthService', () => {
-  it('reports disabled when feature flag is off', () => {
-    const off = environmentSchema.parse({
+  it('reports unavailable when local OAuth credentials are missing', () => {
+    const localConfig = environmentSchema.parse({
       ...authTestEnvironment,
       NODE_ENV: 'test',
       HOST: '127.0.0.1',
@@ -63,10 +62,12 @@ describe('GoogleOAuthService', () => {
       SWAGGER_ENABLED: 'false',
     });
     const service = new GoogleOAuthService(
-      new ConfigService(off),
+      new ConfigService(localConfig),
       new GoogleJwksCache(),
     );
-    expect(service.isEnabled()).toBe(false);
+    expect(() =>
+      service.buildAuthorizationUrl({ state: 'state-token', codeChallenge: 'challenge' }),
+    ).toThrow('Google OAuth credentials are missing.');
   });
 
   it('builds authorization URL with PKCE and scopes', () => {

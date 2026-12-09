@@ -19,7 +19,6 @@ Object.assign(process.env, authTestEnvironment, {
   PORT: '3000',
   HOST: '127.0.0.1',
   SWAGGER_ENABLED: 'true',
-  GOOGLE_OAUTH_ENABLED: 'false',
 });
 const pool = new pg.Pool({ connectionString: target });
 
@@ -39,7 +38,7 @@ try {
   await app.init();
   const auth = app.get(AuthService);
   const passwords = app.get(PasswordService);
-  const { GoogleOAuthError } = await import(
+  const { GoogleOAuthError, GoogleOAuthErrorCodes } = await import(
     '../dist/modules/auth/google/google-oauth.errors.js'
   );
 
@@ -64,16 +63,18 @@ try {
   const hash = await passwords.hash(password);
   const pwUserId = randomUUID();
   await pool.query(
-    `insert into users (id, name, email, password_hash) values ($1, $2, $3, $4)`,
-    [pwUserId, 'Pw User', pwEmail, hash],
+    `insert into users (id, name, email, password_hash, handle) values ($1, $2, $3, $4, $5)`,
+    [pwUserId, 'Pw User', pwEmail, hash, `pw_${pwUserId.slice(0, 8)}`],
   );
   const linkSub = `sub-${randomUUID()}`;
-  const linked = await auth.signInWithGoogle({
-    subject: linkSub,
-    email: pwEmail,
-    name: 'Linked',
-  });
-  check(linked.user.id === pwUserId, 'auto-link on email');
+  await assert.rejects(
+    () => auth.signInWithGoogle({ subject: linkSub, email: pwEmail, name: 'Linked' }),
+    (error) => error instanceof GoogleOAuthError &&
+      error.code === GoogleOAuthErrorCodes.OAUTH_ACCOUNT_CONFLICT,
+    'Google sign-in rejects an existing unlinked password account',
+  );
+  count++;
+  await auth.linkGoogleToUser(pwUserId, { subject: linkSub, email: pwEmail, name: 'Linked' });
   const identities = (
     await pool.query(
       'select provider_subject from auth_provider_identities where user_id = $1',
@@ -94,8 +95,8 @@ try {
   const googleOnlyId = randomUUID();
   const googleOnlyEmail = `golink-${randomUUID()}@example.test`;
   await pool.query(
-    `insert into users (id, name, email, password_hash) values ($1, $2, $3, $4)`,
-    [googleOnlyId, 'Google Only', googleOnlyEmail, null],
+    `insert into users (id, name, email, password_hash, handle) values ($1, $2, $3, $4, $5)`,
+    [googleOnlyId, 'Google Only', googleOnlyEmail, null, `google_${googleOnlyId.slice(0, 8)}`],
   );
   const profileSub = `sub-${randomUUID()}`;
   await auth.linkGoogleToUser(googleOnlyId, {
@@ -108,8 +109,8 @@ try {
 
   const otherId = randomUUID();
   await pool.query(
-    `insert into users (id, name, email, password_hash) values ($1, $2, $3, $4)`,
-    [otherId, 'Other', `other-${randomUUID()}@example.test`, hash],
+    `insert into users (id, name, email, password_hash, handle) values ($1, $2, $3, $4, $5)`,
+    [otherId, 'Other', `other-${randomUUID()}@example.test`, hash, `other_${otherId.slice(0, 8)}`],
   );
   await assert.rejects(
     () =>

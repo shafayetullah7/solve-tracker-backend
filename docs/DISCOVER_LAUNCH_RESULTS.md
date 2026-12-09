@@ -3,7 +3,7 @@
 **Gate command:** `node scripts/verify-discover.mjs` (from `solve-tracker-backend`, with `TEST_DATABASE_URL=*_test`).  
 **Note:** Browser E2E for Discover was removed; `pnpm verify:discover` is integration/DB gates only. Journey sign-off remains manual or staging walkthrough.
 
-**Staging flags:** `DISCOVER_MODE=full`, `VITE_DISCOVER_MODE=full`, demo seed + starter lists.
+**Staging setup:** Deploy both applications and seed demo data and starter lists.
 
 ## Launch quality bar (§10)
 
@@ -45,10 +45,9 @@
 
 ## Rollout runbook (E7.3)
 
-1. **Pre-launch (optional):** `DISCOVER_MODE=sharing` — owner controls only; message “Share your practice — Discover is coming”.
-2. **Migrate + seed prod:** `pnpm db:migrate`, `pnpm db:seed` (starter lists).
-3. **Flip discover:** `DISCOVER_MODE=full`; rebuild frontend with `VITE_DISCOVER_MODE=full`.
-4. **Smoke (prod):** Sign in → `/app/discover` → topic hub → `/app/u/:handle` → compare.
+1. **Migrate and seed:** Use the existing migration and starter-list procedure.
+2. **Release:** Deploy the backend and frontend together. Discover follows each user's sharing and privacy settings.
+3. **Smoke:** Sign in, open `/app/discover`, then check a topic hub, a profile, and compare.
 
 Env references: [`solve-tracker-backend/.env.example`](../.env.example).
 

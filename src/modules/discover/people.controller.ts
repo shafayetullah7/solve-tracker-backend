@@ -13,7 +13,6 @@ import {
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AccessGuard, type AuthenticatedRequest } from '../auth/access.guard.js';
 import { AuthSecurityGuard } from '../auth/auth-security.guard.js';
-import { DiscoverModeGuard } from './discover-mode.guard.js';
 import { DiscoverRateLimitGuard } from './discover-rate-limit.guard.js';
 import { PeopleService } from './people.service.js';
 import {
@@ -30,7 +29,6 @@ import {
   publicTopicHeaderSchema,
   type ListPeopleProblemsQuery,
 } from './schemas/people.schema.js';
-import { DiscoverFullModeGuard } from './discover-full-mode.guard.js';
 import {
   similarQuerySchema,
   similarResponseSchema,
@@ -53,7 +51,6 @@ import { DiscoverSafetyService } from '../discover-safety/discover-safety.servic
 @UseGuards(
   AuthSecurityGuard,
   AccessGuard,
-  DiscoverModeGuard,
   DiscoverRateLimitGuard,
 )
 @Controller('people')
@@ -67,7 +64,6 @@ export class PeopleController {
   ) {}
 
   @Put(':handle/block')
-  @UseGuards(DiscoverFullModeGuard)
   @HttpCode(204)
   @ApiResponse({ status: 204, description: 'Blocked' })
   block(
@@ -78,7 +74,6 @@ export class PeopleController {
   }
 
   @Delete(':handle/block')
-  @UseGuards(DiscoverFullModeGuard)
   @HttpCode(204)
   @ApiResponse({ status: 204, description: 'Unblocked' })
   unblock(
@@ -89,7 +84,6 @@ export class PeopleController {
   }
 
   @Put(':handle/follow')
-  @UseGuards(DiscoverFullModeGuard)
   @HttpCode(204)
   @ApiResponse({ status: 204, description: 'Followed' })
   follow(
@@ -100,7 +94,6 @@ export class PeopleController {
   }
 
   @Delete(':handle/follow')
-  @UseGuards(DiscoverFullModeGuard)
   @HttpCode(204)
   @ApiResponse({ status: 204, description: 'Unfollowed' })
   unfollow(
@@ -165,7 +158,6 @@ export class PeopleController {
   }
 
   @Get(':handle/compare')
-  @UseGuards(DiscoverFullModeGuard)
   @ApiResponse({ status: 200, standardSchema: compareResponseSchema })
   getCompare(
     @Req() req: AuthenticatedRequest,
@@ -176,7 +168,7 @@ export class PeopleController {
   }
 
   @Post(':handle/topics/:topicId/copy')
-  @UseGuards(DiscoverFullModeGuard, DiscoverCopyRateLimitGuard)
+  @UseGuards(DiscoverCopyRateLimitGuard)
   @ApiResponse({ status: 201, standardSchema: copyTopicResponseSchema })
   copyTopic(
     @Req() req: AuthenticatedRequest,
@@ -187,7 +179,6 @@ export class PeopleController {
   }
 
   @Get(':handle/similar')
-  @UseGuards(DiscoverFullModeGuard)
   @ApiResponse({ status: 200, standardSchema: similarResponseSchema })
   similar(
     @Req() req: AuthenticatedRequest,

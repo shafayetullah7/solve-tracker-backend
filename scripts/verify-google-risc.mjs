@@ -42,7 +42,6 @@ const developmentEnv = {
   CLOUDINARY_CLOUD_NAME: 'test_cloud',
   CLOUDINARY_API_KEY: 'test_api_key',
   CLOUDINARY_API_SECRET: 'test_api_secret',
-  GOOGLE_OAUTH_ENABLED: 'false',
   GOOGLE_RISC_ENABLED: 'false',
   NODE_ENV: 'development',
   HOST: '0.0.0.0',
@@ -52,7 +51,6 @@ const developmentEnv = {
 };
 
 const googleOauthOn = {
-  GOOGLE_OAUTH_ENABLED: 'true',
   GOOGLE_OAUTH_CLIENT_ID: 'test.apps.googleusercontent.com',
   GOOGLE_OAUTH_CLIENT_SECRET: 'test-client-secret-value',
   GOOGLE_OAUTH_REDIRECT_URI:
@@ -68,7 +66,7 @@ async function checkEnvironmentSchema() {
       ...developmentEnv,
       GOOGLE_RISC_ENABLED: 'true',
     }).success,
-    'RISC enabled without OAuth is rejected',
+    'RISC enabled without Google credentials is rejected',
   );
   const enabled = environmentSchema.parse({
     ...developmentEnv,

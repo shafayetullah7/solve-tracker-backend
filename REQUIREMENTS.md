@@ -111,15 +111,15 @@ The MVP requirements below add supporting behavior needed to make that core usab
 - Limit registration, login, and password-recovery attempts to reduce abuse. Select concrete limits during API design.
 - Provide accessible form validation, pending states, and actionable errors. Preserve safe input such as name/email on failure; never expose password values in responses.
 
-#### FR-07 addendum: Optional Google sign-in (GOOGLE-AUTH)
+#### FR-07 addendum: Google sign-in (GOOGLE-AUTH)
 
 Design lock: [docs/GOOGLE_OAUTH_A0_RESULTS.md](docs/GOOGLE_OAUTH_A0_RESULTS.md). Phased implementation: [docs/GOOGLE_OAUTH_PHASED_PLAN.md](docs/GOOGLE_OAUTH_PHASED_PLAN.md).
 
-- When enabled via configuration, offer **Continue with Google** on login and registration in addition to email/password; password registration and login remain fully supported.
+- Offer **Continue with Google** on login and registration in addition to email/password; password registration and login remain fully supported.
 - Google sign-in uses OAuth 2.0 authorization code with PKCE. Authorization codes and tokens are exchanged and validated **only on the backend**; do not expose Google tokens or JWT strings in API JSON or frontend JavaScript.
 - Successful Google authentication issues the **same** HttpOnly access/refresh cookies and server-side session semantics as password login (`../solve-tracker-frontend/AUTH_CONVENTIONS.md`).
 - Accounts may be **Google-only** (no password stored). Password policy applies when the user sets or changes a password. Google-only users cannot use password login until a password is set.
-- **Account linking:** when Google reports `email_verified` and the normalized email matches an existing user, link the Google identity and sign in in one step; when `sub` is already linked, sign in that user; when no user exists, create a Google-only account. Reject unverified Google emails.
+- **Account linking:** sign in when the Google subject is already linked. An existing password account requires explicit linking from a signed-in, password-confirmed session. Create a Google-only account for a new user with a verified Google email. Reject unverified Google emails.
 - The registration screen may offer Google alongside the three password fields; Google-first signup does not require a password on first sign-in.
 - OAuth start and callback endpoints use cryptographic `state`, PKCE, safe redirect (`next`) rules, and rate limiting consistent with other auth endpoints.
 - Signing out of the Google account in the browser does **not** end the Practice session by itself; Practice **Sign out** and password reset session revocation behave as for password login. When **Cross-Account Protection (RISC)** is enabled on the server, Google may end Practice sessions after app access revocation or certain security events (see addendum below).
@@ -128,7 +128,7 @@ Design lock: [docs/GOOGLE_OAUTH_A0_RESULTS.md](docs/GOOGLE_OAUTH_A0_RESULTS.md).
 
 Design lock: [docs/GOOGLE_RISC_A0_RESULTS.md](docs/GOOGLE_RISC_A0_RESULTS.md). Rollup: [docs/GOOGLE_RISC_RESULTS.md](docs/GOOGLE_RISC_RESULTS.md).
 
-- Optional; `GOOGLE_RISC_ENABLED=false` by default. When enabled, requires `GOOGLE_OAUTH_ENABLED=true` and configured OAuth client id.
+- Optional; `GOOGLE_RISC_ENABLED=false` by default. When enabled, requires configured Google OAuth credentials and a callback URL.
 - Google delivers Security Event Tokens to `POST /auth/google/risc`; the backend verifies SETs and may revoke **all** server-side sessions for the mapped Practice user. No Google tokens are stored in the application.
 - Authorization (`AccessGuard`, HttpOnly cookies) is unchanged; clients detect revocation on the next session probe or refresh per [AUTH_CONVENTIONS.md](../solve-tracker-frontend/AUTH_CONVENTIONS.md).
 - Use SET data and receipt rows only for security and session management ([RISC Terms of Service](https://developers.google.com/identity/protocols/risc)).
@@ -141,7 +141,7 @@ Design lock: [docs/USER_HANDLE_A0_RESULTS.md](docs/USER_HANDLE_A0_RESULTS.md). P
 - Users may change their handle via profile PATCH subject to validation and the **30-day change cooldown** after a prior successful change (`handle_changed_at`).
 - Handles are **globally unique** (case-insensitive), stored in **canonical lowercase**, and validated for length, charset, and reserved names in the design lock.
 - **Display name** (`name`) and **handle** are independent: display name is not unique; handle is the stable public identifier within the authenticated product.
-- **Login** remains email (+ optional Google); handles are **not** login identifiers in MVP.
+- **Login** uses email/password or Google sign-in; handles are **not** login identifiers in MVP.
 - Handle appears in session and profile API responses; it is not exposed through forgot-password or other unauthenticated flows.
 
 ### FR-08: Forgot and reset password

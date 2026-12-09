@@ -11,9 +11,8 @@ DEPLOY_USER=deploy, DEPLOY_ENABLED=false.
 Production environment secrets: DEPLOY_SSH_PRIVATE_KEY and
 DEPLOY_SSH_KNOWN_HOSTS. Generate a dedicated Ed25519 key locally; obtain
 the host key from the trusted server console. Restrict production to main.
-Frontend repository variables: VITE_PUBLIC_SITE_URL=https://practice.aponika.com,
-VITE_GOOGLE_OAUTH_ENABLED=false, VITE_DISCOVER_MODE=off.
-Keep OAuth and discover settings aligned with backend runtime configuration.
+Required frontend repository build variable: VITE_PUBLIC_SITE_URL=https://practice.aponika.com.
+Google sign-in and Discover are included in the frontend image.
 GITHUB_TOKEN publishes images; VPS uses a separate read:packages credential.
 
 ## 3. VPS configuration
@@ -30,7 +29,9 @@ Do not add deploy to docker or sudo groups.
 Use root-owned configuration directory mode 0700 and files mode 0600.
 Create config/backend.env and config/frontend.env from each repository's
 .env.production.example, and config/migration.env from migration.env.example.
-Supply real database, JWT, Resend and Cloudinary credentials on the VPS only.
+Supply real database, JWT, Resend, Cloudinary and Google OAuth credentials on the VPS only.
+Set GOOGLE_OAUTH_REDIRECT_URI=https://practice.aponika.com/api/auth/google/callback
+and register the exact URI in the Google Cloud Console. See [Google OAuth](../PRODUCTION.md#google-oauth).
 Never copy local development environment files or put runtime secrets in GHCR.
 
 ## 4. First deployment
@@ -39,7 +40,7 @@ Use the three immutable digest references from job summaries in bootstrap.env
 (no comments or blank lines). Backend and migration revisions must match.
 Run /opt/scripts/solve-tracker-bootstrap as root.
 If bootstrap fails, inspect pending state and follow recovery.md.
-Verify HTTPS endpoints, frontend API proxy, login, cookies, email and media.
+Verify HTTPS endpoints, frontend API proxy, password and Google sign-in, Discover, cookies, email and media.
 Verify Cloudflare Full (strict) and avoid caching private HTML or API responses.
 Verify restricted SSH key rejects arbitrary commands and port forwarding.
 

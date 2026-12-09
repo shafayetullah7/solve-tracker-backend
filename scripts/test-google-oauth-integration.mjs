@@ -23,7 +23,6 @@ Object.assign(process.env, authTestEnvironment, {
   PORT: '3000',
   HOST: '127.0.0.1',
   SWAGGER_ENABLED: 'true',
-  GOOGLE_OAUTH_ENABLED: 'true',
   GOOGLE_OAUTH_CLIENT_ID: 'test.apps.googleusercontent.com',
   GOOGLE_OAUTH_CLIENT_SECRET: 'test-client-secret-value',
   GOOGLE_OAUTH_REDIRECT_URI: 'http://localhost:3001/api/auth/google/callback',
@@ -48,7 +47,6 @@ const mockProfile = {
 
 let exchangedCodes = 0;
 const googleMock = {
-  isEnabled: () => true,
   buildAuthorizationUrl: ({ state }) =>
     `https://accounts.google.com/o/oauth2/v2/auth?state=${state}`,
   exchangeCodeForIdToken: async () => {
@@ -218,17 +216,6 @@ try {
     .set('Cookie', pwCookie)
     .expect(200);
   check(linkedSession.body.account?.googleLinked === true, 'linked on password user');
-
-  const disabledModule = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(GoogleOAuthService)
-    .useValue({ ...googleMock, isEnabled: () => false })
-    .compile();
-  const disabledApp = disabledModule.createNestApplication({ logger: false });
-  configureApp(disabledApp, true);
-  await disabledApp.init();
-  await request(disabledApp.getHttpServer()).get('/auth/google').expect(404);
-  check(true, 'disabled returns 404');
-  await disabledApp.close();
 
   const doc = createApiDocument(app);
   check(

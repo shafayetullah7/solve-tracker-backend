@@ -45,9 +45,9 @@ The Vite dev proxy is development-only. In production, terminate TLS at your edg
 
 Set backend `FRONTEND_ORIGIN` to the public browser origin.
 
-## Google OAuth (optional)
+## Google OAuth
 
-Enable only when Google Cloud credentials and redirect URIs are configured. Full behavior: [docs/GOOGLE_OAUTH_RESULTS.md](docs/GOOGLE_OAUTH_RESULTS.md).
+Production startup requires Google Cloud credentials and an HTTPS redirect URI. Full behavior: [docs/GOOGLE_OAUTH_RESULTS.md](docs/GOOGLE_OAUTH_RESULTS.md).
 
 ### Google Cloud Console
 
@@ -59,20 +59,18 @@ Enable only when Google Cloud credentials and redirect URIs are configured. Full
 
 | Variable | Production notes |
 | --- | --- |
-| `GOOGLE_OAUTH_ENABLED` | `true` only when client id/secret and redirect URI are set |
-| `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | From secret store; never commit |
+| `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | Required runtime credentials from the secret store |
 | `GOOGLE_OAUTH_REDIRECT_URI` | `https` origin aligned with `FRONTEND_ORIGIN` + `/api/auth/google/callback` |
 | `FRONTEND_ORIGIN` | Public browser origin (no path); must match cookie `Secure` policy |
 | `AUTH_COOKIE_SECURE` | Must be `true` in production |
 | `SWAGGER_ENABLED` | `false` (OAuth redirect routes are not in OpenAPI either) |
 
-### Frontend build
+Before rolling out a new image, run `pnpm auth:preflight` with the production
+environment and verify a complete Google sign-in in staging. Google sign-in
+and Discover ship with the frontend. Discover uses the existing sign-in,
+sharing, and public-web access rules.
 
-Rebuild the SPA with `VITE_GOOGLE_OAUTH_ENABLED=true` when the backend flag is on. Mismatched flags hide or show Google UI without matching server support.
-
-### Rollback
-
-Set `GOOGLE_OAUTH_ENABLED=false` and rebuild frontend with `VITE_GOOGLE_OAUTH_ENABLED=false`. OAuth routes return 404; password auth and existing identity rows are unaffected.
+For application rollback, use the [release recovery procedure](deploy/recovery.md).
 
 ## Google RISC — Cross-Account Protection (optional)
 
@@ -91,7 +89,6 @@ The edge must proxy `/api` to Nest the same way as OAuth. No CSRF headers; raw J
 | Variable | Production notes |
 | --- | --- |
 | `GOOGLE_RISC_ENABLED` | `true` only after staging `stream:verify` and sign-off ([GOOGLE_RISC_R5_RESULTS.md](docs/GOOGLE_RISC_R5_RESULTS.md)) |
-| `GOOGLE_OAUTH_ENABLED` | Required `true` when RISC is on |
 | `GOOGLE_OAUTH_CLIENT_ID` | Primary SET `aud` |
 | `GOOGLE_RISC_AUDIENCE` | Optional override if Google assigns a distinct receiver id |
 | `GOOGLE_RISC_EVENT_TTL_SECONDS` | Optional receipt retention (default 30 days) |

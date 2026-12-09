@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { z } from 'zod';
@@ -42,20 +42,7 @@ export class GoogleOAuthService {
     this.fetchFn = fetchFn;
   }
 
-  isEnabled(): boolean {
-    return this.config.getOrThrow('GOOGLE_OAUTH_ENABLED', { infer: true });
-  }
-
-  private requireEnabled(): void {
-    if (!this.isEnabled())
-      throw new GoogleOAuthError(
-        GoogleOAuthErrorCodes.OAUTH_DISABLED,
-        'Google OAuth is not enabled.',
-      );
-  }
-
   clientId(): string {
-    this.requireEnabled();
     const id = this.config.get('GOOGLE_OAUTH_CLIENT_ID');
     if (!id)
       throw new GoogleOAuthError(
@@ -66,7 +53,6 @@ export class GoogleOAuthService {
   }
 
   private clientSecret(): string {
-    this.requireEnabled();
     const secret = this.config.get('GOOGLE_OAUTH_CLIENT_SECRET');
     if (!secret)
       throw new GoogleOAuthError(
@@ -77,7 +63,6 @@ export class GoogleOAuthService {
   }
 
   private redirectUri(): string {
-    this.requireEnabled();
     const uri = this.config.get('GOOGLE_OAUTH_REDIRECT_URI');
     if (!uri)
       throw new GoogleOAuthError(
@@ -97,10 +82,14 @@ export class GoogleOAuthService {
     state: string;
     codeChallenge: string;
   }): string {
-    this.requireEnabled();
+    const clientId = this.config.get('GOOGLE_OAUTH_CLIENT_ID');
+    const redirectUri = this.config.get('GOOGLE_OAUTH_REDIRECT_URI');
+    if (!clientId || !redirectUri || !this.config.get('GOOGLE_OAUTH_CLIENT_SECRET')) {
+      throw new ServiceUnavailableException('Google OAuth credentials are missing.');
+    }
     const url = new URL(GOOGLE_OAUTH_AUTHORIZE_URL);
-    url.searchParams.set('client_id', this.clientId());
-    url.searchParams.set('redirect_uri', this.redirectUri());
+    url.searchParams.set('client_id', clientId);
+    url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('scope', this.scopes());
     url.searchParams.set('state', params.state);
@@ -115,7 +104,6 @@ export class GoogleOAuthService {
     code: string,
     codeVerifier: string,
   ): Promise<string> {
-    this.requireEnabled();
     const body = new URLSearchParams({
       grant_type: 'authorization_code',
       code,
@@ -147,7 +135,6 @@ export class GoogleOAuthService {
     idToken: string,
     keySetOverride?: JWTVerifyGetKey,
   ): Promise<VerifiedGoogleProfile> {
-    this.requireEnabled();
     let keySet: JWTVerifyGetKey;
     try {
       keySet = keySetOverride ?? (await this.jwks.getKeySet());

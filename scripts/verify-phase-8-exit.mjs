@@ -90,8 +90,8 @@ function checkClientBoundaries() {
       path.join(frontendRoot, "src", "routes", file),
       "utf8",
     );
-    if (!text.includes("isGoogleOAuthEnabled"))
-      throw new Error(`routes/${file} should gate Google OAuth UI`);
+    if (!text.includes("<ContinueWithGoogle "))
+      throw new Error(`routes/${file} should render Google sign-in`);
   }
 
   const authNav = path.join(frontendRoot, "src/components/auth/AuthNav.tsx");

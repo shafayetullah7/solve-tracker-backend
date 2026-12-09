@@ -43,8 +43,6 @@ import {
   type UpdateEducationEntryInput,
   type UpdateWorkEntryInput,
 } from './schemas/profile.schema.js';
-import { DiscoverModeGuard } from '../discover/discover-mode.guard.js';
-import { DiscoverFullModeGuard } from '../discover/discover-full-mode.guard.js';
 import { FollowsService } from '../follows/follows.service.js';
 import {
   followersCountResponseSchema,
@@ -67,7 +65,6 @@ export class ProfileController {
   ) {}
 
   @Get('following')
-  @UseGuards(DiscoverModeGuard, DiscoverFullModeGuard)
   @ApiResponse({ status: 200, standardSchema: followingListResponseSchema })
   listFollowing(
     @Req() req: AuthenticatedRequest,
@@ -77,7 +74,6 @@ export class ProfileController {
   }
 
   @Get('followers/count')
-  @UseGuards(DiscoverModeGuard, DiscoverFullModeGuard)
   @ApiResponse({ status: 200, standardSchema: followersCountResponseSchema })
   followersCount(@Req() req: AuthenticatedRequest) {
     return this.follows.followersCount(req.auth.user.id);

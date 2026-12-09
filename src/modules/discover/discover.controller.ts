@@ -16,7 +16,6 @@ import {
   DiscoverReadRateLimitGuard,
   DiscoverSearchRateLimitGuard,
 } from './discover-bucket-rate-limit.guard.js';
-import { DiscoverFullModeGuard } from './discover-full-mode.guard.js';
 import { DiscoverService } from './discover.service.js';
 import { TopicDiscoverService } from './topic-discover.service.js';
 import { CompareService } from './compare.service.js';
@@ -57,7 +56,7 @@ import {
 
 @ApiTags('Discover')
 @ApiResponse({ status: '4XX', standardSchema: errorSchema })
-@UseGuards(AuthSecurityGuard, AccessGuard, DiscoverFullModeGuard)
+@UseGuards(AuthSecurityGuard, AccessGuard)
 @Controller('discover')
 export class DiscoverController {
   constructor(

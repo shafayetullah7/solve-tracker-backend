@@ -1,6 +1,5 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
-import { DiscoverFullModeGuard } from './discover-full-mode.guard.js';
 import { DiscoverPublicRateLimitGuard } from './discover-public-rate-limit.guard.js';
 import { PeopleService } from './people.service.js';
 import {
@@ -18,7 +17,7 @@ import type { ListPeopleProblemsQuery } from './schemas/people.schema.js';
 
 @ApiTags('Public')
 @ApiResponse({ status: '4XX', standardSchema: errorSchema })
-@UseGuards(DiscoverFullModeGuard, DiscoverPublicRateLimitGuard)
+@UseGuards(DiscoverPublicRateLimitGuard)
 @Controller('public/people')
 export class PublicPeopleController {
   constructor(private readonly people: PeopleService) {}

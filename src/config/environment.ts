@@ -79,25 +79,12 @@ export const cloudinaryEnvironmentSchema = z.object({
   CLOUDINARY_API_SECRET: z.string().trim().min(1),
 });
 export const googleOAuthEnvironmentSchema = z.object({
-  GOOGLE_OAUTH_ENABLED: z
-    .enum(['true', 'false'])
-    .transform((v) => v === 'true'),
   GOOGLE_OAUTH_CLIENT_ID: z.string().trim().min(1).optional(),
-  GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().refine((value) => value.trim().length > 0).optional(),
   GOOGLE_OAUTH_REDIRECT_URI: z.url().optional(),
   GOOGLE_OAUTH_SCOPES: z.string().trim().min(1).optional(),
   GOOGLE_OAUTH_PROMPT: z.string().trim().min(1).optional(),
   GOOGLE_OAUTH_STATE_TTL_SECONDS: positive.optional(),
-});
-const discoverModeSchema = z.preprocess(
-  (raw) => {
-    if (raw === undefined || raw === null || raw === '') return 'off';
-    return raw;
-  },
-  z.enum(['off', 'sharing', 'full']),
-);
-export const discoverEnvironmentSchema = z.object({
-  DISCOVER_MODE: discoverModeSchema,
 });
 export const googleRiscEnvironmentSchema = z.object({
   GOOGLE_RISC_ENABLED: envBooleanFlag('false'),
@@ -126,7 +113,6 @@ export const environmentSchema = z
   .extend(authEnvironmentSchema.shape)
   .extend(cloudinaryEnvironmentSchema.shape)
   .extend(googleOAuthEnvironmentSchema.shape)
-  .extend(discoverEnvironmentSchema.shape)
   .extend(googleRiscEnvironmentSchema.shape)
   .superRefine((v, ctx) => {
     const fail = (key: string, message: string) =>
@@ -194,47 +180,32 @@ export const environmentSchema = z
       (!v.RESEND_API_KEY || !v.RESEND_FROM)
     )
       fail('RESEND_API_KEY', 'Resend mode requires key and sender');
-    if (v.GOOGLE_RISC_ENABLED) {
-      if (!v.GOOGLE_OAUTH_ENABLED)
-        fail(
-          'GOOGLE_RISC_ENABLED',
-          'Cross-Account Protection requires Google OAuth to be enabled',
-        );
-      if (!v.GOOGLE_OAUTH_CLIENT_ID)
-        fail(
-          'GOOGLE_OAUTH_CLIENT_ID',
-          'Required when Google RISC is enabled',
-        );
+    if (v.NODE_ENV === 'production' || v.GOOGLE_RISC_ENABLED) {
+      for (const key of [
+        'GOOGLE_OAUTH_CLIENT_ID',
+        'GOOGLE_OAUTH_CLIENT_SECRET',
+        'GOOGLE_OAUTH_REDIRECT_URI',
+      ] as const) {
+        if (!v[key]) fail(key, 'Required in production or when Google RISC is enabled');
+      }
     }
-    if (v.GOOGLE_OAUTH_ENABLED) {
-      if (!v.GOOGLE_OAUTH_CLIENT_ID)
-        fail('GOOGLE_OAUTH_CLIENT_ID', 'Required when Google OAuth is enabled');
-      if (!v.GOOGLE_OAUTH_CLIENT_SECRET)
-        fail(
-          'GOOGLE_OAUTH_CLIENT_SECRET',
-          'Required when Google OAuth is enabled',
-        );
-      if (!v.GOOGLE_OAUTH_REDIRECT_URI)
+    if (v.GOOGLE_OAUTH_REDIRECT_URI && URL.canParse(v.GOOGLE_OAUTH_REDIRECT_URI)) {
+      const redirect = new URL(v.GOOGLE_OAUTH_REDIRECT_URI);
+      if (!redirect.pathname.endsWith('/auth/google/callback'))
         fail(
           'GOOGLE_OAUTH_REDIRECT_URI',
-          'Required when Google OAuth is enabled',
+          'Path must end with /auth/google/callback',
         );
-      if (v.GOOGLE_OAUTH_REDIRECT_URI) {
-        const redirect = new URL(v.GOOGLE_OAUTH_REDIRECT_URI);
-        if (!redirect.pathname.endsWith('/auth/google/callback'))
-          fail(
-            'GOOGLE_OAUTH_REDIRECT_URI',
-            'Path must end with /auth/google/callback',
-          );
-        if (
-          v.NODE_ENV === 'production' &&
-          v.GOOGLE_OAUTH_REDIRECT_URI.startsWith('http://')
-        )
-          fail(
-            'GOOGLE_OAUTH_REDIRECT_URI',
-            'Production requires an HTTPS redirect URI',
-          );
-      }
+      if (
+        redirect.protocol !== 'https:' &&
+        (v.NODE_ENV === 'production' || redirect.protocol !== 'http:')
+      )
+        fail(
+          'GOOGLE_OAUTH_REDIRECT_URI',
+          v.NODE_ENV === 'production'
+            ? 'Production requires an HTTPS redirect URI'
+            : 'Redirect URI must use HTTP or HTTPS',
+        );
     }
   });
 

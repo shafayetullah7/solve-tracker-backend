@@ -72,14 +72,13 @@ const backendRoot = path.resolve(
   '..',
 );
 
-async function bootstrapDiscoverApp(discoverMode) {
+async function bootstrapDiscoverApp() {
   Object.assign(process.env, authTestEnvironment, {
     NODE_ENV: 'test',
     DATABASE_URL: target,
     PORT: '3000',
     HOST: '127.0.0.1',
     SWAGGER_ENABLED: 'true',
-    DISCOVER_MODE: discoverMode,
   });
 
   const pool = new pg.Pool({ connectionString: target });
@@ -105,35 +104,13 @@ async function bootstrapDiscoverApp(discoverMode) {
   return { app, pool, server: app.getHttpServer() };
 }
 
-if (process.env.DISCOVER_SHARING_ONLY === '1') {
-  const sharing = await bootstrapDiscoverApp('sharing');
-  try {
-    const summaryCookie = await login(
-      sharing.server,
-      'demo-summary@discover.test',
-      'demo-password-1',
-    );
-    await request(sharing.server)
-      .get('/people/demo-summary')
-      .set(headers)
-      .set('Cookie', summaryCookie)
-      .expect(200);
-    await request(sharing.server)
-      .get('/people/demo-topics')
-      .set(headers)
-      .set('Cookie', summaryCookie)
-      .expect(404);
-    console.log('Sharing mode checks passed.');
-  } finally {
-    await sharing.app.close();
-    await sharing.pool.end();
-  }
-  process.exit(0);
-}
-
-const { app, pool, server } = await bootstrapDiscoverApp('full');
+const { app, pool, server } = await bootstrapDiscoverApp();
 
 try {
+  await request(server).get('/discover/for-you').expect(401);
+  await request(server).get('/users/me/following').expect(401);
+  await request(server).get('/people/demo-summary').expect(401);
+
   const viewerCookie = await login(
     server,
     'demo-viewer@discover.test',
@@ -267,17 +244,4 @@ try {
 } finally {
   await app.close();
   await pool.end();
-}
-
-const sharingChild = spawnSync(
-  process.execPath,
-  ['scripts/test-discover-people-integration.mjs'],
-  {
-    cwd: backendRoot,
-    env: { ...process.env, DISCOVER_SHARING_ONLY: '1' },
-    stdio: 'inherit',
-  },
-);
-if (sharingChild.status !== 0) {
-  throw new Error('discover sharing-mode integration failed');
 }

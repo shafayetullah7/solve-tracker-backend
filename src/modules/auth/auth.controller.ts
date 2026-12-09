@@ -3,7 +3,6 @@ import {
   Controller,
   Delete,
   Get,
-  NotFoundException,
   Post,
   Query,
   Req,
@@ -72,10 +71,6 @@ export class AuthController {
 
   private frontendOrigin(): string {
     return this.config.getOrThrow('FRONTEND_ORIGIN', { infer: true });
-  }
-
-  private ensureGoogleEnabled(): void {
-    if (!this.google.isEnabled()) throw new NotFoundException();
   }
 
   private redirectOAuthError(
@@ -309,16 +304,17 @@ export class AuthController {
     body: { password: string },
     @Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response,
   ) {
-    this.ensureGoogleEnabled();
     await this.auth.assertLinkPassword(req.auth.user.id, body.password);
     const start = this.oauthState.createStart({
       mode: 'link', linkUserId: req.auth.user.id,
       linkSessionId: req.auth.sessionId, next: '/app/profile',
     });
+    const authorizationUrl = this.google.buildAuthorizationUrl({
+      state: start.state,
+      codeChallenge: start.codeChallenge,
+    });
     res.setHeader('Set-Cookie', start.setCookie);
-    return { authorizationUrl: this.google.buildAuthorizationUrl({
-      state: start.state, codeChallenge: start.codeChallenge,
-    }) };
+    return { authorizationUrl };
   }
 
   @Get('google')
@@ -329,21 +325,18 @@ export class AuthController {
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    this.ensureGoogleEnabled();
     // Linking is a sensitive operation: GET alone cannot establish recent proof.
     if (mode === 'link') {
       this.redirectOAuthError(res, GoogleOAuthErrorCodes.OAUTH_ACCOUNT_CONFLICT, 'profile');
       return;
     }
     const start = this.oauthState.createStart({ next });
+    const authorizationUrl = this.google.buildAuthorizationUrl({
+      state: start.state,
+      codeChallenge: start.codeChallenge,
+    });
     res.setHeader('Set-Cookie', start.setCookie);
-    res.redirect(
-      302,
-      this.google.buildAuthorizationUrl({
-        state: start.state,
-        codeChallenge: start.codeChallenge,
-      }),
-    );
+    res.redirect(302, authorizationUrl);
   }
 
   @Get('google/callback')
@@ -354,7 +347,6 @@ export class AuthController {
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    this.ensureGoogleEnabled();
     const origin = this.frontendOrigin();
     if (!code || !state) {
       this.redirectOAuthError(res, GoogleOAuthErrorCodes.OAUTH_STATE_INVALID);

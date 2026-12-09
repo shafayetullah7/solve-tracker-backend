@@ -8,10 +8,10 @@ Rollup for **GOOGLE-AUTH** (G0–G7). Phase-by-phase detail lives in `GOOGLE_OAU
 | --- | --- |
 | Integration | Backend authorization code + PKCE; thin `GoogleOAuthService`; **no** Passport |
 | Session | Same HttpOnly JWT cookies and `auth_sessions` as password login |
-| Login linking | **Auto-link** on verified Google email when local user exists ([GOOGLE_OAUTH_A0_RESULTS.md](GOOGLE_OAUTH_A0_RESULTS.md)) |
-| Profile linking | `GET /auth/google?mode=link` attaches `sub` to signed-in user only ([GOOGLE_OAUTH_G5_RESULTS.md](GOOGLE_OAUTH_G5_RESULTS.md)) |
+| Login linking | Existing password accounts require explicit linking through the profile. |
+| Profile linking | `POST /auth/google/link/start` requires a password and a signed-in session to begin linking ([GOOGLE_OAUTH_G5_RESULTS.md](GOOGLE_OAUTH_G5_RESULTS.md)) |
 | Google-only users | Allowed; `POST /auth/set-password` before password login or unlink |
-| Feature gate | `GOOGLE_OAUTH_ENABLED=false` → OAuth routes **404**, UI hidden |
+| Availability | Routes are always registered. Production startup requires Google credentials and an HTTPS callback. |
 | Google vs Practice logout | Independent for casual Google sign-out; optional **RISC** when the server has Cross-Account Protection — [GOOGLE_RISC_RESULTS.md](GOOGLE_RISC_RESULTS.md) |
 
 **Product note:** Signing out of Google in your browser does not sign you out of Practice. Use Practice **Sign out** to end your session. When Cross-Account Protection is enabled on the server, Google may end your Practice session after you revoke app access or certain account security events.
@@ -32,7 +32,8 @@ Browser navigation and `302` redirects; excluded from generated client types (`@
 
 | Method | Path | Auth | Query | Outcome |
 | --- | --- | --- | --- | --- |
-| `GET` | `/auth/google` | Public; **link:** valid access cookie | `next` (safe path), optional `mode=link` | `302` to Google; sets signed state cookie + PKCE |
+| `GET` | `/auth/google` | Public | `next` (safe path) | `302` to Google with signed state and PKCE |
+| `POST` | `/auth/google/link/start` | Access JWT + CSRF headers | Password in JSON body | Returns the Google authorization URL and sets a signed state cookie bound to the session |
 | `GET` | `/auth/google/callback` | State cookie | `code`, `state` | Login: exchange code, set Practice cookies, `302` to `next` or `/app`. Link: `302` to `/app/profile?google_linked=1` or `oauth_error` |
 | `DELETE` | `/auth/google/link` | Access JWT + CSRF headers | — | `204` unlink (requires password) |
 
@@ -42,12 +43,10 @@ Browser navigation and `302` redirects; excluded from generated client types (`@
 
 ## Operations
 
-- **Local:** See [`.env.example`](../.env.example) and `VITE_GOOGLE_OAUTH_ENABLED` in frontend `.env.example`.
+- **Local:** Configure the OAuth web client and callback in [`.env.example`](../.env.example) to exercise Google sign-in.
 - **Production:** [PRODUCTION.md](../PRODUCTION.md) § Google OAuth.
 - **Optional RISC:** [GOOGLE_RISC_RESULTS.md](GOOGLE_RISC_RESULTS.md), stream setup [GOOGLE_RISC_STREAM_SETUP.md](GOOGLE_RISC_STREAM_SETUP.md).
-- **Rollback:** `GOOGLE_OAUTH_ENABLED=false` (+ rebuild frontend flag); identity rows remain.
-
-**Enable in an environment only when** `GOOGLE_OAUTH_*` credentials, redirect URI, and matching frontend build flag are complete.
+- **Rollback:** Follow the [release recovery procedure](../deploy/recovery.md).
 
 ## Automated regression
 
@@ -58,7 +57,7 @@ Browser navigation and `302` redirects; excluded from generated client types (`@
 | `TEST_DATABASE_URL=…/_test pnpm verify:phase-8` | Phase 8 umbrella | Includes Google exit + full monorepo regression |
 | `pnpm verify:google-risc` / `verify:google-risc-exit` | Optional pre-release | Separate RISC gate; does not block OAuth CI ([GOOGLE_RISC_R7_RESULTS.md](GOOGLE_RISC_R7_RESULTS.md)) |
 
-CI should keep `GOOGLE_OAUTH_ENABLED=false`; gates pass without Google Cloud secrets.
+CI uses test credentials and mocked Google responses.
 
 ## Future notifications (not implemented)
 
@@ -73,9 +72,9 @@ Profile link (`mode=link`) may use the same template with “from your profile s
 
 Use on staging with real Google credentials only.
 
-- [ ] `GOOGLE_OAUTH_ENABLED=true` and matching `VITE_GOOGLE_OAUTH_ENABLED` after rebuild.
+- [ ] Google client ID, client secret, and exact callback URI configured on the backend.
 - [ ] New user: Google → lands `/app`, session probe OK, library CRUD works.
-- [ ] Existing password user: auto-link on verified email behaves per G0 matrix.
+- [ ] Existing password user: Google sign-in reports a conflict until the user explicitly links from the profile.
 - [ ] Profile: link / set password / unlink flows (G5).
 - [ ] Practice logout → protected routes require login; cookies cleared.
 - [ ] Google-only browser logout → Practice still signed in until Practice logout.

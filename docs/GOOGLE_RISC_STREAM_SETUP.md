@@ -22,7 +22,6 @@ Do **not** commit access tokens, client secrets, or SET bodies.
 | Variable | Notes |
 | --- | --- |
 | `GOOGLE_RISC_ENABLED` | `true` on the target environment **after** endpoint preflight passes |
-| `GOOGLE_OAUTH_ENABLED` | Must be `true` |
 | `GOOGLE_OAUTH_CLIENT_ID` | Primary JWT `aud` for SET validation |
 | `GOOGLE_RISC_AUDIENCE` | Set only if Google assigns a receiver id different from the OAuth client id |
 | `GOOGLE_RISC_EVENT_TTL_SECONDS` | Optional; default 30 days receipt retention |
