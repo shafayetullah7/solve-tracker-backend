@@ -1,5 +1,5 @@
-import type { ProgressActivityResponse } from '../progress/schemas/activity.schema.js';
-import type { ProgressResponse } from '../progress/schemas/progress.schema.js';
+import type { ProgressActivityResponse } from '../../progress/schemas/activity.schema.js';
+import type { ProgressResponse } from '../../progress/schemas/progress.schema.js';
 
 export type ComparePlatformShare = {
   slug: string;

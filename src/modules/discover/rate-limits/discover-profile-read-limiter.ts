@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { RATE_LIMIT_PROFILE_READ_PER_MIN } from './discover.config.js';
+import { RATE_LIMIT_PROFILE_READ_PER_MIN } from '../discover.config.js';
 
 const WINDOW_MS = 60_000;
 

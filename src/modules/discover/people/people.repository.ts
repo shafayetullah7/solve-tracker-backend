@@ -9,13 +9,13 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { DatabaseService } from '../../database/database.service.js';
+import { DatabaseService } from '../../../database/database.service.js';
 import {
   problemTopics,
   problems,
   topics,
-} from '../../database/schema/index.js';
-import { publicTopicCondition } from './visibility.js';
+} from '../../../database/schema/index.js';
+import { publicTopicCondition } from '../visibility.js';
 
 export type PublicTopicRow = {
   id: string;

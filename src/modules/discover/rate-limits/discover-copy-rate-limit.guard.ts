@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import type { Response } from 'express';
-import { authError } from '../auth/auth.errors.js';
-import type { AuthenticatedRequest } from '../auth/http/access.guard.js';
+import { authError } from '../../auth/auth.errors.js';
+import type { AuthenticatedRequest } from '../../auth/http/access.guard.js';
 import { DiscoverCopyLimiter } from './discover-copy-limiter.js';
 
 @Injectable()

@@ -15,10 +15,10 @@ import { AuthSecurityGuard } from '../auth/http/auth-security.guard.js';
 import {
   DiscoverReadRateLimitGuard,
   DiscoverSearchRateLimitGuard,
-} from './discover-bucket-rate-limit.guard.js';
+} from './rate-limits/discover-bucket-rate-limit.guard.js';
 import { DiscoverService } from './discover.service.js';
-import { TopicDiscoverService } from './topic-discover.service.js';
-import { CompareService } from './compare.service.js';
+import { TopicDiscoverService } from './topics/topic-discover.service.js';
+import { CompareService } from './compare/compare.service.js';
 import { DiscoverSafetyService } from '../discover-safety/discover-safety.service.js';
 import {
   discoverReportBodySchema,

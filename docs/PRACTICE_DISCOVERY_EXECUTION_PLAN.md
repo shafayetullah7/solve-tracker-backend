@@ -242,13 +242,13 @@ These refine the design doc; they are recorded in §11 as well.
 
 ### E2.4 People endpoints
 
-- **Files:** `src/modules/discover/people.controller.ts`, `people.service.ts`, `schemas/people.schema.ts`.
+- **Files:** `src/modules/discover/people/people.controller.ts`, `people/people.service.ts`, `schemas/people.schema.ts`.
 - **Endpoints:** `GET /people/:handle`, `/activity`, `/topics`, `/topics/:topicId`, `/topics/:topicId/problems` (design §6.2; `inViewerLibrary` via viewer’s `normalized_url` set; difficulty histogram 6 buckets). Pagination shape identical to `GET /problems` meta.
 - **Done when:** backend DoD; OpenAPI exported.
 
 ### E2.5 Rate limiting
 
-- **Files:** `src/modules/discover/discover-rate-limit.guard.ts` (+ spec) using limits from `discover.config.ts`.
+- **Files:** `src/modules/discover/rate-limits/discover-rate-limit.guard.ts` (+ spec) using limits from `discover.config.ts`.
 - **Done when:** spec proves per-user buckets and 429 body uses the standard error schema.
 
 ### E2.6 Counters
@@ -410,12 +410,12 @@ These refine the design doc; they are recorded in §11 as well.
 
 ### E5.2 Topic key
 
-- **Files:** backend `src/modules/discover/topic-key.ts`, frontend `src/lib/discover/topic-key.ts` (+ tests both): `topicKey = encodeURIComponent(normalized_name)`; decode validates with the same normalizer as `topic-name.ts`; > 100 chars → 404.
+- **Files:** backend `src/modules/discover/topics/topic-key.ts`, frontend `src/lib/discover/topic-key.ts` (+ tests both): `topicKey = encodeURIComponent(normalized_name)`; decode validates with the same normalizer as `topic-name.ts`; > 100 chars → 404.
 - **Done when:** round-trip tests incl. spaces, unicode, `/`.
 
 ### E5.3 Aggregates (pure + SQL)
 
-- **Files:** `src/modules/discover/topic-material.repository.ts`, `topic-material.ts` (pure ranking, + spec).
+- **Files:** `src/modules/discover/topics/topic-material.repository.ts`, `topics/topic-material.ts` (pure ranking, + spec).
 - **Do:** lists ranking, commonly tracked, topic pattern, goal pattern, specialists, topic hints, community panel — all through `publicTopicFilter()` and k thresholds from config.
 - **Spec must cover:** each aggregate at k − 1 (hidden/omitted) and k (shown); one-list-per-owner in top 10; description bonus; private owner’s public-flagged topic excluded.
 - **Done when:** spec green.
@@ -475,12 +475,12 @@ These refine the design doc; they are recorded in §11 as well.
 
 ### E6.1 Side computation
 
-- **File:** `src/modules/discover/compare.ts` (+ spec): `computeSide(userId, weeks)` → totals, solves/week, active weeks, streak, platform shares, topic shares/completion — used for viewer, subject, and peers (medians).
+- **File:** `src/modules/discover/compare/compare.ts` (+ spec): `computeSide(userId, weeks)` → totals, solves/week, active weeks, streak, platform shares, topic shares/completion — used for viewer, subject, and peers (medians).
 - **Spec:** viewer side equals values derivable from `GET /progress` + `/progress/activity` for the same user.
 
 ### E6.2 Insights engine
 
-- **File:** `src/modules/discover/insights.ts` (+ spec): ordered rules (cadence gap, top-topic concentration, focus gap per topic, missing public topic, platform concentration), each `(me, them) → { text, action } | null`, max 4, templates from config mirroring the copy deck.
+- **File:** `src/modules/discover/compare/insights.ts` (+ spec): ordered rules (cadence gap, top-topic concentration, focus gap per topic, missing public topic, platform concentration), each `(me, them) → { text, action } | null`, max 4, templates from config mirroring the copy deck.
 - **Spec:** never references a non-public topic of the subject; neutral words only.
 
 ### E6.3 Compare endpoints

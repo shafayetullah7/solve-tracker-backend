@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { DatabaseService } from '../../database/database.service.js';
-import { problemTopics, problems, topics } from '../../database/schema/index.js';
-import { ProblemsRepository } from '../problems/problems.repository.js';
-import { TopicsRepository } from '../topics/topics.repository.js';
-import { DiscoverCountersService } from './discover-counters.service.js';
-import { profileNotFound } from './discover.errors.js';
-import { DiscoverSubjectRepository } from './discover-subject.repository.js';
+import { DatabaseService } from '../../../database/database.service.js';
+import { problemTopics, problems, topics } from '../../../database/schema/index.js';
+import { ProblemsRepository } from '../../problems/problems.repository.js';
+import { TopicsRepository } from '../../topics/topics.repository.js';
+import { DiscoverCountersService } from '../discover-counters.service.js';
+import { profileNotFound } from '../discover.errors.js';
+import { DiscoverSubjectRepository } from '../discover-subject.repository.js';
 import { PeopleRepository } from './people.repository.js';
-import { DiscoverSafetyService } from '../discover-safety/discover-safety.service.js';
+import { DiscoverSafetyService } from '../../discover-safety/discover-safety.service.js';
 @Injectable()
 export class PeopleCopyService {
   constructor(

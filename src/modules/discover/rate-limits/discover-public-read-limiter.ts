@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { RATE_LIMIT_COPY_PER_MIN } from './discover.config.js';
+import { RATE_LIMIT_PUBLIC_READ_PER_MIN } from '../discover.config.js';
 
 const WINDOW_MS = 60_000;
 
 @Injectable()
-export class DiscoverCopyLimiter {
+export class DiscoverPublicReadLimiter {
   private readonly entries = new Map<string, { count: number; end: number }>();
   private nextSweepAt = 0;
   private nextCapacitySweepAt = 0;
 
-  check(userId: string): number {
-    const key = `copy:${userId}`;
+  check(clientKey: string, increment = true): number {
+    const key = `public_read:${clientKey}`;
     const now = Date.now();
     const fullNewKey = this.entries.size >= 10_000 && !this.entries.has(key);
     if (now >= this.nextSweepAt ||
@@ -29,8 +29,9 @@ export class DiscoverCopyLimiter {
       entry = { count: 0, end: now + WINDOW_MS };
       this.entries.set(key, entry);
     }
-    entry.count++;
-    if (entry.count >= RATE_LIMIT_COPY_PER_MIN + 1) {
+    if (increment) entry.count++;
+    const limit = RATE_LIMIT_PUBLIC_READ_PER_MIN;
+    if (entry.count >= (increment ? limit + 1 : limit)) {
       return Math.max(1, Math.ceil((entry.end - now) / 1000));
     }
     return 0;

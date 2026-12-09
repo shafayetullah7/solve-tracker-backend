@@ -1,6 +1,6 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
-import { DiscoverPublicRateLimitGuard } from './discover-public-rate-limit.guard.js';
+import { DiscoverPublicRateLimitGuard } from '../rate-limits/discover-public-rate-limit.guard.js';
 import { PeopleService } from './people.service.js';
 import {
   anonymousPeopleProblemsListSchema,
@@ -12,8 +12,8 @@ import {
   publicPersonHeaderResponseSchema,
   publicPublicTopicHeaderSchema,
   type PublicActivityQuery,
-} from './schemas/public-people.schema.js';
-import type { ListPeopleProblemsQuery } from './schemas/people.schema.js';
+} from '../schemas/public-people.schema.js';
+import type { ListPeopleProblemsQuery } from '../schemas/people.schema.js';
 
 @ApiTags('Public')
 @ApiResponse({ status: '4XX', standardSchema: errorSchema })

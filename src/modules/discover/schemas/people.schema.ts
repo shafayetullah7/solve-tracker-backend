@@ -6,7 +6,7 @@ import { errorSchema } from '../../topics/schemas/topics.schema.js';
 import { problemStatusSchema } from '../../problems/schemas/problems.schema.js';
 import { LIST_PLATFORM_FILTER_SLUGS } from '../../problems/problem-platform-filter.js';
 import { problemPlatformSlugSchema } from '../../problems/schemas/problems.schema.js';
-import { DIFFICULTY_HISTOGRAM_BUCKETS } from '../difficulty-histogram.js';
+import { DIFFICULTY_HISTOGRAM_BUCKETS } from '../people/difficulty-histogram.js';
 
 export { errorSchema };
 

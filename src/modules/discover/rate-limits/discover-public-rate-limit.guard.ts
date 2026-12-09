@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { authError } from '../auth/auth.errors.js';
+import { authError } from '../../auth/auth.errors.js';
 import { DiscoverPublicReadLimiter } from './discover-public-read-limiter.js';
 
 @Injectable()

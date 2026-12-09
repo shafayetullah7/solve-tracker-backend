@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   RATE_LIMIT_FOR_YOU_PER_MIN,
   RATE_LIMIT_SEARCH_PER_MIN,
-} from './discover.config.js';
+} from '../discover.config.js';
 
 const WINDOW_MS = 60_000;
 

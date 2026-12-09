@@ -1,4 +1,4 @@
-import { HUB_LIST_RANK_TOP } from './discover.config.js';
+import { HUB_LIST_RANK_TOP } from '../discover.config.js';
 
 export type PublicListRankRow = {
   topicId: string;
