@@ -8,7 +8,7 @@
 
 - **`ProblemsLearningReadService`** — batch `findStatusesByNormalizedUrls`; exported from `ProblemsModule`; imported by `LearningModule`
 - **`ProblemsRepository.findStatusesByNormalizedUrls`** — `IN` query on `(user_id, normalized_url)`
-- **[`learning-problem-resolution.ts`](../../src/modules/learning/learning-problem-resolution.ts)** — `unresolved` | `linked_unsolved` | `solved`; enrich blocks + tree summaries
+- **[`learning-problem-resolution.ts`](../../src/modules/learning/blocks/learning-problem-resolution.ts)** — `unresolved` | `linked_unsolved` | `solved`; enrich blocks + tree summaries
 - **`GET .../nodes/:nodeId/content`** — optional `problemResolution`, `problemId` on `problem` blocks
 - **`GET .../tree`** — optional `problemBlocks[]` per node (`blockId`, resolution, optional `problemId`)
 

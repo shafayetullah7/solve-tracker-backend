@@ -3,34 +3,34 @@ import { DatabaseModule } from '../../database/database.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { ProgressModule } from '../progress/progress.module.js';
-import { DiscoverCountersService } from './discover-counters.service.js';
-import { DiscoverProfileReadLimiter } from './discover-profile-read-limiter.js';
-import { DiscoverRateLimitGuard } from './discover-rate-limit.guard.js';
+import { DiscoverCountersService } from './services/discover-counters.service.js';
+import { DiscoverProfileReadLimiter } from './rate-limits/discover-profile-read-limiter.js';
+import { DiscoverRateLimitGuard } from './rate-limits/discover-rate-limit.guard.js';
 import { DiscoverSubjectRepository } from './discover-subject.repository.js';
-import { DiscoverBucketLimiter } from './discover-bucket-limiter.js';
+import { DiscoverBucketLimiter } from './rate-limits/discover-bucket-limiter.js';
 import {
   DiscoverReadRateLimitGuard,
   DiscoverSearchRateLimitGuard,
-} from './discover-bucket-rate-limit.guard.js';
+} from './rate-limits/discover-bucket-rate-limit.guard.js';
 import { DiscoverController } from './discover.controller.js';
 import { DiscoverRepository } from './discover.repository.js';
-import { DiscoverService } from './discover.service.js';
-import { TopicDiscoverService } from './topic-discover.service.js';
-import { TopicMaterialRepository } from './topic-material.repository.js';
-import { CompareService } from './compare.service.js';
-import { PeopleCopyService } from './people-copy.service.js';
-import { DiscoverCopyLimiter } from './discover-copy-limiter.js';
-import { DiscoverCopyRateLimitGuard } from './discover-copy-rate-limit.guard.js';
+import { DiscoverService } from './services/discover.service.js';
+import { TopicDiscoverService } from './topics/topic-discover.service.js';
+import { TopicMaterialRepository } from './topics/topic-material.repository.js';
+import { CompareService } from './compare/compare.service.js';
+import { PeopleCopyService } from './people/people-copy.service.js';
+import { DiscoverCopyLimiter } from './rate-limits/discover-copy-limiter.js';
+import { DiscoverCopyRateLimitGuard } from './rate-limits/discover-copy-rate-limit.guard.js';
 import { ProblemsRepository } from '../problems/problems.repository.js';
 import { TopicsRepository } from '../topics/topics.repository.js';
-import { PeopleController } from './people.controller.js';
-import { PeopleRepository } from './people.repository.js';
-import { PeopleService } from './people.service.js';
+import { PeopleController } from './people/people.controller.js';
+import { PeopleRepository } from './people/people.repository.js';
+import { PeopleService } from './people/people.service.js';
 import { FollowsModule } from '../follows/follows.module.js';
 import { DiscoverSafetyModule } from '../discover-safety/discover-safety.module.js';
-import { PublicPeopleController } from './public-people.controller.js';
-import { DiscoverPublicReadLimiter } from './discover-public-read-limiter.js';
-import { DiscoverPublicRateLimitGuard } from './discover-public-rate-limit.guard.js';
+import { PublicPeopleController } from './people/public-people.controller.js';
+import { DiscoverPublicReadLimiter } from './rate-limits/discover-public-read-limiter.js';
+import { DiscoverPublicRateLimitGuard } from './rate-limits/discover-public-rate-limit.guard.js';
 
 @Module({
   imports: [

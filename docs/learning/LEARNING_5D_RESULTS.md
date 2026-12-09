@@ -17,10 +17,10 @@ Marking a linked problem unsolved or removing link rows drops the node from the 
 
 | Piece | Location |
 |--------|----------|
-| Pure gate evaluation | [`learning-gated-completion.ts`](../src/modules/learning/learning-gated-completion.ts) |
-| Orchestrator | [`LearningGatedCompletionService`](../src/modules/learning/learning-gated-completion.service.ts) |
-| Gated problem link query | [`LearningGuidesRepository.findGatedProblemLinksForGuide`](../src/modules/learning/learning-guides.repository.ts) |
-| Tree wiring | [`LearningGuidesService.tree`](../src/modules/learning/learning-guides.service.ts) |
+| Pure gate evaluation | [`learning-gated-completion.ts`](../../src/modules/learning/progress/learning-gated-completion.ts) |
+| Orchestrator | [`LearningGatedCompletionService`](../../src/modules/learning/progress/learning-gated-completion.service.ts) |
+| Gated problem link query | [`LearningGuidesRepository.findGatedProblemLinksForGuide`](../../src/modules/learning/guides/learning-guides.repository.ts) |
+| Tree wiring | [`LearningGuidesService.tree`](../../src/modules/learning/guides/learning-guides.service.ts) |
 | Assessment-only parity | [`AttemptsRepository.resolveGatedCompleteNodeIds`](../src/modules/assessments/attempts.repository.ts) uses the same pure helper with an empty problem map |
 
 ## UX / API copy

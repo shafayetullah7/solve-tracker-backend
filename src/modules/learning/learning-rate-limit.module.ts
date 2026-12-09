@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { LearningAttemptRateLimitGuard } from './learning-attempt-rate-limit.guard.js';
-import { LearningAttemptRateLimiter } from './learning-attempt-rate-limiter.js';
-import { LearningImportRateLimitGuard } from './learning-import-rate-limit.guard.js';
-import { LearningImportRateLimiter } from './learning-import-rate-limiter.js';
+import { LearningAttemptRateLimitGuard } from './progress/learning-attempt-rate-limit.guard.js';
+import { LearningAttemptRateLimiter } from './progress/learning-attempt-rate-limiter.js';
+import { LearningImportRateLimitGuard } from './portability/learning-import-rate-limit.guard.js';
+import { LearningImportRateLimiter } from './portability/learning-import-rate-limiter.js';
 
 @Module({
   providers: [

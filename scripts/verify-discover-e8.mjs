@@ -50,7 +50,7 @@ await run(
 );
 await run(
   'pnpm',
-  ['exec', 'vitest', 'run', 'src/modules/follows/follows.service.spec.ts'],
+  ['exec', 'vitest', 'run', 'src/modules/follows/test/follows.service.spec.ts'],
   backendRoot,
   env,
 );

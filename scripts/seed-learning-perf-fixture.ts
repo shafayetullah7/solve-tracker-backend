@@ -12,7 +12,7 @@ import { databaseEnvironmentSchema } from '../src/config/environment.js';
 import { authTestEnvironment } from '../test/auth-env.js';
 import { learningAttemptStatus } from '../src/database/schema/learning/learning-attempt-status.enum.js';
 import { learningNodeCompletionMode } from '../src/database/schema/learning/learning-node-completion-mode.enum.js';
-import { MAX_NODES } from '../src/modules/learning/learning-hierarchy.js';
+import { MAX_NODES } from '../src/modules/learning/guides/learning-hierarchy.js';
 
 if (process.env.NODE_ENV === 'production') {
   console.error('refusing to run learning perf seed in production');

@@ -12,7 +12,7 @@ import { databaseEnvironmentSchema } from '../src/config/environment.js';
 import { authTestEnvironment } from '../test/auth-env.js';
 import { PLATFORM_SEED_ROWS } from '../src/shared/platform-catalog.js';
 import { prepareProblemUrl } from '../src/modules/problems/problem-url.js';
-import { storedPlatformSlugFromUrl } from '../src/modules/problems/problem-platform-slug.js';
+import { storedPlatformSlugFromUrl } from '../src/modules/problems/utils/problem-platform-slug.js';
 import { prepareTopicName } from '../src/modules/topics/topic-name.js';
 
 if (process.env.NODE_ENV === 'production') {

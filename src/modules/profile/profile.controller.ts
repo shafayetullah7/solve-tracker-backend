@@ -17,9 +17,9 @@ import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AccessGuard, type AuthenticatedRequest } from '../auth/http/access.guard.js';
 import { AuthCookies } from '../auth/session/auth.cookies.js';
 import { AuthSecurityGuard } from '../auth/http/auth-security.guard.js';
-import { AuthService } from '../auth/auth.service.js';
+import { AuthService } from '../auth/services/auth.service.js';
 import { ProfileService } from './profile.service.js';
-import { DiscoverCountersService } from '../discover/discover-counters.service.js';
+import { DiscoverCountersService } from '../discover/services/discover-counters.service.js';
 import {
   shareStatsQuerySchema,
   shareStatsResponseSchema,

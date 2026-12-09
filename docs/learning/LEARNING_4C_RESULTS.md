@@ -14,7 +14,7 @@
 
 ## 4C.1 conventions hardening
 
-- [`learning-gate-assessment.validation.ts`](../src/modules/learning/learning-gate-assessment.validation.ts): link validation + batched active thresholds
+- [`learning-gate-assessment.validation.ts`](../../src/modules/learning/blocks/learning-gate-assessment.validation.ts): link validation + batched active thresholds
 - Batched gate evaluation (threshold map + max finalized scores)
 - Integration: bogus/unpublished assessment links, gate reopens on higher active threshold
 - [LEARNING_4C_CONVENTIONS.md](./LEARNING_4C_CONVENTIONS.md)

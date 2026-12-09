@@ -1,4 +1,4 @@
-import { addUtcDays, formatUtcDate } from './progress-activity-weeks.js';
+import { addUtcDays, formatUtcDate } from './utils/progress-activity-weeks.js';
 
 export type SolveStreak = {
   currentDays: number;

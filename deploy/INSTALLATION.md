@@ -1,7 +1,7 @@
 # Production installation checklist
 
 ## 1. Before merging
-Confirm both feature branches pass CI. Review changes before merging to main.
+Confirm both dev branches pass CI. Review changes before merging to main.
 Keep DEPLOY_ENABLED false in both repositories. Set frontend build variables
 before merging because main publishes images.
 

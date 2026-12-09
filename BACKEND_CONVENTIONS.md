@@ -50,7 +50,11 @@ src/
     problems/
       problems.module.ts
       problems.controller.ts
-      problems.service.ts
+      services/
+        problems.service.ts
+        problems-learning-read.service.ts
+      test/
+        problems.service.spec.ts
       problems.repository.ts      # add when persistence queries need isolation
       schemas/
         create-problem.schema.ts
@@ -67,7 +71,12 @@ test/
   *.e2e-spec.ts
 ```
 
-The feature and `common/` folders above are conventions for future work, not existing functionality.
+Apply these folders within each module as needed.
+
+- Put module-owned unit specs under the module's `test/`. Mirror feature folders there when it helps locate a test, for example `discover/test/compare/compare.spec.ts`. Keep application-wide HTTP suites in the top-level `test/`.
+- Use `services/` for services at the root of modules with multiple services. Services with an established feature owner can stay in that feature folder.
+- Use `constants/` for values shared across files. Keep single-file values with their owner and environment-driven settings in the module configuration.
+- Use `utils/` for reusable helpers. Keep business rules and security policies in the files or feature folders that own them.
 
 - Controllers handle HTTP input, invoke application services, and return responses. Keep SQL, business rules, and transaction orchestration out of controllers.
 - Services own use cases, business rules, and transaction boundaries. Keep them independent of Express request/response objects.
@@ -89,7 +98,7 @@ The feature and `common/` folders above are conventions for future work, not exi
 | Zod schemas | camelCase with `Schema` suffix | `createProblemSchema` |
 | Environment variables | UPPER_SNAKE_CASE | `DATABASE_URL` |
 | SQL tables and columns | snake_case | `problem_topics`, `solved_at` |
-| Tests | colocated `*.spec.ts`; HTTP suites in `test/` | `problems.service.spec.ts` |
+| Tests | module unit specs in its `test/`; HTTP suites in the top-level `test/` | `modules/problems/test/problems.service.spec.ts` |
 
 - Follow the repository's Prettier configuration. Keep TypeScript strictness enabled.
 - Use ESM imports with `.js` suffixes for local TypeScript modules, and `import type` for type-only imports. Preserve value imports required by Nest dependency injection and runtime decorators.

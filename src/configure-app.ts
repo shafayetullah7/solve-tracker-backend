@@ -7,7 +7,7 @@ import { AuthErrorFilter } from './modules/auth/http/auth-error.filter.js';
 import {
   GOOGLE_RISC_MAX_BODY_BYTES,
   GOOGLE_RISC_RECEIVER_PATH,
-} from './modules/auth/risc/google-risc.constants.js';
+} from './modules/auth/constants/google-risc.constants.js';
 import {
   StandardSchemaValidationPipe,
   BadRequestException,

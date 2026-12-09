@@ -7,7 +7,7 @@ import {
   GOOGLE_RISC_DEFAULT_EVENT_TTL_SECONDS,
   GOOGLE_RISC_ISSUERS,
   GOOGLE_RISC_SET_CLOCK_TOLERANCE_SEC,
-} from './google-risc.constants.js';
+} from '../constants/google-risc.constants.js';
 import {
   GoogleRiscError,
   GoogleRiscErrorCodes,
@@ -18,7 +18,7 @@ import {
   type GoogleRiscPayload,
 } from './google-risc.schema.js';
 import type { RiscHandleOutcome, VerifiedRiscEvent, VerifiedRiscEventEntry } from './google-risc.types.js';
-import { AuthService } from '../auth.service.js';
+import { AuthService } from '../services/auth.service.js';
 import { AUTH_PROVIDER_GOOGLE } from '../google/auth-providers.js';
 import { AuthProviderIdentityRepository } from '../google/auth-provider-identity.repository.js';
 import {

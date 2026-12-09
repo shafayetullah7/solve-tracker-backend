@@ -2,7 +2,10 @@
 
 | Path | Contents |
 | --- | --- |
-| Root | Module wiring, controller, shared auth service and repository, and cross-cutting auth errors |
+| Root | Module wiring, controller, shared auth repository, and cross-cutting auth errors |
+| `services/` | Shared auth service |
+| `constants/` | Google OAuth and RISC constants used across auth files |
+| `test/` | Auth unit specs, grouped by feature where applicable |
 | `credentials/` | Pending registration, existing-account email verification, and password hashing |
 | `http/` | Access and request security guards, rate limiting, and the auth error filter |
 | `session/` | Authentication cookies and token handling |

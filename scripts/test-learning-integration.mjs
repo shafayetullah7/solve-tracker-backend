@@ -1874,7 +1874,7 @@ try {
   // Validate malformed imported graphs at the portability service boundary
   // without exhausting the HTTP import rate limiter for subsequent fixtures.
   const { LearningPortabilityService } = await import(
-    '../dist/modules/learning/learning-portability.service.js'
+    '../dist/modules/learning/portability/learning-portability.service.js'
   );
   const portabilityService = app.get(LearningPortabilityService);
   const portableStep = (localKey, parentLocalKey = null) => ({
@@ -2826,7 +2826,7 @@ try {
   // This regression exercises the mutation repository directly because
   // the public import endpoint intentionally rate-limits both previews and commits.
   const { LearningGuideMutationsRepository } = await import(
-    '../dist/modules/learning/learning-guide-mutations.repository.js'
+    '../dist/modules/learning/guides/learning-guide-mutations.repository.js'
   );
   const ownerRow = await pool.query(
     'select owner_id from learning_guides where id = $1::uuid',

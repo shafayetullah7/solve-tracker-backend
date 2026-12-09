@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import { learningExternalLinkUrlSchema } from '../learning-external-url.js';
+import { learningExternalLinkUrlSchema } from '../blocks/learning-external-url.js';
 import {
   WRITABLE_LEARNING_IMPORT_SOURCE_KINDS,
   EXPORT_LEARNING_SOURCE_KINDS,
   learningImportSourceKind,
 } from '../../../database/schema/learning/learning-import-source-kind.enum.js';
-import { activityPayloadSchema } from '../learning-activity-payload.js';
-import { diagramPayloadSchema } from '../learning-diagram-payload.js';
-import { mathPayloadSchema } from '../learning-math-payload.js';
+import { activityPayloadSchema } from '../blocks/learning-activity-payload.js';
+import { diagramPayloadSchema } from '../blocks/learning-diagram-payload.js';
+import { mathPayloadSchema } from '../blocks/learning-math-payload.js';
 import { learningBlockType } from '../../../database/schema/learning/learning-block-type.enum.js';
 import { addQuestionSchema } from '../../assessments/schemas/assessment-question.schema.js';
 import { LEARNING_ASSESSMENT_FEEDBACK_POLICIES } from '../../../database/schema/learning/learning-assessment-feedback-policy.enum.js';

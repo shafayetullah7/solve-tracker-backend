@@ -61,7 +61,7 @@ Design: independent domain loading, resume learning + practice queue.
 | Coupling | Previews/activity tied to summary load success | Retry/isolate failures per section |
 | Learning APIs | Client has `list`, `enrollment`, `tree`, `resume` ([`learning-guides.api.ts`](../../../solve-tracker-frontend/src/lib/api/modules/learning-guides.api.ts)) | Fan-out from Overview |
 
-**Backend:** List order `updatedAt desc` in [`learning-guides.repository.ts`](../../src/modules/learning/learning-guides.repository.ts). No new dashboard endpoint planned (see [LEARNING_6_DECISIONS.md](./LEARNING_6_DECISIONS.md)).
+**Backend:** List order `updatedAt desc` in [`learning-guides.repository.ts`](../../src/modules/learning/guides/learning-guides.repository.ts). No new dashboard endpoint planned (see [LEARNING_6_DECISIONS.md](./LEARNING_6_DECISIONS.md)).
 
 ---
 

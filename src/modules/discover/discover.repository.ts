@@ -17,7 +17,7 @@ import { computeSolveStreak } from '../progress/progress-activity-streak.js';
 import {
   buildWeekRange,
   mergeActivityWeeks,
-} from '../progress/progress-activity-weeks.js';
+} from '../progress/utils/progress-activity-weeks.js';
 
 @Injectable()
 export class DiscoverRepository {

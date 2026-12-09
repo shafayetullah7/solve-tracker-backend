@@ -4,7 +4,7 @@ import {
   GOOGLE_JWKS_CACHE_TTL_MS,
   GOOGLE_JWKS_FETCH_TIMEOUT_MS,
   GOOGLE_OPENID_CONFIGURATION_URL,
-} from './google-oauth.constants.js';
+} from '../constants/google-oauth.constants.js';
 
 type OpenIdConfiguration = { jwks_uri?: string };
 
