@@ -9,7 +9,10 @@ import {
 import { DiscoverCountersService } from '../services/discover-counters.service.js';
 import { profileNotFound } from '../discover.errors.js';
 import { DiscoverSubjectRepository } from '../discover-subject.repository.js';
-import { PeopleRepository } from './people.repository.js';
+import {
+  PeopleRepository,
+  type PublicTopicProblemRow,
+} from './people.repository.js';
 import { DiscoverSafetyService } from '../../discover-safety/discover-safety.service.js';
 @Injectable()
 export class PeopleCopyService {
@@ -52,7 +55,26 @@ export class PeopleCopyService {
       pageSize: 500,
     });
 
-    const { topicId, added, linked } = await this.db.transaction(async (tx) => {
+    const result = await this.copyProblems(viewerId, source, items);
+
+    await this.counters.recordTopicCopy(
+      viewerId,
+      subject.userId,
+      sourceTopicId,
+    );
+
+    return {
+      ...result,
+      topicName: source.name,
+    };
+  }
+
+  async copyProblems(
+    viewerId: string,
+    source: { name: string; normalizedName: string },
+    items: Omit<PublicTopicProblemRow, 'status'>[],
+  ) {
+    return this.db.transaction(async (tx) => {
       const [created] = await tx
         .insert(topics)
         .values({
@@ -87,10 +109,26 @@ export class PeopleCopyService {
       const inserted = await tx
         .insert(problems)
         .values(
-          ordered.map(({ status: _status, ...item }) => ({
-            ...item,
-            userId: viewerId,
-          })),
+          ordered.map(
+            ({
+              title,
+              url,
+              normalizedUrl,
+              platformSlug,
+              platformProblemId,
+              difficulty,
+              rating,
+            }) => ({
+              title,
+              url,
+              normalizedUrl,
+              platformSlug,
+              platformProblemId,
+              difficulty,
+              rating,
+              userId: viewerId,
+            }),
+          ),
         )
         .onConflictDoNothing({
           target: [problems.userId, problems.normalizedUrl],
@@ -124,18 +162,5 @@ export class PeopleCopyService {
         linked: library.length - inserted.length,
       };
     });
-
-    await this.counters.recordTopicCopy(
-      viewerId,
-      subject.userId,
-      sourceTopicId,
-    );
-
-    return {
-      topicId,
-      topicName: source.name,
-      added,
-      linked,
-    };
   }
 }
