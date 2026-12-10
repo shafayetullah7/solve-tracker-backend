@@ -2,12 +2,11 @@
 set -Eeuo pipefail
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
-mkdir -p "$root/bin" "$root/app"
-sed -e "s|cd /opt/applications/solve-tracker|cd $root/app|" -e "s|export PATH=/usr/sbin:/usr/bin:/sbin:/bin|export PATH=$root/bin:/usr/bin:/bin|" -e '/^\[\[ \$EUID == 0 /d' -e "s|/run/lock/solve-tracker-deploy.lock|$root/lock|" deploy/bootstrap.sh > "$root/bootstrap.sh"
-cat > "$root/bin/docker" <<'MOCK'
+source deploy/test-rootless-fixture.sh
+setup_test_deployment
+cat > "$TEST_DOCKER_ACTIONS" <<'MOCK'
 #!/usr/bin/env bash
 set -eu
-echo "$*" >> "$TEST_LOG"
 case "$*" in
   *" ps -aq "*) if [[ "$SCENARIO" == ps_fail ]]; then exit 1; fi; if [[ "$SCENARIO" == existing ]]; then echo existing-container; fi ;;
   *" pull"*) [[ "$SCENARIO" != pull_fail ]] ;;
@@ -25,14 +24,15 @@ MOCK
 chmod +x "$root/bin/"*
 export TEST_LOG="$root/log"
 digest=sha256:$(printf '%064d' 1)
-for SCENARIO in success existing ps_fail pull_fail mismatch migration_fail seed_fail probe_fail pending; do
+for SCENARIO in success existing ps_fail pull_fail mismatch migration_fail seed_fail probe_fail pending missing_context wrong_endpoint daemon_down rootful; do
   export SCENARIO
   rm -rf "$root/app/releases" "$root/app/images.env"
   : > "$TEST_LOG"
   printf 'BACKEND_IMAGE=ghcr.io/shafayetullah7/solve-tracker-backend@%s\nMIGRATION_IMAGE=ghcr.io/shafayetullah7/solve-tracker-backend-migration@%s\nFRONTEND_IMAGE=ghcr.io/shafayetullah7/solve-tracker-frontend@%s\n' "$digest" "$digest" "$digest" > "$root/app/bootstrap.env"
   if [[ "$SCENARIO" == pending ]]; then mkdir "$root/app/releases"; touch "$root/app/releases/pending"; fi
   status=0
-  bash "$root/bootstrap.sh" || status=$?
+  DOCKER_HOST=unix:///var/run/docker.sock DOCKER_CONTEXT=default \
+    DOCKER_TLS_VERIFY=1 DOCKER_CERT_PATH=/unused "$root/bootstrap" || status=$?
   if [[ "$SCENARIO" == success ]]; then
     [[ $status == 0 ]]
     cmp "$root/app/bootstrap.env" "$root/app/images.env"
@@ -55,6 +55,14 @@ for SCENARIO in success existing ps_fail pull_fail mismatch migration_fail seed_
     existing|ps_fail|pull_fail|mismatch|migration_fail|seed_fail|pending)
       if grep -Fq ' up ' "$TEST_LOG"; then
         echo "Bootstrap started application containers during $SCENARIO" >&2
+        exit 1
+      fi
+      ;;
+  esac
+  case "$SCENARIO" in
+    missing_context|wrong_endpoint|daemon_down|rootful)
+      if grep -Eq ' compose | image inspect ' "$TEST_LOG"; then
+        echo "Deployment reached Docker operations during $SCENARIO" >&2
         exit 1
       fi
       ;;

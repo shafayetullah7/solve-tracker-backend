@@ -2,9 +2,8 @@
 set -Eeuo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-cd /opt/applications/solve-tracker
-[[ $EUID == 0 ]] || exit 2
-component=${1:-}
+[[ $# -ge 2 ]] || exit 2
+component=$1
 shift
 digest() { [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]]; }
 case "$component" in
@@ -12,9 +11,11 @@ case "$component" in
   frontend) [[ $# == 1 ]] && digest "$1" || exit 2 ;;
   *) exit 2 ;;
 esac
-# Called by the dispatcher with the shared lock already held.
+source /opt/scripts/solve-tracker-rootless
+prepare_deployment
 state=images.env
 [[ -f "$state" && ! -e releases/pending ]] || { echo "Missing initial state or unresolved release; operator intervention required" >&2; exit 1; }
+verify_rootless_docker
 mkdir -p releases
 declare -A refs
 while IFS='=' read -r key value; do
@@ -35,7 +36,12 @@ case "$component" in
   frontend) refs[FRONTEND_IMAGE]="$prefix"frontend@"$1" ;;
 esac
 for key in BACKEND_IMAGE MIGRATION_IMAGE FRONTEND_IMAGE; do printf '%s=%s\n' "$key" "${refs[$key]}"; done > "$run/candidate.env"
-compose() { local env=$1; shift; env -u BACKEND_IMAGE -u MIGRATION_IMAGE -u FRONTEND_IMAGE docker compose --env-file "$env" -f compose.production.yaml "$@"; }
+compose() (
+  local env_file=$1
+  shift
+  unset BACKEND_IMAGE MIGRATION_IMAGE FRONTEND_IMAGE
+  docker_rootless compose --env-file "$env_file" -f compose.production.yaml "$@"
+)
 probe() {
   local url
   if [[ "$component" == backend ]]; then url=http://127.0.0.1:3101/health/ready; else url=http://127.0.0.1:3100/; fi
@@ -46,8 +52,8 @@ compose "$run/candidate.env" config --quiet
 compose "$run/previous.env" pull "$component"
 if [[ "$component" == backend ]]; then
   compose "$run/candidate.env" --profile migration pull backend migration
-  api_revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[BACKEND_IMAGE]}")
-  migration_revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[MIGRATION_IMAGE]}")
+  api_revision=$(docker_rootless image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[BACKEND_IMAGE]}")
+  migration_revision=$(docker_rootless image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[MIGRATION_IMAGE]}")
   [[ "$api_revision" =~ ^[a-f0-9]{40}$ && "$api_revision" == "$migration_revision" ]] || { echo "Backend and migration revisions differ" >&2; exit 1; }
 else
   compose "$run/candidate.env" pull frontend

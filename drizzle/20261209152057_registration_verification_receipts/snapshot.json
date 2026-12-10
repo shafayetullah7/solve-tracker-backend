@@ -1,0 +1,162 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e33fdbb4-87ec-4b73-81f3-8f863b7d683d",
+  "prevIds": [
+    "4afe0cdf-e0d6-40e5-a5ec-c087dcc4e03d"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "registration_verification_receipts"
+      ],
+      "writes": [
+        "s|tbl|public.registration_verification_receipts",
+        "n|tbl|public.registration_verification_receipts",
+        "e|tbl|public.registration_verification_receipts",
+        "n|rel|public.registration_verification_receipts",
+        "n|type|public.registration_verification_receipts",
+        "n|rel|public.registration_verification_receipts_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "registration_verification_receipts",
+        "registration_verification_receipts_expiry_idx"
+      ],
+      "writes": [
+        "s|idx|public.registration_verification_receipts_expiry_idx",
+        "n|idx|public.registration_verification_receipts_expiry_idx",
+        "e|idx|public.registration_verification_receipts_expiry_idx",
+        "n|rel|public.registration_verification_receipts_expiry_idx"
+      ],
+      "reads": [
+        "n|tbl|public.registration_verification_receipts",
+        "n|sch|public",
+        "n|col|public.registration_verification_receipts.expires_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "registration_verification_receipts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "registration_verification_receipts",
+        "name": "registration_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "registration_verification_receipts",
+        "name": "challenge_digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "registration_verification_receipts",
+        "name": "initiator_digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "registration_verification_receipts",
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "registration_verification_receipts",
+        "name": "registration_verification_receipts_expiry_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "registration_verification_receipts",
+        "name": "registration_verification_receipts_pkey",
+        "columns": [
+          "registration_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

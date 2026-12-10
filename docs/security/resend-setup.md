@@ -67,7 +67,7 @@ This preflight deliberately **rejects these placeholders** and does not contact 
 - Apply the database migration and deploy compatible backend/frontend in a staging HTTPS environment.
 - Register a new test account using an inbox that you control.
 - Confirm the email arrives and its sender is the verified domain, and check that the token is never logged.
-- Open the verification link in the initiating browser; only clicking **Confirm email** should activate the account.
+- Open a new-registration verification link in the initiating browser. The browser should verify automatically without signing the user in. Reopening the same link in that browser should show success during the 15-minute retry window. Existing-account verification still requires clicking **Confirm email**.
 - Verify sign-in fails before activation and succeeds afterward; test a resend and expired token.
 - Verify legacy email-proof delivery from the authenticated account profile.
 - Inspect Resend activity and bounced/delayed emails before moving to production.
