@@ -43,6 +43,12 @@ import {
 } from './practice-lists/practice-lists.controller.js';
 import { PracticeListsService } from './practice-lists/practice-lists.service.js';
 
+import {
+  PublicLearningOutlinesController,
+  LearningOutlinePublicationController,
+} from './learning-outlines/learning-outlines.controller.js';
+import { LearningOutlinesService } from './learning-outlines/learning-outlines.service.js';
+
 @Module({
   imports: [
     DatabaseModule,
@@ -61,11 +67,14 @@ import { PracticeListsService } from './practice-lists/practice-lists.service.js
     PublicPracticeListsController,
     PracticeListActionsController,
     PracticePublicationController,
+    PublicLearningOutlinesController,
+    LearningOutlinePublicationController,
   ],
   providers: [
     PeopleService,
     StarterCatalogService,
     PracticeListsService,
+    LearningOutlinesService,
     PeopleRepository,
     DiscoverService,
     TopicDiscoverService,

@@ -24,6 +24,7 @@ import { discoverReports } from './discover-safety/discover-reports.table.js';
 import { userBlocks } from './discover-safety/user-blocks.table.js';
 
 import { learningGuides } from './learning/learning-guides.table.js';
+import { learningOutlinePublications } from './learning/learning-outline-publications.table.js';
 import { learningNodes } from './learning/learning-nodes.table.js';
 import { learningEnrollments } from './learning/learning-enrollments.table.js';
 
@@ -49,6 +50,7 @@ const tables = {
   learningBlocks,
   learningNodeProgress,
   learningGuides,
+  learningOutlinePublications,
   learningNodes,
   learningEnrollments,
   learningAssessments,

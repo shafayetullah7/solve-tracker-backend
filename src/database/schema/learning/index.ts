@@ -23,3 +23,5 @@ export * from './learning-activity-response-versions.table.js';
 export * from './learning-media-links.table.js';
 export * from './learning-notes.table.js';
 export * from './learning-checklist-progress.table.js';
+
+export * from './learning-outline-publications.table.js';
