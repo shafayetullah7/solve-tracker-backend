@@ -5,6 +5,9 @@ import { UserLockRepository, type DbTx } from '../../../database/user-lock.repos
 import {
   learningGuides,
   learningOutlinePublications,
+  studyGuidePublications,
+  studyGuidePublicationLessons,
+  studyGuidePublicationImages,
   learningEnrollments,
   learningOperations,
   learningNodes,
@@ -550,6 +553,14 @@ export class LearningGuideMutationsRepository {
         deletedAt = now;
         await tx.update(learningOutlinePublications).set({ publishedAt: null })
           .where(eq(learningOutlinePublications.guideId, id));
+        const [publication] = await tx.update(studyGuidePublications).set({ publishedAt: null })
+          .where(eq(studyGuidePublications.guideId, id)).returning({ id: studyGuidePublications.id });
+        if (publication) {
+          await tx.delete(studyGuidePublicationImages)
+            .where(eq(studyGuidePublicationImages.publicationId, publication.id));
+          await tx.delete(studyGuidePublicationLessons)
+            .where(eq(studyGuidePublicationLessons.publicationId, publication.id));
+        }
       }
       if (action === 'restore') {
         if (!deletedAt || now.getTime() - deletedAt.getTime() >= 30 * DAY)

@@ -344,16 +344,16 @@ try {
   assert.equal(editor.body.publishedId, null);
   assert.equal(editor.body.previous, null);
 
-  const createStep = async (name) => {
+  const createStep = async (name, parentId = null) => {
     const tree = await request(server).get(`${guidePath}/tree`).set(author).expect(200);
     const step = await request(server).post(`${guidePath}/nodes`).set(author).send({
-      title: name, parentId: null, beforeNodeId: null,
+      title: name, parentId, beforeNodeId: null,
       expectedStructureRevision: tree.body.structureRevision, operationId: randomUUID(),
     }).expect(201);
     return step.body.resourceId;
   };
   const selectedStep = await createStep('First public milestone');
-  await createStep('Unselected private milestone');
+  const nestedStep = await createStep('Full guide lesson', selectedStep);
   const tree = await request(server).get(`${guidePath}/tree`).set(author).expect(200);
   const outlineInput = {
     title: 'Public practice plan',
@@ -401,6 +401,109 @@ try {
   const withdrawnOutlines = await request(server).get('/public/learning-outlines').query({ topic: 'rust' }).expect(200);
   assert.ok(!withdrawnOutlines.body.items.some(item => item.id === createdOutline.body.id));
   await request(server).put(outlineEditor).set(author).send(latestInput).expect(200);
+  const publicationPath = `${guidePath}/publication`;
+  const contentPath = `${guidePath}/nodes/${nestedStep}/content`;
+  const content = await request(server).get(contentPath).set(author).expect(200);
+  const guideId = guide.body.resourceId;
+  const assessmentId = randomUUID();
+  const revisionId = randomUUID();
+  const mediaId = randomUUID();
+  await pool.query(
+    'INSERT INTO learning_assessments (id, guide_id, title) VALUES ($1, $2, $3)',
+    [assessmentId, guideId, 'A public knowledge check'],
+  );
+  await pool.query(
+    'INSERT INTO learning_assessment_revisions (id, guide_id, assessment_id, revision_number) VALUES ($1, $2, $3, 1)',
+    [revisionId, guideId, assessmentId],
+  );
+  await pool.query(
+    `INSERT INTO learning_questions (guide_id, assessment_id, revision_id, position, kind, prompt, grading_config)
+      VALUES ($1, $2, $3, 0, 'true_false', '{"stem":"Is Rust memory safe?"}', '{"correctValue":true}')`,
+    [guideId, assessmentId, revisionId],
+  );
+  await pool.query(
+    `INSERT INTO media (id, user_id, public_id, extension, meta)
+      SELECT $1, owner_id, 'publication-test-fixture', 'png', '{"bytes":68,"width":1,"height":1}' FROM learning_guides WHERE id = $2`,
+    [mediaId, guideId],
+  );
+  await pool.query('UPDATE learning_assessments SET active_revision_id = $1 WHERE id = $2', [revisionId, assessmentId]);
+  await request(server).put(contentPath).set(author).send({
+    expectedContentRevision: content.body.contentRevision,
+    operationId: randomUUID(),
+    blocks: [
+      { type: 'text', payload: { body: 'The full lesson, including **formatting**.' } },
+      { type: 'assessment', payload: { assessmentId } },
+      { type: 'image', payload: { mediaId, altText: 'One pixel' } },
+    ],
+  }).expect(200);
+
+  const publicInput = { title: 'Full Rust guide', topic: 'Rust', description: 'Build a project.' };
+  await request(server).get(publicationPath).expect(401);
+  await request(server).post(`${publicationPath}/preview`).set(viewer).send(publicInput).expect(404);
+  await pool.query('UPDATE learning_assessments SET active_revision_id = NULL WHERE id = $1', [assessmentId]);
+  await request(server).post(`${publicationPath}/preview`).set(author).send(publicInput).expect(409);
+  await pool.query('UPDATE learning_assessments SET active_revision_id = $1 WHERE id = $2', [revisionId, assessmentId]);
+
+  const guidePreview = await request(server).post(`${publicationPath}/preview`).set(author)
+    .send({ ...publicInput, lessonId: nestedStep }).expect(200);
+  assert.equal(guidePreview.body.curriculum.length, 2);
+  assert.equal(guidePreview.body.curriculum[1].parentId, selectedStep);
+  assert.equal(guidePreview.body.lesson.id, nestedStep);
+  assert.deepEqual(guidePreview.body.lesson.blocks[1].payload.questions, [
+    { kind: 'true_false', prompt: { stem: 'Is Rust memory safe?' }, points: 1 },
+  ]);
+  await request(server).get(`/public/study-guides/${guideId}`).expect(404);
+  const publishInput = { ...publicInput, fingerprint: guidePreview.body.fingerprint };
+  await request(server).put(publicationPath).set(viewer).send(publishInput).expect(404);
+  const fullPublication = await request(server).put(publicationPath).set(author).send(publishInput).expect(200);
+  const repeatedPublication = await request(server).put(publicationPath).set(author).send(publishInput).expect(200);
+  assert.deepEqual(repeatedPublication.body, fullPublication.body);
+  const fullGuidePath = `/public/study-guides/${fullPublication.body.id}`;
+  const fullLessonPath = `${fullGuidePath}/lessons/${nestedStep}`;
+  const fullImagePath = `${fullGuidePath}/images/${guidePreview.body.lesson.blocks[2].id}`;
+  const fullGuide = await request(server).get(fullGuidePath).expect(200).expect('Cache-Control', 'no-store');
+  assert.equal(fullGuide.body.author.handle, 'demo-topics');
+  assert.deepEqual(fullGuide.body.curriculum, guidePreview.body.curriculum);
+  const lessonResult = await request(server).get(fullLessonPath).expect(200).expect('Cache-Control', 'no-store');
+  assert.deepEqual(lessonResult.body, guidePreview.body.lesson);
+  assert.ok(!JSON.stringify(lessonResult.body).includes(mediaId));
+  assert.ok(!JSON.stringify(lessonResult.body).includes('correctValue'));
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    assert.match(String(url), /^https:\/\/res\.cloudinary\.com\//);
+    assert.equal(init.redirect, 'error');
+    return new Response(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJ9kAAAAASUVORK5CYII=', 'base64'),
+      { headers: { 'Content-Type': 'image/png' } });
+  };
+  try {
+    await request(server).get(fullImagePath).expect(200).expect('Content-Type', 'image/png').expect('Cache-Control', 'no-store');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  const renameTree = await request(server).get(`${guidePath}/tree`).set(author).expect(200);
+  await request(server).patch(`${guidePath}/nodes/${nestedStep}`).set(author).send({
+    title: 'Revised full lesson', expectedStructureRevision: renameTree.body.structureRevision, operationId: randomUUID(),
+  }).expect(200);
+  await request(server).put(publicationPath).set(author).send(publishInput).expect(409);
+  const stillLive = await request(server).get(fullLessonPath).expect(200);
+  assert.equal(stillLive.body.title, 'Full guide lesson');
+  const newPreview = await request(server).post(`${publicationPath}/preview`).set(author).send(publicInput).expect(200);
+  const editionInput = { ...publicInput, fingerprint: newPreview.body.fingerprint };
+  const updatedPublication = await request(server).put(publicationPath).set(author).send(editionInput).expect(200);
+  assert.equal(updatedPublication.body.id, fullPublication.body.id);
+  assert.equal(updatedPublication.body.edition, fullPublication.body.edition + 1);
+  const updatedLesson = await request(server).get(fullLessonPath).expect(200);
+  assert.equal(updatedLesson.body.title, 'Revised full lesson');
+  await request(server).delete(publicationPath).set(viewer).expect(404);
+  await request(server).delete(publicationPath).set(author).expect(204);
+  await request(server).get(fullGuidePath).expect(404);
+  await request(server).get(fullLessonPath).expect(404);
+  await request(server).get(fullImagePath).expect(404);
+  const republished = await request(server).put(publicationPath).set(author).send(editionInput).expect(200);
+  assert.equal(republished.body.id, fullPublication.body.id);
+
   const guideMetadata = await request(server).get(guidePath).set(author).expect(200);
   await request(server).delete(guidePath).set({
     ...author, 'X-Expected-Revision': guideMetadata.body.metadataRevision, 'X-Operation-Id': randomUUID(),
@@ -411,6 +514,10 @@ try {
     operationId: randomUUID(),
   }).expect(200);
   await request(server).get(publicOutline).expect(404);
+
+  await request(server).get(fullGuidePath).expect(404);
+  await request(server).get(fullLessonPath).expect(404);
+  await request(server).get(fullImagePath).expect(404);
 
   console.log('test-discover-public-integration OK');
 } finally {

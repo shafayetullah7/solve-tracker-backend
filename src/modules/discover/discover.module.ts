@@ -49,6 +49,9 @@ import {
 } from './learning-outlines/learning-outlines.controller.js';
 import { LearningOutlinesService } from './learning-outlines/learning-outlines.service.js';
 
+import { PublicStudyGuidesController, StudyGuidePublicationController } from './public-study-guides/study-guide-publications.controller.js';
+import { StudyGuidePublicationsService } from './public-study-guides/study-guide-publications.service.js';
+
 @Module({
   imports: [
     DatabaseModule,
@@ -69,12 +72,15 @@ import { LearningOutlinesService } from './learning-outlines/learning-outlines.s
     PracticePublicationController,
     PublicLearningOutlinesController,
     LearningOutlinePublicationController,
+    PublicStudyGuidesController,
+    StudyGuidePublicationController,
   ],
   providers: [
     PeopleService,
     StarterCatalogService,
     PracticeListsService,
     LearningOutlinesService,
+    StudyGuidePublicationsService,
     PeopleRepository,
     DiscoverService,
     TopicDiscoverService,

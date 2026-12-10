@@ -25,3 +25,4 @@ export * from './learning-notes.table.js';
 export * from './learning-checklist-progress.table.js';
 
 export * from './learning-outline-publications.table.js';
+export * from './study-guide-publications.table.js';
