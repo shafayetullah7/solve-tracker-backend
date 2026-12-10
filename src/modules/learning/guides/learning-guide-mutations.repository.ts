@@ -4,6 +4,7 @@ import { and, count, eq, lte, isNull, inArray, sql } from 'drizzle-orm';
 import { UserLockRepository, type DbTx } from '../../../database/user-lock.repository.js';
 import {
   learningGuides,
+  learningOutlinePublications,
   learningEnrollments,
   learningOperations,
   learningNodes,
@@ -545,7 +546,11 @@ export class LearningGuideMutationsRepository {
       let deletedAt = row.deletedAt;
       if (action === 'archive') archivedAt ??= now;
       if (action === 'unarchive') archivedAt = null;
-      if (action === 'delete') deletedAt = now;
+      if (action === 'delete') {
+        deletedAt = now;
+        await tx.update(learningOutlinePublications).set({ publishedAt: null })
+          .where(eq(learningOutlinePublications.guideId, id));
+      }
       if (action === 'restore') {
         if (!deletedAt || now.getTime() - deletedAt.getTime() >= 30 * DAY)
           throw learningError(409, 'LEARNING_LIFECYCLE_CONFLICT', 'Guide is not recoverable.');

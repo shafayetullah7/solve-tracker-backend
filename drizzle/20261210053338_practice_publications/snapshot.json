@@ -1,0 +1,487 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "cf26ecac-2494-4042-9ce4-23e210d66105",
+  "prevIds": [
+    "e33fdbb4-87ec-4b73-81f3-8f863b7d683d"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "practice_publications"
+      ],
+      "writes": [
+        "s|tbl|public.practice_publications",
+        "n|tbl|public.practice_publications",
+        "e|tbl|public.practice_publications",
+        "n|rel|public.practice_publications",
+        "n|type|public.practice_publications",
+        "n|rel|public.practice_publications_pkey",
+        "n|rel|public.practice_publications_topic_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "practice_publications",
+        "practice_publications_feed_idx"
+      ],
+      "writes": [
+        "s|idx|public.practice_publications_feed_idx",
+        "n|idx|public.practice_publications_feed_idx",
+        "e|idx|public.practice_publications_feed_idx",
+        "n|rel|public.practice_publications_feed_idx"
+      ],
+      "reads": [
+        "n|tbl|public.practice_publications",
+        "n|sch|public",
+        "n|col|public.practice_publications.published_at",
+        "n|col|public.practice_publications.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "practice_publications",
+        "practice_publications_topic_idx"
+      ],
+      "writes": [
+        "s|idx|public.practice_publications_topic_idx",
+        "n|idx|public.practice_publications_topic_idx",
+        "e|idx|public.practice_publications_topic_idx",
+        "n|rel|public.practice_publications_topic_idx"
+      ],
+      "reads": [
+        "n|tbl|public.practice_publications",
+        "n|sch|public",
+        "n|col|public.practice_publications.topic_key",
+        "n|col|public.practice_publications.published_at",
+        "n|col|public.practice_publications.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "practice_publications",
+        "practice_publications_author_idx"
+      ],
+      "writes": [
+        "s|idx|public.practice_publications_author_idx",
+        "n|idx|public.practice_publications_author_idx",
+        "e|idx|public.practice_publications_author_idx",
+        "n|rel|public.practice_publications_author_idx"
+      ],
+      "reads": [
+        "n|tbl|public.practice_publications",
+        "n|sch|public",
+        "n|col|public.practice_publications.author_id",
+        "n|col|public.practice_publications.published_at",
+        "n|col|public.practice_publications.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "practice_publications"
+      ],
+      "writes": [
+        "s|fk|public.practice_publications.practice_publications_topic_id_topics_id_fkey",
+        "n|fk|public.practice_publications.practice_publications_topic_id_topics_id_fkey",
+        "e|fk|public.practice_publications.practice_publications_topic_id_topics_id_fkey",
+        "n|con|public.practice_publications.practice_publications_topic_id_topics_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.practice_publications",
+        "n|sch|public",
+        "n|tbl|public.topics",
+        "n|sch|public",
+        "n|col|public.practice_publications.topic_id",
+        "n|col|public.topics.id",
+        "e|uniqueness|public.topics.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "practice_publications"
+      ],
+      "writes": [
+        "s|fk|public.practice_publications.practice_publications_author_id_users_id_fkey",
+        "n|fk|public.practice_publications.practice_publications_author_id_users_id_fkey",
+        "e|fk|public.practice_publications.practice_publications_author_id_users_id_fkey",
+        "n|con|public.practice_publications.practice_publications_author_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.practice_publications",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.practice_publications.author_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "practice_publications",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "topic_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "author_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "topic_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "problems",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "problem_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "platforms",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "published_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "practice_publications_feed_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "published_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"published_at\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "practice_publications_topic_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "topic_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "published_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"published_at\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "practice_publications_author_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "author_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "published_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "practice_publications_topic_id_topics_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "topic_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "topics",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "practice_publications_author_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "author_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "practice_publications_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "practice_publications",
+        "name": "practice_publications_topic_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "topic_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

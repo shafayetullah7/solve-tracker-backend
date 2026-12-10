@@ -12,6 +12,7 @@ import { passwordResetTokens } from './auth/password-reset-tokens.table.js';
 import { authProviderIdentities } from './auth/auth-provider-identities.table.js';
 import { riscEventReceipts } from './auth/risc-event-receipts.table.js';
 import { topics } from './topics/topics.table.js';
+import { practicePublications } from './topics/practice-publications.table.js';
 import { problems } from './problems/problems.table.js';
 import { problemTopics } from './problems/problem-topics.table.js';
 import { media } from './media/media.table.js';
@@ -23,6 +24,7 @@ import { discoverReports } from './discover-safety/discover-reports.table.js';
 import { userBlocks } from './discover-safety/user-blocks.table.js';
 
 import { learningGuides } from './learning/learning-guides.table.js';
+import { learningOutlinePublications } from './learning/learning-outline-publications.table.js';
 import { learningNodes } from './learning/learning-nodes.table.js';
 import { learningEnrollments } from './learning/learning-enrollments.table.js';
 
@@ -48,6 +50,7 @@ const tables = {
   learningBlocks,
   learningNodeProgress,
   learningGuides,
+  learningOutlinePublications,
   learningNodes,
   learningEnrollments,
   learningAssessments,
@@ -73,6 +76,7 @@ const tables = {
   authProviderIdentities,
   riscEventReceipts,
   topics,
+  practicePublications,
   problems,
   problemTopics,
   media,

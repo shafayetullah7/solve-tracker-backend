@@ -36,6 +36,19 @@ import {
 } from './starter-catalog.controller.js';
 import { StarterCatalogService } from './services/starter-catalog.service.js';
 
+import {
+  PracticeListActionsController,
+  PracticePublicationController,
+  PublicPracticeListsController,
+} from './practice-lists/practice-lists.controller.js';
+import { PracticeListsService } from './practice-lists/practice-lists.service.js';
+
+import {
+  PublicLearningOutlinesController,
+  LearningOutlinePublicationController,
+} from './learning-outlines/learning-outlines.controller.js';
+import { LearningOutlinesService } from './learning-outlines/learning-outlines.service.js';
+
 @Module({
   imports: [
     DatabaseModule,
@@ -51,10 +64,17 @@ import { StarterCatalogService } from './services/starter-catalog.service.js';
     DiscoverController,
     PublicStarterCatalogController,
     StarterListActionsController,
+    PublicPracticeListsController,
+    PracticeListActionsController,
+    PracticePublicationController,
+    PublicLearningOutlinesController,
+    LearningOutlinePublicationController,
   ],
   providers: [
     PeopleService,
     StarterCatalogService,
+    PracticeListsService,
+    LearningOutlinesService,
     PeopleRepository,
     DiscoverService,
     TopicDiscoverService,

@@ -10,6 +10,9 @@ function isAllowedAppPath(path: string): boolean {
     return true;
   if (/^\/discover(?:\/lists\/[a-z0-9]+(?:-[a-z0-9]+)*)?\/?$/.test(path))
     return true;
+  if (/^\/starter-lists(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?\/?$/.test(path))
+    return true;
+  if (/^\/practice-lists(?:\/[0-9a-f-]{36})?\/?$/.test(path)) return true;
   if (path === '/app' || path.startsWith('/app/')) return true;
   return false;
 }
