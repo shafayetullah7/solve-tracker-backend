@@ -332,6 +332,86 @@ try {
     await pool.query("DELETE FROM topics WHERE normalized_name LIKE $1", [pagingTopic + '%']);
   }
 
+  const guide = await request(server).post('/learning/guides').set(author)
+    .send({ title: 'Private guide title', description: 'Private guide description', operationId: randomUUID() })
+    .expect(201);
+  const guidePath = `/learning/guides/${guide.body.resourceId}`;
+  const outlineEditor = `${guidePath}/outline-publication`;
+  await request(server).get(outlineEditor).expect(401);
+  await request(server).get(outlineEditor).set(viewer).expect(404);
+  const editor = await request(server).get(outlineEditor).set(author).expect(200);
+  assert.equal(editor.body.author.handle, 'demo-topics');
+  assert.equal(editor.body.publishedId, null);
+  assert.equal(editor.body.previous, null);
+
+  const createStep = async (name) => {
+    const tree = await request(server).get(`${guidePath}/tree`).set(author).expect(200);
+    const step = await request(server).post(`${guidePath}/nodes`).set(author).send({
+      title: name, parentId: null, beforeNodeId: null,
+      expectedStructureRevision: tree.body.structureRevision, operationId: randomUUID(),
+    }).expect(201);
+    return step.body.resourceId;
+  };
+  const selectedStep = await createStep('First public milestone');
+  await createStep('Unselected private milestone');
+  const tree = await request(server).get(`${guidePath}/tree`).set(author).expect(200);
+  const outlineInput = {
+    title: 'Public practice plan',
+    goal: 'Build a small project.',
+    topic: 'Rust',
+    milestoneIds: [selectedStep],
+    resources: ['https://www.rust-lang.org/learn'],
+    expectedStructureRevision: tree.body.structureRevision,
+  };
+  await request(server).put(outlineEditor).set(viewer).send(outlineInput).expect(404);
+  await request(server).put(outlineEditor).set(author)
+    .send({ ...outlineInput, resources: ['https://name:password@example.test'] }).expect(400);
+  await request(server).put(outlineEditor).set(author)
+    .send({ ...outlineInput, milestoneIds: [randomUUID()] }).expect(409);
+  const createdOutline = await request(server).put(outlineEditor).set(author).send(outlineInput).expect(200);
+  const publicOutline = `/public/learning-outlines/${createdOutline.body.id}`;
+  const publicDetail = await request(server).get(publicOutline).expect(200).expect('Cache-Control', 'no-store');
+  assert.deepEqual(Object.keys(publicDetail.body).sort(),
+    ['author', 'goal', 'id', 'milestones', 'publishedAt', 'resources', 'title', 'topicKey']);
+  assert.deepEqual(publicDetail.body.milestones, ['First public milestone']);
+  assert.deepEqual(publicDetail.body.resources, outlineInput.resources);
+  assert.equal(publicDetail.body.author.handle, 'demo-topics');
+  const outlineFeed = await request(server).get('/public/learning-outlines')
+    .query({ topic: 'rust', author: 'demo-topics' }).expect(200);
+  const outlineCard = outlineFeed.body.items.find(item => item.id === createdOutline.body.id);
+  assert.deepEqual(outlineCard.milestonePreview, ['First public milestone']);
+  assert.equal('resources' in outlineCard, false);
+
+  await request(server).patch(`${guidePath}/nodes/${selectedStep}`).set(author).send({
+    title: 'Updated milestone', expectedStructureRevision: tree.body.structureRevision, operationId: randomUUID(),
+  }).expect(200);
+  await request(server).put(outlineEditor).set(author).send(outlineInput).expect(409);
+  const unchanged = await request(server).get(publicOutline).expect(200);
+  assert.deepEqual(unchanged.body, publicDetail.body);
+  const updatedTree = await request(server).get(`${guidePath}/tree`).set(author).expect(200);
+  const latestInput = { ...outlineInput, expectedStructureRevision: updatedTree.body.structureRevision };
+  const updatedOutline = await request(server).put(outlineEditor).set(author).send(latestInput).expect(200);
+  assert.equal(updatedOutline.body.id, createdOutline.body.id);
+  const latest = await request(server).get(publicOutline).expect(200);
+  assert.deepEqual(latest.body.milestones, ['Updated milestone']);
+  assert.equal(latest.body.publishedAt, publicDetail.body.publishedAt);
+  await request(server).delete(outlineEditor).set(viewer).expect(404);
+  await request(server).delete(outlineEditor).set(author).expect(204);
+  await request(server).get(publicOutline).expect(404);
+  const withdrawnOutlines = await request(server).get('/public/learning-outlines').query({ topic: 'rust' }).expect(200);
+  assert.ok(!withdrawnOutlines.body.items.some(item => item.id === createdOutline.body.id));
+  await request(server).put(outlineEditor).set(author).send(latestInput).expect(200);
+  const guideMetadata = await request(server).get(guidePath).set(author).expect(200);
+  await request(server).delete(guidePath).set({
+    ...author, 'X-Expected-Revision': guideMetadata.body.metadataRevision, 'X-Operation-Id': randomUUID(),
+  }).expect(204);
+  await request(server).get(publicOutline).expect(404);
+  await request(server).patch(`${guidePath}/lifecycle`).set(author).send({
+    action: 'restore', expectedMetadataRevision: (BigInt(guideMetadata.body.metadataRevision) + 1n).toString(),
+    operationId: randomUUID(),
+  }).expect(200);
+  await request(server).get(publicOutline).expect(404);
+
   console.log('test-discover-public-integration OK');
 } finally {
   await app.close();
