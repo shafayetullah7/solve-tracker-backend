@@ -57,6 +57,12 @@ The public catalog reads the curated lists owned by the seeded `@starter` accoun
 
 The public endpoint returns the same list data regardless of session. The library and copy endpoints require a signed-in account. The disposable PostgreSQL gate `scripts/test-discover-public-integration.mjs` covers catalog visibility, response fields, and simultaneous copies.
 
+## Public Practice Lists
+
+Owners publish an explicit problem snapshot from their topic. The public catalog serves card summaries with author, topic and cursor filters. List details and authenticated copies use the same approved version. Updates to a source topic do not alter that version. Withdrawal hides the publication and source-topic deletion removes it by foreign-key cascade.
+
+Apply the `practice_publications` migration before exercising publication. The disposable public integration gate covers snapshots, stale previews and copies, author filters, withdrawal, and cursor pagination. The Practice-curated seed remains a separate Starter Lists destination.
+
 ## Post-launch reviews (E7.5)
 
 | When | Action |

@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import 'dotenv/config';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -237,6 +238,99 @@ try {
     .set({ ...headers, Cookie: cookie })
     .send({ handle: 'demo-topics', reason: 'test report integration' })
     .expect(201);
+
+  const ownerEmail = 'demo-topics@discover.test';
+  const authorCookie = await login(server, ownerEmail, 'demo-password-1');
+  const author = { ...headers, Cookie: authorCookie };
+  const viewer = { ...headers, Cookie: cookie };
+  const title = `Publication ${randomUUID()}`;
+  const topic = await request(server).post('/topics').set(author).send({ name: title }).expect(201);
+  const topicId = topic.body.id;
+  const publication = `/topics/${topicId}/practice-publication`;
+  const url = `https://leetcode.com/problems/publication-${randomUUID()}/`;
+  const laterUrl = `https://leetcode.com/problems/publication-${randomUUID()}/`;
+  await request(server).post('/problems').set(author)
+      .send({ title: 'First public problem', url, topicIds: [topicId], notes: 'private' }).expect(201);
+  await request(server).get(publication).expect(401);
+  await request(server).get(publication).set(viewer).expect(404);
+  const preview = await request(server).get(publication).set(author).expect(200);
+  assert.equal(preview.body.author.handle, 'demo-topics');
+  assert.deepEqual(preview.body.problems.map((problem) => problem.url), [url]);
+  assert.ok(!JSON.stringify(preview.body).includes('"notes"'));
+  const published = await request(server).put(publication).set(author)
+    .send({ revision: preview.body.revision, description: 'Practice in public', topic: 'Binary Search' }).expect(200);
+  const id = published.body.id;
+  const detailUrl = `/public/practice-lists/${id}`;
+  const actionUrl = `/practice-lists/${id}`;
+  await request(server).post(`${actionUrl}/copy`).set(headers).expect(401);
+  await request(server).get(detailUrl).expect(200).expect('Cache-Control', 'no-store');
+
+  await request(server).post('/problems').set(author)
+    .send({ title: 'Later private problem', url: laterUrl, topicIds: [topicId] }).expect(201);
+  await request(server).put(publication).set(author)
+    .send({ revision: preview.body.revision, description: 'Old preview', topic: 'Binary Search' }).expect(409);
+
+  const publishedDetail = await request(server).get(detailUrl).expect(200);
+  assert.deepEqual(publishedDetail.body.problems.map((problem) => problem.url), [url]);
+  assert.equal(publishedDetail.body.author.handle, 'demo-topics');
+  const sharedFeed = await request(server).get('/public/practice-lists')
+    .query({ author: 'demo-topics', topic: 'binary search' }).expect(200);
+  assert.ok(sharedFeed.body.items.some((item) => item.id === id));
+  assert.equal('problems' in sharedFeed.body.items[0], false);
+
+  const copy = await request(server).post(`${actionUrl}/copy`).set(viewer)
+    .send({ revision: publishedDetail.body.revision }).expect(201);
+  assert.equal(copy.body.added + copy.body.linked, 1);
+  assert.equal(copy.body.topicName, title);
+  const membership = await request(server).get(`${actionUrl}/library`).set(viewer).expect(200);
+  assert.deepEqual(membership.body.urls, [url]);
+
+  const refreshed = await request(server).get(publication).set(author).expect(200);
+  const updated = await request(server).put(publication).set(author)
+    .send({ revision: refreshed.body.revision, description: 'Updated version', topic: 'Binary Search' }).expect(200);
+  assert.equal(updated.body.id, id);
+  await request(server).post(`${actionUrl}/copy`).set(viewer)
+    .send({ revision: publishedDetail.body.revision }).expect(409);
+  const newer = await request(server).get(detailUrl).expect(200);
+  assert.equal(newer.body.publishedAt, publishedDetail.body.publishedAt);
+  assert.deepEqual(new Set(newer.body.problems.map((problem) => problem.url)), new Set([url, laterUrl]));
+
+  await request(server).delete(publication).set(author).expect(204);
+  await request(server).get(detailUrl).expect(404);
+  const withdrawn = await request(server).get('/public/practice-lists')
+    .query({ topic: 'binary search' }).expect(200);
+  assert.ok(!withdrawn.body.items.some((item) => item.id === id));
+  await request(server).post(`${actionUrl}/copy`).set(viewer)
+    .send({ revision: newer.body.revision }).expect(404);
+  const reissued = await request(server).put(publication).set(author)
+    .send({ revision: refreshed.body.revision, description: 'Republished', topic: 'Binary Search' }).expect(200);
+  assert.equal(reissued.body.id, id);
+  await request(server).delete(`/topics/${topicId}`).set(author).expect(204);
+  await request(server).get(detailUrl).expect(404);
+
+  const pagingTopic = `cursor-${randomUUID()}`;
+  try {
+    await pool.query(`
+      WITH new_topics AS (
+        INSERT INTO topics (user_id, name, normalized_name)
+        SELECT u.id, $1 || n, $1 || n FROM users u CROSS JOIN generate_series(1,23) n
+        WHERE u.handle = 'demo-topics'
+        RETURNING id, user_id, name
+      )
+      INSERT INTO practice_publications
+        (topic_id, author_id, title, topic_key, description, problems, problem_count, platforms, published_at)
+      SELECT id, user_id, name, $1, '', '[]'::jsonb, 0, '[]'::jsonb, now() FROM new_topics
+    `, [pagingTopic]);
+    const first = await request(server).get('/public/practice-lists').query({ topic: pagingTopic }).expect(200);
+    const second = await request(server).get('/public/practice-lists')
+      .query({ topic: pagingTopic, after: first.body.next }).expect(200);
+    assert.equal(first.body.items.length, 20);
+    assert.equal(second.body.items.length, 3);
+    assert.equal(second.body.next, null);
+    assert.equal(new Set([...first.body.items, ...second.body.items].map((item) => item.id)).size, 23);
+  } finally {
+    await pool.query("DELETE FROM topics WHERE normalized_name LIKE $1", [pagingTopic + '%']);
+  }
 
   console.log('test-discover-public-integration OK');
 } finally {

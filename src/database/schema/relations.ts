@@ -12,6 +12,7 @@ import { passwordResetTokens } from './auth/password-reset-tokens.table.js';
 import { authProviderIdentities } from './auth/auth-provider-identities.table.js';
 import { riscEventReceipts } from './auth/risc-event-receipts.table.js';
 import { topics } from './topics/topics.table.js';
+import { practicePublications } from './topics/practice-publications.table.js';
 import { problems } from './problems/problems.table.js';
 import { problemTopics } from './problems/problem-topics.table.js';
 import { media } from './media/media.table.js';
@@ -73,6 +74,7 @@ const tables = {
   authProviderIdentities,
   riscEventReceipts,
   topics,
+  practicePublications,
   problems,
   problemTopics,
   media,
