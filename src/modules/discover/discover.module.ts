@@ -21,8 +21,6 @@ import { CompareService } from './compare/compare.service.js';
 import { PeopleCopyService } from './people/people-copy.service.js';
 import { DiscoverCopyLimiter } from './rate-limits/discover-copy-limiter.js';
 import { DiscoverCopyRateLimitGuard } from './rate-limits/discover-copy-rate-limit.guard.js';
-import { ProblemsRepository } from '../problems/problems.repository.js';
-import { TopicsRepository } from '../topics/topics.repository.js';
 import { PeopleController } from './people/people.controller.js';
 import { PeopleRepository } from './people/people.repository.js';
 import { PeopleService } from './people/people.service.js';
@@ -31,6 +29,12 @@ import { DiscoverSafetyModule } from '../discover-safety/discover-safety.module.
 import { PublicPeopleController } from './people/public-people.controller.js';
 import { DiscoverPublicReadLimiter } from './rate-limits/discover-public-read-limiter.js';
 import { DiscoverPublicRateLimitGuard } from './rate-limits/discover-public-rate-limit.guard.js';
+
+import {
+  PublicStarterCatalogController,
+  StarterListActionsController,
+} from './starter-catalog.controller.js';
+import { StarterCatalogService } from './services/starter-catalog.service.js';
 
 @Module({
   imports: [
@@ -41,17 +45,22 @@ import { DiscoverPublicRateLimitGuard } from './rate-limits/discover-public-rate
     FollowsModule,
     DiscoverSafetyModule,
   ],
-  controllers: [PublicPeopleController, PeopleController, DiscoverController],
+  controllers: [
+    PublicPeopleController,
+    PeopleController,
+    DiscoverController,
+    PublicStarterCatalogController,
+    StarterListActionsController,
+  ],
   providers: [
     PeopleService,
+    StarterCatalogService,
     PeopleRepository,
     DiscoverService,
     TopicDiscoverService,
     TopicMaterialRepository,
     CompareService,
     PeopleCopyService,
-    ProblemsRepository,
-    TopicsRepository,
     DiscoverCopyLimiter,
     DiscoverCopyRateLimitGuard,
     DiscoverRepository,

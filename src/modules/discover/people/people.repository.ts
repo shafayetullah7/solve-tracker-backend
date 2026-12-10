@@ -161,9 +161,7 @@ export class PeopleRepository {
   private listProblemsWhere(filters: ListPublicProblemsFilters): SQL {
     const parts: SQL[] = [
       eq(problems.userId, filters.subjectUserId),
-      eq(problemTopics.topicId, filters.topicId),
-      eq(topics.isPublic, true),
-      eq(topics.userId, filters.subjectUserId),
+      publicTopicCondition(filters.subjectUserId, filters.topicId)!,
     ];
     if (filters.status) parts.push(eq(problems.status, filters.status));
     if (filters.platformSlug) {

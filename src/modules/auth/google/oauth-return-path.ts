@@ -8,6 +8,8 @@ const AUTH_ONLY_PATHS = new Set([
 function isAllowedAppPath(path: string): boolean {
   if (path === '/' || path === '/account' || path.startsWith('/account/'))
     return true;
+  if (/^\/discover(?:\/lists\/[a-z0-9]+(?:-[a-z0-9]+)*)?\/?$/.test(path))
+    return true;
   if (path === '/app' || path.startsWith('/app/')) return true;
   return false;
 }
@@ -24,7 +26,8 @@ export function oauthReturnPath(
   if (!path.startsWith('/') || path.startsWith('//')) return undefined;
   if (path.includes(':')) return undefined;
   const lower = trimmed.toLowerCase();
-  if (lower.includes('http') || lower.startsWith('javascript')) return undefined;
+  if (lower.includes('http') || lower.startsWith('javascript'))
+    return undefined;
   if (AUTH_ONLY_PATHS.has(path)) return undefined;
   if (!isAllowedAppPath(path)) return undefined;
   return path + query;
