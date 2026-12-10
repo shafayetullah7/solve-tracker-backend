@@ -4,6 +4,9 @@
  * Topic `name` values normalize via normalizeTopicName (see DISCOVER_E0_DECISIONS.md).
  */
 
+export const STARTER_EMAIL = 'starter@practice.invalid';
+export const STARTER_HANDLE = 'starter';
+
 export type StarterListProblem = {
   title: string;
   url: string;
@@ -13,6 +16,7 @@ export type StarterListProblem = {
 };
 
 export type StarterListTopic = {
+  slug: string;
   name: string;
   description: string;
   problems: StarterListProblem[];
@@ -30,6 +34,7 @@ function lc(slug: string, title: string, difficulty: string): StarterListProblem
 /** Fifteen problems per topic, roughly easy → hard. */
 export const STARTER_LISTS: StarterListTopic[] = [
   {
+    slug: 'arrays-and-hashing',
     name: 'Arrays & Hashing',
     description: 'Core patterns for arrays, hash maps, and sets.',
     problems: [
@@ -51,6 +56,7 @@ export const STARTER_LISTS: StarterListTopic[] = [
     ],
   },
   {
+    slug: 'two-pointers',
     name: 'Two Pointers',
     description: 'Sliding window and opposite-end pointers.',
     problems: [
@@ -72,6 +78,7 @@ export const STARTER_LISTS: StarterListTopic[] = [
     ],
   },
   {
+    slug: 'binary-search',
     name: 'Binary Search',
     description: 'Binary search on arrays and answer spaces.',
     problems: [
@@ -105,6 +112,7 @@ export const STARTER_LISTS: StarterListTopic[] = [
     ],
   },
   {
+    slug: 'trees',
     name: 'Trees',
     description: 'Traversals, BST properties, and tree construction.',
     problems: [
@@ -138,6 +146,7 @@ export const STARTER_LISTS: StarterListTopic[] = [
     ],
   },
   {
+    slug: 'graphs',
     name: 'Graphs',
     description: 'BFS, DFS, and classic graph templates.',
     problems: [
@@ -163,6 +172,7 @@ export const STARTER_LISTS: StarterListTopic[] = [
     ],
   },
   {
+    slug: 'dynamic-programming',
     name: 'Dynamic Programming',
     description: '1D and 2D DP staples for interviews.',
     problems: [
@@ -184,6 +194,7 @@ export const STARTER_LISTS: StarterListTopic[] = [
     ],
   },
   {
+    slug: 'greedy',
     name: 'Greedy',
     description: 'Interval scheduling and local-choice strategies.',
     problems: [
@@ -217,6 +228,7 @@ export const STARTER_LISTS: StarterListTopic[] = [
     ],
   },
   {
+    slug: 'monotonic-stack',
     name: 'Monotonic Stack',
     description: 'Next greater element and histogram patterns.',
     problems: [

@@ -51,6 +51,12 @@
 
 Env references: [`solve-tracker-backend/.env.example`](../.env.example).
 
+## Public starter catalog
+
+The public catalog reads the curated lists owned by the seeded `@starter` account. Before exposing the catalog in a release environment, check that `GET /public/discover/lists` returns the seeded lists. If the account or lists have never been seeded, use the existing `pnpm db:seed` procedure for that environment. A missing seed produces an empty catalog. Existing user share links do not publish lists in the catalog.
+
+The public endpoint returns the same list data regardless of session. The library and copy endpoints require a signed-in account. The disposable PostgreSQL gate `scripts/test-discover-public-integration.mjs` covers catalog visibility, response fields, and simultaneous copies.
+
 ## Post-launch reviews (E7.5)
 
 | When | Action |

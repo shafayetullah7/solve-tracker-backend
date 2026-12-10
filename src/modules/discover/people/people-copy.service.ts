@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { DatabaseService } from '../../../database/database.service.js';
-import { problemTopics, problems, topics } from '../../../database/schema/index.js';
-import { ProblemsRepository } from '../../problems/problems.repository.js';
-import { TopicsRepository } from '../../topics/topics.repository.js';
+import {
+  problemTopics,
+  problems,
+  topics,
+} from '../../../database/schema/index.js';
 import { DiscoverCountersService } from '../services/discover-counters.service.js';
 import { profileNotFound } from '../discover.errors.js';
 import { DiscoverSubjectRepository } from '../discover-subject.repository.js';
@@ -15,8 +17,6 @@ export class PeopleCopyService {
     private readonly database: DatabaseService,
     private readonly subjects: DiscoverSubjectRepository,
     private readonly people: PeopleRepository,
-    private readonly problems: ProblemsRepository,
-    private readonly topics: TopicsRepository,
     private readonly counters: DiscoverCountersService,
     private readonly safety: DiscoverSafetyService,
   ) {}
@@ -29,12 +29,20 @@ export class PeopleCopyService {
     handle: string,
     sourceTopicId: string,
     viewerId: string,
-  ): Promise<{ topicId: string; topicName: string; added: number; linked: number }> {
+  ): Promise<{
+    topicId: string;
+    topicName: string;
+    added: number;
+    linked: number;
+  }> {
     const subject = await this.subjects.findByHandle(handle);
     if (!subject || subject.visibility !== 'topics') throw profileNotFound();
     await this.safety.assertNotBlocked(viewerId, subject.userId);
 
-    const source = await this.people.findPublicTopic(subject.userId, sourceTopicId);
+    const source = await this.people.findPublicTopic(
+      subject.userId,
+      sourceTopicId,
+    );
     if (!source) throw profileNotFound();
 
     const { items } = await this.people.listPublicTopicProblems({
@@ -44,81 +52,87 @@ export class PeopleCopyService {
       pageSize: 500,
     });
 
-    let viewerTopic = await this.db
-      .select()
-      .from(topics)
-      .where(
-        and(
-          eq(topics.userId, viewerId),
-          eq(topics.normalizedName, source.normalizedName),
-        ),
-      )
-      .limit(1);
+    const { topicId, added, linked } = await this.db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(topics)
+        .values({
+          userId: viewerId,
+          name: source.name,
+          normalizedName: source.normalizedName,
+        })
+        .onConflictDoNothing({ target: [topics.userId, topics.normalizedName] })
+        .returning({ id: topics.id });
+      const target =
+        created ??
+        (
+          await tx
+            .select({ id: topics.id })
+            .from(topics)
+            .where(
+              and(
+                eq(topics.userId, viewerId),
+                eq(topics.normalizedName, source.normalizedName),
+              ),
+            )
+            .for('key share')
+            .limit(1)
+        )[0];
+      if (!target) throw profileNotFound();
+      if (!items.length) return { topicId: target.id, added: 0, linked: 0 };
 
-    let targetTopicId: string;
-    if (viewerTopic[0]) {
-      targetTopicId = viewerTopic[0].id;
-    } else {
-      const created = await this.topics.insert(
-        viewerId,
-        source.name,
-        source.normalizedName,
+      // Use a consistent URL order when copies of overlapping lists race.
+      const ordered = [...items].sort((left, right) =>
+        left.normalizedUrl.localeCompare(right.normalizedUrl),
       );
-      targetTopicId = created.id;
-    }
-
-    let added = 0;
-    let linked = 0;
-
-    for (const item of items) {
-      const existingId = await this.problems.findIdByNormalizedUrl(
-        viewerId,
-        item.normalizedUrl,
-      );
-      if (existingId) {
-        const alreadyLinked = await this.db
-          .select({ topicId: problemTopics.topicId })
-          .from(problemTopics)
-          .where(
-            and(
-              eq(problemTopics.problemId, existingId),
-              eq(problemTopics.topicId, targetTopicId),
+      const inserted = await tx
+        .insert(problems)
+        .values(
+          ordered.map(({ status: _status, ...item }) => ({
+            ...item,
+            userId: viewerId,
+          })),
+        )
+        .onConflictDoNothing({
+          target: [problems.userId, problems.normalizedUrl],
+        })
+        .returning({ id: problems.id });
+      const library = await tx
+        .select({ id: problems.id })
+        .from(problems)
+        .where(
+          and(
+            eq(problems.userId, viewerId),
+            inArray(
+              problems.normalizedUrl,
+              ordered.map((row) => row.normalizedUrl),
             ),
-          )
-          .limit(1);
-        if (alreadyLinked.length === 0) {
-          await this.db.insert(problemTopics).values({
-            problemId: existingId,
-            topicId: targetTopicId,
-          });
-        }
-        linked += 1;
-        continue;
-      }
+          ),
+        )
+        .orderBy(problems.normalizedUrl)
+        .for('key share');
+      if (library.length !== ordered.length) throw profileNotFound();
 
-      await this.problems.createWithTopics(
-        viewerId,
-        {
-          title: item.title,
-          url: item.url,
-          normalizedUrl: item.normalizedUrl,
-          platformSlug: item.platformSlug,
-          platformProblemId: item.platformProblemId,
-          difficulty: item.difficulty,
-          rating: item.rating,
-          notes: null,
-          status: 'unsolved',
-          solvedAt: null,
-        },
-        [targetTopicId],
-      );
-      added += 1;
-    }
+      await tx
+        .insert(problemTopics)
+        .values(
+          library.map(({ id }) => ({ problemId: id, topicId: target.id })),
+        )
+        .onConflictDoNothing();
+      return {
+        topicId: target.id,
+        added: inserted.length,
+        linked: library.length - inserted.length,
+      };
+    });
 
-    await this.counters.recordTopicCopy(viewerId, subject.userId, sourceTopicId);
+    await this.counters.recordTopicCopy(
+      viewerId,
+      subject.userId,
+      sourceTopicId,
+    );
 
     return {
-      topicId: targetTopicId,
+      topicId,
       topicName: source.name,
       added,
       linked,

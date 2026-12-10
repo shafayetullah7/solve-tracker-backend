@@ -1,13 +1,15 @@
 import { and, eq } from 'drizzle-orm';
 import type { DatabaseService } from '../database.service.js';
 import * as schema from '../schema/index.js';
-import { STARTER_LISTS } from './starter-lists.data.js';
+import {
+  STARTER_EMAIL,
+  STARTER_HANDLE,
+  STARTER_LISTS,
+} from './starter-lists.data.js';
 import { prepareProblemUrl } from '../../modules/problems/problem-url.js';
 import { storedPlatformSlugFromUrl } from '../../modules/problems/utils/problem-platform-slug.js';
 import { prepareTopicName } from '../../modules/topics/topic-name.js';
 
-const STARTER_EMAIL = 'starter@practice.invalid';
-const STARTER_HANDLE = 'starter';
 const STARTER_NAME = 'Practice starter lists';
 
 export async function seedStarterLists(

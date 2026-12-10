@@ -78,6 +78,19 @@ const { server, app, pool } = await bootstrap();
 const db = drizzle({ client: pool });
 
 try {
+  const catalogPath = '/public/discover/lists';
+  const detailPath = `${catalogPath}/binary-search`;
+  const actionsPath = '/discover/starter-lists/binary-search';
+  const catalog = await request(server).get(catalogPath).expect(200);
+  assert.equal(catalog.body.items.length, 8);
+  await request(server).get(`${catalogPath}/not-a-curated-list`).expect(404);
+  const detail = await request(server).get(detailPath).expect(200);
+  assert.equal(detail.body.total, detail.body.problems.length);
+  assert.ok(detail.body.total > 0);
+  assert.deepEqual(Object.keys(detail.body.problems[0]).sort(), ['difficulty', 'platformSlug', 'title', 'url']);
+  await request(server).get(`${actionsPath}/library`).expect(401);
+  await request(server).post(`${actionsPath}/copy`).set(headers).expect(401);
+
   await request(server).get('/public/people/demo-summary').expect(404);
 
   await db
@@ -129,6 +142,23 @@ try {
     'demo-viewer@discover.test',
     'demo-password-1',
   );
+
+  const anonymousDetailWithCookie = await request(server).get(detailPath).set('Cookie', cookie).expect(200);
+  assert.deepEqual(anonymousDetailWithCookie.body, detail.body);
+  const beforeCopy = await request(server).get(`${actionsPath}/library`).set('Cookie', cookie).expect(200);
+  const copies = await Promise.all(Array.from({ length: 2 }, () => request(server)
+    .post(`${actionsPath}/copy`).set(headers).set('Cookie', cookie).expect(201)));
+  assert.equal(copies[0].body.topicId, copies[1].body.topicId);
+  assert.equal(copies.reduce((sum, copy) => sum + copy.body.added, 0), detail.body.total - beforeCopy.body.urls.length);
+  const library = await request(server).get(`${actionsPath}/library`).set('Cookie', cookie)
+    .expect(200).expect('Cache-Control', 'private, no-store');
+  assert.deepEqual(new Set(library.body.urls), new Set(detail.body.problems.map((problem) => problem.url)));
+
+  await pool.query("UPDATE topics SET is_public = false WHERE normalized_name = 'binary search' AND user_id = (SELECT id FROM users WHERE handle = 'starter')");
+  await request(server).get(detailPath).expect(404);
+  await request(server).post(`${actionsPath}/copy`).set(headers).set('Cookie', cookie).expect(404);
+  await pool.query("UPDATE topics SET is_public = true WHERE normalized_name = 'binary search' AND user_id = (SELECT id FROM users WHERE handle = 'starter')");
+
 
   const { getDiscoverVersion } = await import('../dist/modules/discover/discover-cache.js');
   const beforeBlockVersion = getDiscoverVersion();
