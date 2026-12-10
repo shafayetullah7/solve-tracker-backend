@@ -2,12 +2,11 @@
 set -Eeuo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-[[ $EUID == 0 && $# == 0 ]] || exit 2
-cd /opt/applications/solve-tracker
-exec 9>/run/lock/solve-tracker-deploy.lock
-flock -w 600 9
-mkdir -p releases
+[[ $# == 0 ]] || exit 2
+source /opt/scripts/solve-tracker-rootless
+prepare_deployment
 [[ ! -e images.env && ! -e releases/pending ]] || { echo "Existing release or unresolved transaction; inspect before proceeding" >&2; exit 1; }
+verify_rootless_docker
 declare -A refs
 while IFS='=' read -r key value; do
   case "$key" in BACKEND_IMAGE|MIGRATION_IMAGE|FRONTEND_IMAGE) ;; *) exit 2 ;; esac
@@ -20,14 +19,18 @@ for pair in BACKEND_IMAGE:backend MIGRATION_IMAGE:backend-migration FRONTEND_IMA
   value=${refs[$key]:-}
   [[ "$value" == "$prefix$repo@"* && "${value#*@}" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 2
 done
-compose() { env -u BACKEND_IMAGE -u MIGRATION_IMAGE -u FRONTEND_IMAGE docker compose --env-file bootstrap.env -f compose.production.yaml "$@"; }
+compose() (
+  unset BACKEND_IMAGE MIGRATION_IMAGE FRONTEND_IMAGE
+  docker_rootless compose --env-file bootstrap.env -f compose.production.yaml "$@"
+)
 compose config --quiet
 existing_containers=$(compose ps -aq backend frontend)
 [[ -z "$existing_containers" ]] || { echo "Application containers already exist" >&2; exit 1; }
 compose --profile migration pull
-api_revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[BACKEND_IMAGE]}")
-migration_revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[MIGRATION_IMAGE]}")
+api_revision=$(docker_rootless image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[BACKEND_IMAGE]}")
+migration_revision=$(docker_rootless image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${refs[MIGRATION_IMAGE]}")
 [[ "$api_revision" =~ ^[a-f0-9]{40}$ && "$api_revision" == "$migration_revision" ]] || exit 1
+mkdir -p releases
 run=$(mktemp -d releases/bootstrap-XXXXXX)
 cp bootstrap.env "$run/candidate.env"
 printf 'bootstrap\n' > "$run/component"

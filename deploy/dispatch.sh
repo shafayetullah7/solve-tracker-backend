@@ -2,10 +2,6 @@
 set -Eeuo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-[[ $EUID == 0 ]] || exit 2
-cd /opt/applications/solve-tracker
-exec 9>/run/lock/solve-tracker-deploy.lock
-flock -w 600 9
 [[ $# -ge 2 ]] || exit 2
 component=$1
 shift
@@ -15,5 +11,5 @@ case "$component" in
   backend) [[ $# == 2 ]] && valid_digest "$1" && valid_digest "$2" || exit 2 ;;
   *) exit 2 ;;
 esac
-# Invoke the installed root-owned release transaction.
+# The installed release script verifies the user and takes the deployment lock.
 exec /opt/scripts/solve-tracker-release "$component" "$@"
