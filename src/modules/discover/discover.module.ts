@@ -11,6 +11,7 @@ import { DiscoverBucketLimiter } from './rate-limits/discover-bucket-limiter.js'
 import {
   DiscoverReadRateLimitGuard,
   DiscoverSearchRateLimitGuard,
+  StudyGuidePublicationRateLimitGuard,
 } from './rate-limits/discover-bucket-rate-limit.guard.js';
 import { DiscoverController } from './discover.controller.js';
 import { DiscoverRepository } from './discover.repository.js';
@@ -96,6 +97,7 @@ import { StudyGuidePublicationsService } from './public-study-guides/study-guide
     DiscoverRateLimitGuard,
     DiscoverBucketLimiter,
     DiscoverSearchRateLimitGuard,
+  StudyGuidePublicationRateLimitGuard,
     DiscoverReadRateLimitGuard,
     DiscoverPublicReadLimiter,
     DiscoverPublicRateLimitGuard,

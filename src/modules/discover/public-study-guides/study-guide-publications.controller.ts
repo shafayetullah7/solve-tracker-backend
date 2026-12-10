@@ -9,7 +9,7 @@ import { AuthSecurityGuard } from '../../auth/http/auth-security.guard.js';
 import { AVATAR_ALLOWED_MIME_TYPES, AVATAR_MAX_BYTES } from '../../media/avatar-upload-limits.js';
 import { MediaService } from '../../media/services/media.service.js';
 import { mimeMatchesBuffer } from '../../media/utils/image-sniff.js';
-import { DiscoverReadRateLimitGuard } from '../rate-limits/discover-bucket-rate-limit.guard.js';
+import { StudyGuidePublicationRateLimitGuard } from '../rate-limits/discover-bucket-rate-limit.guard.js';
 import { DiscoverPublicRateLimitGuard } from '../rate-limits/discover-public-rate-limit.guard.js';
 import {
   publicStudyGuideSchema, studyGuideLessonSchema, studyGuidePreviewInputSchema, studyGuidePreviewSchema,
@@ -81,7 +81,7 @@ export class PublicStudyGuidesController {
 
 @ApiTags('Public study guides')
 @Controller('learning/guides/:id/publication')
-@UseGuards(AuthSecurityGuard, AccessGuard, DiscoverReadRateLimitGuard)
+@UseGuards(AuthSecurityGuard, AccessGuard, StudyGuidePublicationRateLimitGuard)
 export class StudyGuidePublicationController {
   constructor(private readonly publications: StudyGuidePublicationsService) {}
 
