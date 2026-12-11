@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service.js';
-import { learningMediaLinks, media } from '../../database/schema/index.js';
+import { learningMediaLinks, media, studyGuidePublicationImages } from '../../database/schema/index.js';
 import type { MediaRecord, NewMediaRecord } from '../../database/schema/media/media.table.js';
 
 @Injectable()
@@ -44,6 +44,10 @@ export class MediaRepository {
       sql`not exists (
         select 1 from ${learningMediaLinks}
         where ${learningMediaLinks.mediaId} = ${media.id}
+      )`,
+      sql`not exists (
+        select 1 from ${studyGuidePublicationImages}
+        where ${studyGuidePublicationImages.mediaId} = ${media.id}
       )`,
     )).orderBy(media.createdAt, media.id).limit(limit);
   }

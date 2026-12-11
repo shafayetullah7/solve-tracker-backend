@@ -6,7 +6,13 @@ import {
 
 const WINDOW_MS = 60_000;
 
-type Bucket = 'search' | 'discover';
+const limits = {
+  search: RATE_LIMIT_SEARCH_PER_MIN,
+  discover: RATE_LIMIT_FOR_YOU_PER_MIN,
+  publication: 30,
+} as const;
+
+export type DiscoverBucket = keyof typeof limits;
 
 @Injectable()
 export class DiscoverBucketLimiter {
@@ -14,13 +20,7 @@ export class DiscoverBucketLimiter {
   private nextSweepAt = 0;
   private nextCapacitySweepAt = 0;
 
-  private limitFor(bucket: Bucket): number {
-    return bucket === 'search'
-      ? RATE_LIMIT_SEARCH_PER_MIN
-      : RATE_LIMIT_FOR_YOU_PER_MIN;
-  }
-
-  check(userId: string, bucket: Bucket, increment = true): number {
+  check(userId: string, bucket: DiscoverBucket, increment = true): number {
     const key = `${bucket}:${userId}`;
     const now = Date.now();
     const fullNewKey = this.entries.size >= 10_000 && !this.entries.has(key);
@@ -42,7 +42,7 @@ export class DiscoverBucketLimiter {
       this.entries.set(key, entry);
     }
     if (increment) entry.count++;
-    const limit = this.limitFor(bucket);
+    const limit = limits[bucket];
     if (entry.count >= (increment ? limit + 1 : limit)) {
       return Math.max(1, Math.ceil((entry.end - now) / 1000));
     }

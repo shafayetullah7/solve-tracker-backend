@@ -3,12 +3,12 @@ import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import type { Response } from 'express';
 import { authError } from '../../auth/auth.errors.js';
 import type { AuthenticatedRequest } from '../../auth/http/access.guard.js';
-import { DiscoverBucketLimiter } from './discover-bucket-limiter.js';
+import { DiscoverBucketLimiter, type DiscoverBucket } from './discover-bucket-limiter.js';
 
 function assertRateLimit(
   limiter: DiscoverBucketLimiter,
   userId: string,
-  bucket: 'search' | 'discover',
+  bucket: DiscoverBucket,
   res: Response,
 ): boolean {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -39,5 +39,15 @@ export class DiscoverReadRateLimitGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const res = context.switchToHttp().getResponse<Response>();
     return assertRateLimit(this.limiter, req.auth.user.id, 'discover', res);
+  }
+}
+@Injectable()
+export class StudyGuidePublicationRateLimitGuard implements CanActivate {
+  constructor(private readonly limiter: DiscoverBucketLimiter) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const res = context.switchToHttp().getResponse<Response>();
+    return assertRateLimit(this.limiter, req.auth.user.id, 'publication', res);
   }
 }
