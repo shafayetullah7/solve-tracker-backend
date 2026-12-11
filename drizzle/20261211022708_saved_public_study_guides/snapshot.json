@@ -1,0 +1,335 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "26d43296-67d1-4096-9184-de4460083c1a",
+  "prevIds": [
+    "ca19d590-41f1-437a-a59e-2fe15fe9163b"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "study_guide_saves"
+      ],
+      "writes": [
+        "s|tbl|public.study_guide_saves",
+        "n|tbl|public.study_guide_saves",
+        "e|tbl|public.study_guide_saves",
+        "n|rel|public.study_guide_saves",
+        "n|type|public.study_guide_saves",
+        "n|rel|public.study_guide_saves_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "study_guide_saves",
+        "study_guide_saves_library_idx"
+      ],
+      "writes": [
+        "s|idx|public.study_guide_saves_library_idx",
+        "n|idx|public.study_guide_saves_library_idx",
+        "e|idx|public.study_guide_saves_library_idx",
+        "n|rel|public.study_guide_saves_library_idx"
+      ],
+      "reads": [
+        "n|tbl|public.study_guide_saves",
+        "n|sch|public",
+        "n|col|public.study_guide_saves.user_id",
+        "n|col|public.study_guide_saves.saved_at",
+        "n|col|public.study_guide_saves.publication_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "study_guide_saves",
+        "study_guide_saves_publication_idx"
+      ],
+      "writes": [
+        "s|idx|public.study_guide_saves_publication_idx",
+        "n|idx|public.study_guide_saves_publication_idx",
+        "e|idx|public.study_guide_saves_publication_idx",
+        "n|rel|public.study_guide_saves_publication_idx"
+      ],
+      "reads": [
+        "n|tbl|public.study_guide_saves",
+        "n|sch|public",
+        "n|col|public.study_guide_saves.publication_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "study_guide_saves"
+      ],
+      "writes": [
+        "s|fk|public.study_guide_saves.study_guide_saves_user_id_users_id_fkey",
+        "n|fk|public.study_guide_saves.study_guide_saves_user_id_users_id_fkey",
+        "e|fk|public.study_guide_saves.study_guide_saves_user_id_users_id_fkey",
+        "n|con|public.study_guide_saves.study_guide_saves_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.study_guide_saves",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.study_guide_saves.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "study_guide_saves"
+      ],
+      "writes": [
+        "s|fk|public.study_guide_saves.study_guide_saves_SntLfvOIzZzt_fkey",
+        "n|fk|public.study_guide_saves.study_guide_saves_SntLfvOIzZzt_fkey",
+        "e|fk|public.study_guide_saves.study_guide_saves_SntLfvOIzZzt_fkey",
+        "n|con|public.study_guide_saves.study_guide_saves_SntLfvOIzZzt_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.study_guide_saves",
+        "n|sch|public",
+        "n|tbl|public.study_guide_publications",
+        "n|sch|public",
+        "n|col|public.study_guide_saves.publication_id",
+        "n|col|public.study_guide_publications.id",
+        "e|uniqueness|public.study_guide_publications.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "study_guide_saves",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "publication_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "resume_lesson_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "completed_lesson_ids",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "saved_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "study_guide_saves_library_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "saved_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "publication_id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "study_guide_saves_publication_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "publication_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "study_guide_saves_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "study_guide_saves_SntLfvOIzZzt_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "publication_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "study_guide_publications",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "study_guide_saves_pkey",
+        "columns": [
+          "user_id",
+          "publication_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_saves",
+        "name": "study_guide_saves_completion_limit",
+        "value": "cardinality(\"completed_lesson_ids\") <= 2000",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

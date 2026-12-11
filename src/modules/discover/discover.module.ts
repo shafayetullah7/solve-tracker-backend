@@ -12,6 +12,7 @@ import {
   DiscoverReadRateLimitGuard,
   DiscoverSearchRateLimitGuard,
   StudyGuidePublicationRateLimitGuard,
+  StudyGuideProgressRateLimitGuard,
 } from './rate-limits/discover-bucket-rate-limit.guard.js';
 import { DiscoverController } from './discover.controller.js';
 import { DiscoverRepository } from './discover.repository.js';
@@ -53,6 +54,9 @@ import { LearningOutlinesService } from './learning-outlines/learning-outlines.s
 import { PublicStudyGuidesController, StudyGuidePublicationController } from './public-study-guides/study-guide-publications.controller.js';
 import { StudyGuidePublicationsService } from './public-study-guides/study-guide-publications.service.js';
 
+import { StudyGuideSavesController } from './public-study-guides/study-guide-saves.controller.js';
+import { StudyGuideSavesService } from './public-study-guides/study-guide-saves.service.js';
+
 @Module({
   imports: [
     DatabaseModule,
@@ -75,6 +79,7 @@ import { StudyGuidePublicationsService } from './public-study-guides/study-guide
     LearningOutlinePublicationController,
     PublicStudyGuidesController,
     StudyGuidePublicationController,
+    StudyGuideSavesController,
   ],
   providers: [
     PeopleService,
@@ -82,6 +87,7 @@ import { StudyGuidePublicationsService } from './public-study-guides/study-guide
     PracticeListsService,
     LearningOutlinesService,
     StudyGuidePublicationsService,
+    StudyGuideSavesService,
     PeopleRepository,
     DiscoverService,
     TopicDiscoverService,
@@ -98,6 +104,7 @@ import { StudyGuidePublicationsService } from './public-study-guides/study-guide
     DiscoverBucketLimiter,
     DiscoverSearchRateLimitGuard,
   StudyGuidePublicationRateLimitGuard,
+  StudyGuideProgressRateLimitGuard,
     DiscoverReadRateLimitGuard,
     DiscoverPublicReadLimiter,
     DiscoverPublicRateLimitGuard,

@@ -24,6 +24,7 @@ import { discoverReports } from './discover-safety/discover-reports.table.js';
 import { userBlocks } from './discover-safety/user-blocks.table.js';
 
 import { learningGuides } from './learning/learning-guides.table.js';
+import { studyGuideSaves } from './learning/study-guide-saves.table.js';
 import { studyGuidePublications, studyGuidePublicationLessons, studyGuidePublicationImages } from './learning/study-guide-publications.table.js';
 import { learningOutlinePublications } from './learning/learning-outline-publications.table.js';
 import { learningNodes } from './learning/learning-nodes.table.js';
@@ -53,6 +54,7 @@ const tables = {
   learningGuides,
   learningOutlinePublications,
   studyGuidePublications,
+  studyGuideSaves,
   studyGuidePublicationLessons,
   studyGuidePublicationImages,
   learningNodes,

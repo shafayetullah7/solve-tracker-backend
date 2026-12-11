@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, dev, feature/production-deployment]
   pull_request:
-    branches: [main, dev, feat/public-study-guide-publication]
+    branches: [main, dev, feat/public-study-guide-publication, feat/public-learning-reader]
     types: [opened, reopened, synchronize, edited]
   workflow_dispatch:
 permissions:

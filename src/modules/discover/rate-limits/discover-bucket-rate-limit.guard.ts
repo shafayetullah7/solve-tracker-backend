@@ -51,3 +51,14 @@ export class StudyGuidePublicationRateLimitGuard implements CanActivate {
     return assertRateLimit(this.limiter, req.auth.user.id, 'publication', res);
   }
 }
+
+@Injectable()
+export class StudyGuideProgressRateLimitGuard implements CanActivate {
+  constructor(private readonly limiter: DiscoverBucketLimiter) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const res = context.switchToHttp().getResponse<Response>();
+    return assertRateLimit(this.limiter, req.auth.user.id, 'studyProgress', res);
+  }
+}

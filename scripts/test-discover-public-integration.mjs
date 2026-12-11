@@ -461,8 +461,28 @@ try {
   const fullGuidePath = `/public/study-guides/${fullPublication.body.id}`;
   const fullLessonPath = `${fullGuidePath}/lessons/${nestedStep}`;
   const fullImagePath = `${fullGuidePath}/images/${guidePreview.body.lesson.blocks[2].id}`;
+  const savedGuidesPath = '/learning/saved-guides';
+  const enrollment = `${savedGuidesPath}/${fullPublication.body.id}`;
+  await request(server).get(enrollment).expect(401);
+  await request(server).put(enrollment).set(headers).expect(401);
+  const initialProgress = await request(server).get(enrollment).set(viewer).expect(200).expect('Cache-Control', 'private, no-store');
+  assert.deepEqual(initialProgress.body, { saved: false, completedLessonIds: [], resumeLessonId: null });
+  await request(server).patch(enrollment).set(viewer).send({ lessonId: nestedStep }).expect(409);
+  await request(server).put(enrollment).set(viewer).expect(200);
+  await request(server).put(enrollment).set(viewer).expect(200);
+  await request(server).patch(enrollment).set(viewer).send({ lessonId: randomUUID() }).expect(404);
+  await Promise.all([nestedStep, selectedStep].map((lessonId) =>
+    request(server).patch(enrollment).set(viewer).send({ lessonId, complete: true }).expect(200)));
+  const learner = await request(server).get(enrollment).set(viewer).expect(200);
+  assert.deepEqual(new Set(learner.body.completedLessonIds), new Set([nestedStep, selectedStep]));
+  const anotherLearner = await request(server).get(enrollment).set(author).expect(200);
+  assert.deepEqual(anotherLearner.body, initialProgress.body);
+  await request(server).patch(enrollment).set(viewer).send({ lessonId: nestedStep, complete: false }).expect(200);
+  const savedLibrary = await request(server).get(savedGuidesPath).set(viewer).expect(200);
   const fullGuide = await request(server).get(fullGuidePath).expect(200).expect('Cache-Control', 'no-store');
   assert.equal(fullGuide.body.author.handle, 'demo-topics');
+  assert.deepEqual(savedLibrary.body.items[0], { id: fullPublication.body.id, title: publicInput.title,
+    author: fullGuide.body.author.name ?? fullGuide.body.author.handle, resumeLessonId: nestedStep, completed: 1, total: 2 });
   assert.deepEqual(fullGuide.body.curriculum, guidePreview.body.curriculum);
   const guideFeed = '/public/study-guides';
   const feed = await request(server).get(guideFeed).query({ topic: 'RUST', author: 'demo-topics' })
@@ -538,8 +558,19 @@ try {
   await request(server).get(fullImagePath).expect(404);
   const afterWithdrawal = await request(server).get(guideFeed).query({ topic: 'rust', author: 'demo-topics' }).expect(200);
   assert.ok(!afterWithdrawal.body.items.some(({ id }) => id === fullPublication.body.id));
+  await request(server).patch(enrollment).set(viewer).send({ lessonId: nestedStep }).expect(404);
+  const unavailableSaved = await request(server).get(savedGuidesPath).set(viewer).expect(200);
+  assert.deepEqual(unavailableSaved.body.items[0], { id: fullPublication.body.id, title: null,
+    author: null, resumeLessonId: null, completed: 0, total: 0 });
   const republished = await request(server).put(publicationPath).set(author).send(editionInput).expect(200);
   assert.equal(republished.body.id, fullPublication.body.id);
+
+  const restoredProgress = await request(server).get(enrollment).set(viewer).expect(200);
+  assert.deepEqual(restoredProgress.body, { saved: true, resumeLessonId: nestedStep, completedLessonIds: [selectedStep] });
+  await request(server).delete(enrollment).set(author).expect(204);
+  assert.deepEqual((await request(server).get(enrollment).set(viewer).expect(200)).body, restoredProgress.body);
+  await request(server).delete(enrollment).set(viewer).expect(204);
+  assert.deepEqual((await request(server).get(enrollment).set(viewer).expect(200)).body, initialProgress.body);
 
   const guideMetadata = await request(server).get(guidePath).set(author).expect(200);
   await request(server).delete(guidePath).set({
