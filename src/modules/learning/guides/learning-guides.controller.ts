@@ -6,7 +6,7 @@ import { AuthSecurityGuard } from '../../auth/http/auth-security.guard.js';
 import { LearningGuidesService } from './learning-guides.service.js';
 import { learningImportSourceKind } from '../../../database/schema/learning/learning-import-source-kind.enum.js';
 import { LearningPortabilityService } from '../portability/learning-portability.service.js';
-import { guideExportQuerySchema } from '../schemas/learning-portable.schema.js';
+import { guideExportQuerySchema, portableStepSchema, stepContentImportResponseSchema, stepContentImportSchema, type StepContentImportInput } from '../schemas/learning-portable.schema.js';
 import { z } from 'zod';
 import { guideListResponseSchema, guideResponseSchema, learningErrorSchema, listGuidesQuerySchema, type ListGuidesQuery, createGuideSchema, patchGuideSchema, guideLifecycleSchema, guideMutationReceiptSchema, guidePublicationSchema, type CreateGuideInput, type PatchGuideInput, type GuideLifecycleInput, type GuidePublicationInput } from '../schemas/learning-guides.schema.js';
 
@@ -144,6 +144,18 @@ export class LearningGuidesController {
   @ApiResponse({ status: 200, standardSchema: guideMutationReceiptSchema })
   replaceNodeContent(@Req() req: AuthenticatedRequest, @Param('guideId') guideId: string, @Param('nodeId') nodeId: string, @Body({ schema: replaceNodeContentSchema }) body: ReplaceNodeContentInput) {
     return this.guides.replaceNodeContent(req.auth.user.id, guideId, nodeId, body);
+  }
+
+  @Get(':guideId/nodes/:nodeId/export')
+  @ApiResponse({ status: 200, standardSchema: portableStepSchema })
+  exportStep(@Req() req: AuthenticatedRequest, @Param('guideId') guideId: string, @Param('nodeId') nodeId: string) {
+    return this.portability.exportStep(req.auth.user.id, guideId, nodeId);
+  }
+
+  @Put(':guideId/nodes/:nodeId/content/import')
+  @ApiResponse({ status: 200, standardSchema: stepContentImportResponseSchema })
+  importStepContent(@Req() req: AuthenticatedRequest, @Param('guideId') guideId: string, @Param('nodeId') nodeId: string, @Body({ schema: stepContentImportSchema }) body: StepContentImportInput) {
+    return this.portability.importStepContent(req.auth.user.id, guideId, nodeId, body);
   }
 
   @Patch(':guideId/nodes/:nodeId/completion')
