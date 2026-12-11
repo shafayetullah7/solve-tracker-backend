@@ -52,10 +52,20 @@ export const studyGuidePublicationEditorSchema = z.strictObject({
   publication: studyGuidePublicationStatusSchema.nullable(),
 });
 
-export const publicStudyGuideSchema = z.strictObject({
+const publicGuideCardSchema = z.strictObject({
   ...metadata,
   ...publicationStatus,
   publishedAt: z.iso.datetime(),
   author: z.strictObject({ name: z.string().nullable(), handle: z.string() }),
-  curriculum,
 });
+
+export const publicStudyGuideCatalogSchema = z.strictObject({
+  items: z.array(publicGuideCardSchema.extend({
+    topicKey: z.string(),
+    lessonCount: z.number().int().nonnegative(),
+  }).omit({ topic: true, edition: true })),
+  next: z.string().nullable(),
+  topics: z.array(z.string()),
+});
+
+export const publicStudyGuideSchema = publicGuideCardSchema.extend({ curriculum });

@@ -1,0 +1,73 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ca19d590-41f1-437a-a59e-2fe15fe9163b",
+  "prevIds": [
+    "706fcfd0-2b0f-4f63-b3ed-def4d0d93641"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "study_guide_publications",
+        "study_guide_publications_author_idx"
+      ],
+      "writes": [
+        "s|idx|public.study_guide_publications_author_idx",
+        "n|idx|public.study_guide_publications_author_idx",
+        "e|idx|public.study_guide_publications_author_idx",
+        "n|rel|public.study_guide_publications_author_idx"
+      ],
+      "reads": [
+        "n|tbl|public.study_guide_publications",
+        "n|sch|public",
+        "n|col|public.study_guide_publications.author_id",
+        "n|col|public.study_guide_publications.published_at",
+        "n|col|public.study_guide_publications.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "study_guide_publications",
+        "name": "study_guide_publications_author_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "author_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "published_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"published_at\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

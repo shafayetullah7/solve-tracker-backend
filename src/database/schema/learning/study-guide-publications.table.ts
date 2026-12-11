@@ -27,6 +27,8 @@ export const studyGuidePublications = pgTable('study_guide_publications', {
     .where(sql`${t.publishedAt} is not null`),
   index('study_guide_publications_topic_idx').on(t.topic, t.publishedAt.desc(), t.id.desc())
     .where(sql`${t.publishedAt} is not null`),
+  index('study_guide_publications_author_idx').on(t.authorId, t.publishedAt.desc(), t.id.desc())
+    .where(sql`${t.publishedAt} is not null`),
 ]);
 
 export const studyGuidePublicationLessons = pgTable('study_guide_publication_lessons', {

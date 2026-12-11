@@ -1,6 +1,6 @@
 import {
   BadGatewayException, Body, Controller, Delete, Get, Header, HttpCode,
-  Param, Post, Put, Req, StreamableFile, UseGuards,
+  Param, Post, Put, Query, Req, StreamableFile, UseGuards,
 } from '@nestjs/common';
 import { ApiResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -12,10 +12,11 @@ import { mimeMatchesBuffer } from '../../media/utils/image-sniff.js';
 import { StudyGuidePublicationRateLimitGuard } from '../rate-limits/discover-bucket-rate-limit.guard.js';
 import { DiscoverPublicRateLimitGuard } from '../rate-limits/discover-public-rate-limit.guard.js';
 import {
-  publicStudyGuideSchema, studyGuideLessonSchema, studyGuidePreviewInputSchema, studyGuidePreviewSchema,
+  publicStudyGuideCatalogSchema, publicStudyGuideSchema, studyGuideLessonSchema, studyGuidePreviewInputSchema, studyGuidePreviewSchema,
   studyGuidePublicationEditorSchema, studyGuidePublicationStatusSchema, studyGuidePublishInputSchema,
   type StudyGuidePreviewInput, type StudyGuidePublishInput,
 } from '../schemas/public-study-guides.schema.js';
+import { practiceListQuerySchema, type PracticeListQuery } from '../schemas/practice-lists.schema.js';
 import { StudyGuidePublicationsService } from './study-guide-publications.service.js';
 
 @ApiTags('Public study guides')
@@ -26,6 +27,13 @@ export class PublicStudyGuidesController {
     private readonly publications: StudyGuidePublicationsService,
     private readonly media: MediaService,
   ) {}
+
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  @ApiResponse({ status: 200, standardSchema: publicStudyGuideCatalogSchema })
+  catalog(@Query({ schema: practiceListQuerySchema }) query: PracticeListQuery) {
+    return this.publications.catalog(query);
+  }
 
   @Get(':id')
   @Header('Cache-Control', 'no-store')

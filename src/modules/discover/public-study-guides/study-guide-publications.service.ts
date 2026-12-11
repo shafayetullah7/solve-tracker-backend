@@ -10,12 +10,14 @@ import {
 import { buildHierarchy } from '../../learning/guides/learning-hierarchy.js';
 import { normalizeTopicName } from '../../topics/topic-name.js';
 import type { StudyGuidePreviewInput, StudyGuidePublishInput } from '../schemas/public-study-guides.schema.js';
+import type { PracticeListQuery } from '../schemas/practice-lists.schema.js';
 import { projectBlock, projectQuestion, type VisibleAssessment } from './study-guide-snapshot.js';
 
 type Db = DatabaseService['db'];
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 const status = { id: publications.id, edition: publications.edition, publishedAt: publications.publishedAt };
 const isPublic = and(isNotNull(publications.publishedAt), isNull(learningGuides.deletedAt));
+const pageSize = 20;
 const maxEditionBytes = 48 * 1024 * 1024;
 
 @Injectable()
@@ -172,6 +174,45 @@ export class StudyGuidePublicationsService {
         .returning({ id: publications.id });
       if (entry) await this.removeContent(tx, entry.id);
     });
+  }
+
+  async catalog(query: PracticeListQuery) {
+    const [date, id] = query.after?.split('~') ?? [];
+    const db = this.database.db;
+    const author = query.author ? eq(users.handle, query.author.toLowerCase()) : undefined;
+    const filtered = and(isPublic, author);
+    const [rows, topics] = await Promise.all([
+      db.select({
+        id: publications.id, title: publications.title, description: publications.description,
+        topicKey: publications.topic,
+        author: { name: users.name, handle: users.handle },
+        lessonCount: sql<number>`jsonb_array_length(${publications.curriculum})`,
+        publishedAt: sql<string>
+          `to_char(${publications.publishedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      }).from(publications)
+        .innerJoin(learningGuides, eq(learningGuides.id, publications.guideId))
+        .innerJoin(users, eq(users.id, publications.authorId))
+        .where(and(
+          filtered,
+          query.topic ? eq(publications.topic, normalizeTopicName(query.topic)) : undefined,
+          date && id ? sql`(${publications.publishedAt}, ${publications.id}) < (${date}::timestamptz, ${id}::uuid)` : undefined,
+        ))
+        .orderBy(sql`${publications.publishedAt} desc nulls last`, sql`${publications.id} desc nulls last`)
+        .limit(pageSize + 1),
+      db.selectDistinct({ topic: publications.topic }).from(publications)
+        .innerJoin(learningGuides, eq(learningGuides.id, publications.guideId))
+        .innerJoin(users, eq(users.id, publications.authorId))
+        .where(filtered)
+        .orderBy(publications.topic)
+        .limit(40),
+    ]);
+    const items = rows.slice(0, pageSize);
+    const last = items.at(-1);
+    return {
+      items,
+      next: rows.length > pageSize && last ? `${last.publishedAt}~${last.id}` : null,
+      topics: topics.map(({ topic }) => topic),
+    };
   }
 
   async detail(id: string) {

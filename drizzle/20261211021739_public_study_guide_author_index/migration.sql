@@ -1,0 +1,1 @@
+CREATE INDEX "study_guide_publications_author_idx" ON "study_guide_publications" ("author_id","published_at" DESC NULLS LAST,"id" DESC NULLS LAST) WHERE "published_at" is not null;

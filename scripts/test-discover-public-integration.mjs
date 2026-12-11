@@ -464,6 +464,41 @@ try {
   const fullGuide = await request(server).get(fullGuidePath).expect(200).expect('Cache-Control', 'no-store');
   assert.equal(fullGuide.body.author.handle, 'demo-topics');
   assert.deepEqual(fullGuide.body.curriculum, guidePreview.body.curriculum);
+  const guideFeed = '/public/study-guides';
+  const feed = await request(server).get(guideFeed).query({ topic: 'RUST', author: 'demo-topics' })
+    .expect(200).expect('Cache-Control', 'no-store');
+  const card = feed.body.items.find((item) => item.id === fullPublication.body.id);
+  assert.equal(card.author.handle, 'demo-topics');
+  assert.equal(card.lessonCount, 2);
+  assert.deepEqual(Object.keys(card).sort(),
+    ['author', 'description', 'id', 'lessonCount', 'publishedAt', 'title', 'topicKey']);
+  assert.ok(feed.body.topics.includes('rust'));
+
+  const pagingGuideTopic = `guide-paging-${randomUUID()}`;
+  const { rows: pagingGuides } = await pool.query(
+    `INSERT INTO learning_guides (owner_id, title)
+      SELECT owner_id, $2 FROM learning_guides CROSS JOIN generate_series(1, 21) WHERE id = $1
+      RETURNING id, owner_id`, [guideId, pagingGuideTopic],
+  );
+  try {
+    await pool.query(
+      `INSERT INTO study_guide_publications
+        (guide_id, author_id, title, description, topic, curriculum, edition, fingerprint, published_at)
+        SELECT id, owner_id, title, '', $2, '[]', 1, 'fixture', '2026-01-01T01:02:03.123456Z'
+        FROM learning_guides WHERE id = ANY($1::uuid[])`,
+      [pagingGuides.map(({ id }) => id), pagingGuideTopic],
+    );
+    const first = await request(server).get(guideFeed).query({ topic: pagingGuideTopic }).expect(200);
+    assert.equal(first.body.items.length, 20);
+    assert.match(first.body.next, /^2026-01-01T01:02:03\.123456Z~/);
+    const second = await request(server).get(guideFeed).query({ topic: pagingGuideTopic, after: first.body.next }).expect(200);
+    assert.equal(second.body.items.length, 1);
+    assert.equal(second.body.next, null);
+    assert.equal(new Set([...first.body.items, ...second.body.items].map(({ id }) => id)).size, 21);
+  } finally {
+    await pool.query('DELETE FROM learning_guides WHERE id = ANY($1::uuid[])', [pagingGuides.map(({ id }) => id)]);
+  }
+
   const lessonResult = await request(server).get(fullLessonPath).expect(200).expect('Cache-Control', 'no-store');
   assert.deepEqual(lessonResult.body, guidePreview.body.lesson);
   assert.ok(!JSON.stringify(lessonResult.body).includes(mediaId));
@@ -501,6 +536,8 @@ try {
   await request(server).get(fullGuidePath).expect(404);
   await request(server).get(fullLessonPath).expect(404);
   await request(server).get(fullImagePath).expect(404);
+  const afterWithdrawal = await request(server).get(guideFeed).query({ topic: 'rust', author: 'demo-topics' }).expect(200);
+  assert.ok(!afterWithdrawal.body.items.some(({ id }) => id === fullPublication.body.id));
   const republished = await request(server).put(publicationPath).set(author).send(editionInput).expect(200);
   assert.equal(republished.body.id, fullPublication.body.id);
 
