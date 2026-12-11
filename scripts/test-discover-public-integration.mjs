@@ -415,7 +415,15 @@ try {
     ['author', 'curriculum', 'description', 'id', 'lessonCount', 'publishedAt', 'title', 'updatedAt']);
   assert.equal(publicGuide.body.title, 'Live Rust guide');
   assert.equal(publicGuide.body.author.handle, 'demo-topics');
-  assert.equal(typeof publicGuide.body.author.profileVisible, 'boolean');
+  // The author link is offered exactly when the public profile page opens.
+  const authorProfile = await request(server).get('/public/people/demo-topics');
+  assert.equal(publicGuide.body.author.profileVisible, authorProfile.status === 200);
+  assert.equal(publicGuide.body.author.profileVisible, true);
+  await pool.query("UPDATE users SET public_web = false WHERE handle = 'demo-topics'");
+  const webOff = await request(server).get(publicGuidePath).expect(200);
+  assert.equal(webOff.body.author.profileVisible, false, 'no profile link without a public web profile');
+  await request(server).get('/public/people/demo-topics').expect(404);
+  await pool.query("UPDATE users SET public_web = true WHERE handle = 'demo-topics'");
   assert.equal(publicGuide.body.lessonCount, 1);
   assert.deepEqual(publicGuide.body.curriculum, [
     { id: section, parentId: null, title: 'Getting started', hasContent: false },
