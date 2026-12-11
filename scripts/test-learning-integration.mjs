@@ -929,6 +929,16 @@ try {
     })
     .expect(200);
 
+  // Mark one non-quiz step as draft so the export/import round trip covers it.
+  const draftTree = await request(server)
+    .get(`/learning/guides/${guideId}/tree`)
+    .set(headers).set('Cookie', userA.cookie).expect(200);
+  const draftCandidate = draftTree.body.nodes.find(node => node.completionMode !== 'gated');
+  await request(server)
+    .patch(`/learning/guides/${guideId}/nodes/${draftCandidate.id}`)
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ draft: true, expectedStructureRevision: draftTree.body.structureRevision, operationId: randomUUID() })
+    .expect(200);
   const portableQuizExport = await request(server)
     .get(`/learning/guides/${guideId}/export?format=json`)
     .set(headers)
@@ -984,6 +994,106 @@ try {
   await request(server)
     .get(`/learning/guides/${importedQuizId}/tree`)
     .set(headers).set('Cookie', userA.cookie).expect(404);
+
+  // Step JSON export/import: same block format as a guide's nodes[].blocks;
+  // quizzes and images stay out and are added to a step manually.
+  const stepUrl = (nodeId, suffix) => `/learning/guides/${importedQuizId}/nodes/${nodeId}${suffix}`;
+  const quizStepExport = await request(server)
+    .get(stepUrl(importedQuizNode.id, '/export'))
+    .set(headers).set('Cookie', portableRecipient.cookie).expect(200);
+  check(quizStepExport.body.schemaVersion === 1 &&
+    quizStepExport.body.title === importedQuizNode.title &&
+    Array.isArray(quizStepExport.body.blocks) &&
+    quizStepExport.body.blocks.every(block => block.type !== 'assessment' && block.type !== 'image'),
+    'Step export uses the portable block format without quiz or image blocks');
+  await request(server)
+    .get(stepUrl(importedQuizNode.id, '/export'))
+    .set(headers).set('Cookie', userA.cookie).expect(404);
+  const stepTarget = importedQuizTree.body.nodes.find(node => node.id !== importedQuizNode.id);
+  const stepTargetContent = await request(server)
+    .get(stepUrl(stepTarget.id, '/content'))
+    .set(headers).set('Cookie', portableRecipient.cookie).expect(200);
+  const stepDocument = {
+    schemaVersion: 1,
+    title: 'Ignored on import',
+    blocks: [
+      { type: 'assessment', payload: { assessmentKey: randomUUID(), label: 'Quiz from elsewhere' } },
+      { type: 'text', payload: { body: 'Imported step reading.' } },
+      { type: 'image', payload: { mediaId: randomUUID(), altText: 'Not carried' } },
+      { type: 'checklist', payload: { items: [{ id: 'one', label: 'First' }] } },
+    ],
+  };
+  const invalidStep = structuredClone(stepDocument);
+  invalidStep.blocks[3].payload.items[0].label = 5;
+  const invalidStepImport = await request(server)
+    .put(stepUrl(stepTarget.id, '/content/import'))
+    .set(headers).set('Cookie', portableRecipient.cookie)
+    .send({ expectedContentRevision: stepTargetContent.body.contentRevision, operationId: randomUUID(), document: invalidStep });
+  check(invalidStepImport.status === 400 &&
+    invalidStepImport.body.details?.some(detail => detail.path.join('.') === 'blocks.3.payload.items.0.label'),
+    'Step import reports errors at their path in the original document');
+  const wholeGuideImport = await request(server)
+    .put(stepUrl(stepTarget.id, '/content/import'))
+    .set(headers).set('Cookie', portableRecipient.cookie)
+    .send({ expectedContentRevision: stepTargetContent.body.contentRevision, operationId: randomUUID(), document: portableQuizExport.body });
+  check(wholeGuideImport.status === 400 && /whole-guide/.test(wholeGuideImport.body.message),
+    'Step import explains that a whole-guide export belongs in the guide library');
+  const foreignStepImport = await request(server)
+    .put(stepUrl(stepTarget.id, '/content/import'))
+    .set(headers).set('Cookie', userA.cookie)
+    .send({ expectedContentRevision: stepTargetContent.body.contentRevision, operationId: randomUUID(), document: stepDocument });
+  check(foreignStepImport.status === 404, 'Another account cannot import into a private step');
+  const stepImport = await request(server)
+    .put(stepUrl(stepTarget.id, '/content/import'))
+    .set(headers).set('Cookie', portableRecipient.cookie)
+    .send({ expectedContentRevision: stepTargetContent.body.contentRevision, operationId: randomUUID(), document: stepDocument })
+    .expect(200);
+  check(stepImport.body.importedBlocks === 2 &&
+    stepImport.body.skippedBlocks.assessment === 1 && stepImport.body.skippedBlocks.image === 1,
+    'Step import skips quiz and image blocks without failing');
+  const importedStep = await request(server)
+    .get(stepUrl(stepTarget.id, '/content'))
+    .set(headers).set('Cookie', portableRecipient.cookie).expect(200);
+  check(importedStep.body.blocks.map(block => block.type).join(',') === 'text,checklist' &&
+    importedStep.body.blocks[0].payload.body === 'Imported step reading.',
+    'Step import replaces the step content with the document blocks');
+  const staleStepImport = await request(server)
+    .put(stepUrl(stepTarget.id, '/content/import'))
+    .set(headers).set('Cookie', portableRecipient.cookie)
+    .send({ expectedContentRevision: stepTargetContent.body.contentRevision, operationId: randomUUID(), document: stepDocument });
+  check(staleStepImport.status === 409, 'Step import refuses to overwrite a newer revision');
+  const bareStepImport = await request(server)
+    .put(stepUrl(stepTarget.id, '/content/import'))
+    .set(headers).set('Cookie', portableRecipient.cookie)
+    .send({
+      expectedContentRevision: importedStep.body.contentRevision, operationId: randomUUID(),
+      document: [{ type: 'text', payload: { body: 'Bare list.' } }],
+    }).expect(200);
+  check(bareStepImport.body.importedBlocks === 1, 'Step import accepts a bare block list');
+  const roundTrip = await request(server)
+    .get(stepUrl(stepTarget.id, '/export'))
+    .set(headers).set('Cookie', portableRecipient.cookie).expect(200);
+  check(JSON.stringify(roundTrip.body.blocks) === JSON.stringify([{ type: 'text', payload: { body: 'Bare list.' } }]),
+    'A step export round-trips through step import');
+  const largeStepImport = await request(server)
+    .put(stepUrl(stepTarget.id, '/content/import'))
+    .set(headers).set('Cookie', portableRecipient.cookie)
+    .send({
+      expectedContentRevision: (BigInt(importedStep.body.contentRevision) + 1n).toString(), operationId: randomUUID(),
+      document: { blocks: Array.from({ length: 3 }, () => ({ type: 'text', payload: { body: 'x'.repeat(60_000) } })) },
+    });
+  check(largeStepImport.status === 200 && largeStepImport.body.importedBlocks === 3,
+    'Step import accepts a full step larger than the default 100 KiB body limit');
+
+  // Guide JSON keeps per-step draft flags.
+  check(portableQuizExport.body.nodes.every(node => typeof node.draft === 'boolean'),
+    'Guide JSON export includes each step\'s draft flag');
+  const draftSource = portableQuizExport.body.nodes.find(node => node.draft);
+  check(Boolean(draftSource) &&
+    importedQuizTree.body.nodes.some(node => node.draft && node.title === draftSource.title) &&
+    importedQuizTree.body.nodes.filter(node => node.draft).length ===
+      portableQuizExport.body.nodes.filter(node => node.draft).length,
+    'Guide JSON import restores per-step draft flags');
   const tamperedPortableQuiz = structuredClone(portableQuizExport.body);
   tamperedPortableQuiz.nodes.find(node =>
     node.blocks.some(block => block.type === 'assessment')).blocks

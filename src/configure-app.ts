@@ -65,6 +65,19 @@ export function configureApp(
       return parseAuthJson(req, res, next);
     },
   );
+  // Step content imports carry up to a full step (200 blocks) of JSON.
+  const STEP_IMPORT_PATH = /^\/learning\/guides\/[^/]+\/nodes\/[^/]+\/content\/import$/;
+  app.use(
+    '/learning/guides',
+    function stepImportBodyParser(
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) {
+      if (req.method !== 'PUT' || !STEP_IMPORT_PATH.test(httpResourcePath(req))) return next();
+      return parsePortableImportJson(req, res, next);
+    },
+  );
   app.use(
     '/learning/imports/preview',
     function portableImportBodyParser(

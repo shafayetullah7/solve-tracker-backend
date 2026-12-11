@@ -980,6 +980,7 @@ export class LearningGuideMutationsRepository {
           position: row.position,
           required: row.node.required,
           completionMode: row.node.completionMode,
+          draft: row.node.draft,
         });
         if (row.node.blocks.length) {
           const inserted = await tx

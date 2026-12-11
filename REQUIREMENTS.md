@@ -190,6 +190,14 @@ Design and execution: [docs/PRACTICE_DISCOVERY_PHASED_PLAN.md](docs/PRACTICE_DIS
 - Guests see block content only. **Never expose** answer keys or grading data, notes, attempts, progress, activity responses, the owner's problem solve status, media IDs or storage URLs. Images are served through the guide's own image route. An unpublished assessment or unavailable image affects only its own block.
 - Saving guides, tracking progress on someone else's guide, and copying a public guide are out of scope for now.
 
+### FR-12: Step JSON export and import
+
+- The owner can export one step's content as JSON (`GET /learning/guides/:guideId/nodes/:nodeId/export`): `{ schemaVersion, title, blocks }`, where `blocks` uses the same format as `nodes[].blocks` in a guide's portable JSON.
+- The owner can replace a step's content from JSON (`PUT /learning/guides/:guideId/nodes/:nodeId/content/import`). It accepts a step export, a node copied from a guide export, or a bare block list. The title is not changed. It follows the same rules as saving content: revision check, operation ID, block limits and learner-activity protection.
+- Quizzes and images are added to a step manually. A step export leaves them out, and an import skips quiz and image blocks without failing and reports how many it skipped.
+- Validation errors give the path of each problem in the submitted document.
+- A guide's portable JSON keeps each step's `draft` flag. Older exports without it import as not draft.
+
 ## 5. Logical data requirements
 
 These describe the domain independently of the PostgreSQL storage implementation.
