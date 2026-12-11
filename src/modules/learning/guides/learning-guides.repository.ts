@@ -133,6 +133,7 @@ export class LearningGuidesRepository {
 
   async findNodeBlocks(ownerId: string, guideId: string, nodeId: string) {
     const [node] = await this.database.db.select({
+      title: learningNodes.title,
       contentRevision: learningNodes.contentRevision,
     }).from(learningNodes).innerJoin(learningGuides, eq(learningGuides.id, learningNodes.guideId))
       .where(and(
@@ -153,7 +154,7 @@ export class LearningGuidesRepository {
       eq(learningBlocks.guideId, guideId),
       eq(learningBlocks.nodeId, nodeId),
     )).orderBy(learningBlocks.position);
-    return { contentRevision: node.contentRevision, blocks };
+    return { title: node.title, contentRevision: node.contentRevision, blocks };
   }
 
   async findGatedProblemLinksForGuide(guideId: string) {

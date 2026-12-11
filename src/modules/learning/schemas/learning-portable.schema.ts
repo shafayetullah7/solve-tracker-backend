@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { revisionSchema } from './learning-guides.schema.js';
 import { learningExternalLinkUrlSchema } from '../blocks/learning-external-url.js';
 import {
   WRITABLE_LEARNING_IMPORT_SOURCE_KINDS,
@@ -118,34 +119,38 @@ const portableAssessmentSchema = z.strictObject({
       message: 'Published revision must exist in this assessment.' });
 });
 
+export const portableBlocksSchema = z.array(portableBlockSchema).max(200).superRefine((blocks, ctx) => {
+  const seen = new Set<string>();
+  const checklistIds = new Set<string>();
+  for (const [index, block] of blocks.entries()) {
+    if (block.type === learningBlockType.Checklist) {
+      for (const [itemIndex, item] of block.payload.items.entries()) {
+        const id = item.id.trim();
+        if (checklistIds.has(id)) ctx.addIssue({
+          code: 'custom', path: [index, 'payload', 'items', itemIndex, 'id'],
+          message: 'Checklist item IDs must be unique within a step.',
+        });
+        checklistIds.add(id);
+      }
+    }
+    if (block.type !== learningBlockType.Activity || !block.payload.activityId) continue;
+    if (seen.has(block.payload.activityId)) ctx.addIssue({
+      code: 'custom', path: [index, 'payload', 'activityId'],
+      message: 'Activity IDs must be unique within a step.',
+    });
+    seen.add(block.payload.activityId);
+  }
+});
+
 const portableNodeSchema = z.strictObject({
   localKey: z.string().min(1).max(64),
   parentLocalKey: z.string().max(64).nullable(),
   title: z.string().min(1).max(200),
   required: z.boolean(),
   completionMode: z.enum(WRITABLE_LEARNING_NODE_COMPLETION_MODES),
-  blocks: z.array(portableBlockSchema).max(200).superRefine((blocks, ctx) => {
-    const seen = new Set<string>();
-    const checklistIds = new Set<string>();
-    for (const [index, block] of blocks.entries()) {
-      if (block.type === learningBlockType.Checklist) {
-        for (const [itemIndex, item] of block.payload.items.entries()) {
-          const id = item.id.trim();
-          if (checklistIds.has(id)) ctx.addIssue({
-            code: 'custom', path: [index, 'payload', 'items', itemIndex, 'id'],
-            message: 'Checklist item IDs must be unique within a step.',
-          });
-          checklistIds.add(id);
-        }
-      }
-      if (block.type !== learningBlockType.Activity || !block.payload.activityId) continue;
-      if (seen.has(block.payload.activityId)) ctx.addIssue({
-        code: 'custom', path: [index, 'payload', 'activityId'],
-        message: 'Activity IDs must be unique within a step.',
-      });
-      seen.add(block.payload.activityId);
-    }
-  }),
+  /** Hidden from readers of a published guide. Older exports omit it. */
+  draft: z.boolean().default(false),
+  blocks: portableBlocksSchema,
 });
 
 export const portableGuideSchema = z.strictObject({
@@ -216,6 +221,39 @@ export const portableGuideSchema = z.strictObject({
 });
 
 export type PortableGuide = z.infer<typeof portableGuideSchema>;
+export type PortableBlock = z.infer<typeof portableBlockSchema>;
+
+/**
+ * One step's content, in the same block format as a guide's `nodes[].blocks`.
+ * Quizzes and images are not carried: authors add those to a step manually.
+ */
+export const portableStepSchema = z.strictObject({
+  schemaVersion: z.literal(PORTABLE_SCHEMA_VERSION),
+  title: z.string().min(1).max(200),
+  blocks: portableBlocksSchema,
+});
+export type PortableStep = z.infer<typeof portableStepSchema>;
+
+export const stepContentImportSchema = z.strictObject({
+  expectedContentRevision: revisionSchema,
+  operationId: z.uuid(),
+  /**
+   * A step export, a node copied from a guide export, or a bare block list.
+   * Validated by the service so errors can point into the document.
+   */
+  document: z.unknown(),
+});
+export type StepContentImportInput = z.infer<typeof stepContentImportSchema>;
+
+export const stepContentImportResponseSchema = z.strictObject({
+  resourceId: z.uuid(),
+  replayed: z.boolean(),
+  importedBlocks: z.number().int().min(0),
+  skippedBlocks: z.strictObject({
+    assessment: z.number().int().min(0),
+    image: z.number().int().min(0),
+  }),
+});
 
 export const importPreviewSchema = z.strictObject({
   format: z.enum(WRITABLE_LEARNING_IMPORT_SOURCE_KINDS),
