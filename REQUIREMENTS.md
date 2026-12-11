@@ -180,6 +180,16 @@ Design and execution: [docs/PRACTICE_DISCOVERY_PHASED_PLAN.md](docs/PRACTICE_DIS
 - Product acceptance for discovery is defined by journeys **J1–J8** in the phased plan §2.4. Execution gates live in [docs/PRACTICE_DISCOVERY_EXECUTION_PLAN.md](docs/PRACTICE_DISCOVERY_EXECUTION_PLAN.md).
 - Cross-user **writes** remain owner-scoped; discovery is read-only projection plus the viewer's own create/duplicate flows when borrowing.
 
+### FR-11: Public learning guides
+
+- A learning guide is **private** by default. Its owner may **publish** it (`learning_guides.published_at`) and **unpublish** it at any time. There is one guide, one editor and one public link; there are no separate editions, copies or outlines.
+- Anyone, signed in or not, can browse published guides (`/public/learning/guides`), open a guide's curriculum and read its lessons. Public links use the guide and step IDs, so renames and reorders keep links working.
+- Readers see the **current saved content**: a saved edit is public on the next request. Responses are not cached, so unpublishing takes effect immediately (images: within one minute).
+- A step marked **draft** hides itself and its descendants from readers. Steps without content are left out unless they head readable steps. A guide can only be published while it has at least one readable step.
+- Archiving or deleting a guide unpublishes it, and restoring it never republishes it.
+- Guests see block content only. **Never expose** answer keys or grading data, notes, attempts, progress, activity responses, the owner's problem solve status, media IDs or storage URLs. Images are served through the guide's own image route. An unpublished assessment or unavailable image affects only its own block.
+- Saving guides, tracking progress on someone else's guide, and copying a public guide are out of scope for now.
+
 ## 5. Logical data requirements
 
 These describe the domain independently of the PostgreSQL storage implementation.

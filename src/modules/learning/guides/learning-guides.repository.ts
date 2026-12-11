@@ -35,7 +35,7 @@ export class LearningGuidesRepository {
       node: {
         id: learningNodes.id, parentId: learningNodes.parentId,
         title: learningNodes.title, position: learningNodes.position,
-        required: learningNodes.required, completionMode: learningNodes.completionMode,
+        required: learningNodes.required, completionMode: learningNodes.completionMode, draft: learningNodes.draft,
         contentRevision: learningNodes.contentRevision, requirementRevision: learningNodes.requirementRevision,
       },
     }).from(learningGuides).leftJoin(learningNodes, and(

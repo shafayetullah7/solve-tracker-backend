@@ -1,0 +1,466 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "15134aa9-e349-46f1-9fb5-bcbf0ffadedd",
+  "prevIds": [
+    "706fcfd0-2b0f-4f63-b3ed-def4d0d93641"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "study_guide_publication_images"
+      ],
+      "writes": [
+        "s|fk|public.study_guide_publication_images.study_guide_publication_images_DSS9MAKTJIoI_fkey",
+        "n|fk|public.study_guide_publication_images.study_guide_publication_images_DSS9MAKTJIoI_fkey",
+        "e|fk|public.study_guide_publication_images.study_guide_publication_images_DSS9MAKTJIoI_fkey",
+        "n|con|public.study_guide_publication_images.study_guide_publication_images_DSS9MAKTJIoI_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.study_guide_publication_images",
+        "n|sch|public",
+        "e|col|public.study_guide_publication_images.publication_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "study_guide_publication_lessons"
+      ],
+      "writes": [
+        "s|fk|public.study_guide_publication_lessons.study_guide_publication_lessons_AzNREiC1L5Q5_fkey",
+        "n|fk|public.study_guide_publication_lessons.study_guide_publication_lessons_AzNREiC1L5Q5_fkey",
+        "e|fk|public.study_guide_publication_lessons.study_guide_publication_lessons_AzNREiC1L5Q5_fkey",
+        "n|con|public.study_guide_publication_lessons.study_guide_publication_lessons_AzNREiC1L5Q5_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.study_guide_publication_lessons",
+        "n|sch|public",
+        "e|col|public.study_guide_publication_lessons.publication_id"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "learning_outline_publications"
+      ],
+      "writes": [
+        "s|tbl|public.learning_outline_publications",
+        "n|tbl|public.learning_outline_publications",
+        "e|tbl|public.learning_outline_publications",
+        "n|rel|public.learning_outline_publications",
+        "n|type|public.learning_outline_publications"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "study_guide_publication_images"
+      ],
+      "writes": [
+        "s|tbl|public.study_guide_publication_images",
+        "n|tbl|public.study_guide_publication_images",
+        "e|tbl|public.study_guide_publication_images",
+        "n|rel|public.study_guide_publication_images",
+        "n|type|public.study_guide_publication_images"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "study_guide_publication_lessons"
+      ],
+      "writes": [
+        "s|tbl|public.study_guide_publication_lessons",
+        "n|tbl|public.study_guide_publication_lessons",
+        "e|tbl|public.study_guide_publication_lessons",
+        "n|rel|public.study_guide_publication_lessons",
+        "n|type|public.study_guide_publication_lessons"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "study_guide_publications"
+      ],
+      "writes": [
+        "s|tbl|public.study_guide_publications",
+        "n|tbl|public.study_guide_publications",
+        "e|tbl|public.study_guide_publications",
+        "n|rel|public.study_guide_publications",
+        "n|type|public.study_guide_publications"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "learning_guides",
+        "published_at"
+      ],
+      "writes": [
+        "s|col|public.learning_guides.published_at",
+        "n|col|public.learning_guides.published_at",
+        "e|col|public.learning_guides.published_at"
+      ],
+      "reads": [
+        "n|tbl|public.learning_guides",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "learning_nodes",
+        "draft"
+      ],
+      "writes": [
+        "s|col|public.learning_nodes.draft",
+        "n|col|public.learning_nodes.draft",
+        "e|col|public.learning_nodes.draft"
+      ],
+      "reads": [
+        "n|tbl|public.learning_nodes",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "learning_guides",
+        "learning_guides_public_catalog_idx"
+      ],
+      "writes": [
+        "s|idx|public.learning_guides_public_catalog_idx",
+        "n|idx|public.learning_guides_public_catalog_idx",
+        "e|idx|public.learning_guides_public_catalog_idx",
+        "n|rel|public.learning_guides_public_catalog_idx"
+      ],
+      "reads": [
+        "n|tbl|public.learning_guides",
+        "n|sch|public",
+        "n|col|public.learning_guides.published_at",
+        "n|col|public.learning_guides.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "learning_guides"
+      ],
+      "writes": [
+        "s|ck|public.learning_guides.learning_guides_public_state_check",
+        "n|ck|public.learning_guides.learning_guides_public_state_check",
+        "e|ck|public.learning_guides.learning_guides_public_state_check",
+        "n|con|public.learning_guides.learning_guides_public_state_check"
+      ],
+      "reads": [
+        "n|tbl|public.learning_guides",
+        "n|sch|public",
+        "n|col|public.learning_guides.published_at",
+        "n|col|public.learning_guides.archived_at",
+        "n|col|public.learning_guides.deleted_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "learning_guides",
+        "name": "published_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "learning_nodes",
+        "name": "draft",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "learning_guides",
+        "name": "learning_guides_public_catalog_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "published_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"published_at\" is not null and \"archived_at\" is null and \"deleted_at\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "learning_guides",
+        "name": "learning_guides_public_state_check",
+        "value": "\"published_at\" is null or (\"archived_at\" is null and \"deleted_at\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"learning_outline_publications\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"study_guide_publication_images\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"study_guide_publication_lessons\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"study_guide_publications\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"learning_outline_publications\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"learning_outline_publications\",\"guide_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"learning_outline_publications\",\"author_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"learning_outline_publications\",\"title\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"learning_outline_publications\",\"topic_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"learning_outline_publications\",\"goal\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"learning_outline_publications\",\"milestone_ids\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"learning_outline_publications\",\"milestones\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"learning_outline_publications\",\"resources\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"learning_outline_publications\",\"published_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publication_images\",\"publication_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publication_images\",\"block_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publication_images\",\"media_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publication_lessons\",\"publication_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publication_lessons\",\"lesson_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publication_lessons\",\"title\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publication_lessons\",\"blocks\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publications\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publications\",\"guide_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publications\",\"author_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publications\",\"title\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publications\",\"description\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publications\",\"topic\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publications\",\"curriculum\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publications\",\"edition\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publications\",\"fingerprint\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"study_guide_publications\",\"published_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"learning_outline_feed_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"learning_outline_topic_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"learning_outline_author_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"study_guide_publication_images_media_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"study_guide_publications_feed_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"study_guide_publications_topic_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"learning_outline_publications\",\"learning_outline_publications_guide_owner_fk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"study_guide_publication_images\",\"study_guide_publication_images_DSS9MAKTJIoI_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"study_guide_publication_images\",\"study_guide_publication_images_media_id_media_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"study_guide_publication_lessons\",\"study_guide_publication_lessons_AzNREiC1L5Q5_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"study_guide_publications\",\"study_guide_publications_owner_fk\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"learning_outline_publications\",\"learning_outline_publications_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"study_guide_publication_images\",\"study_guide_publication_images_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"study_guide_publication_lessons\",\"study_guide_publication_lessons_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"study_guide_publications\",\"study_guide_publications_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"learning_outline_publications\",\"learning_outline_publications_guide_id_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"study_guide_publications\",\"study_guide_publications_guide_id_key\"]"
+    }
+  ]
+}

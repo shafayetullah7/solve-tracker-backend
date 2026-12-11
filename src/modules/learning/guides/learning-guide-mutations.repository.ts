@@ -4,10 +4,6 @@ import { and, count, eq, lte, isNull, inArray, sql } from 'drizzle-orm';
 import { UserLockRepository, type DbTx } from '../../../database/user-lock.repository.js';
 import {
   learningGuides,
-  learningOutlinePublications,
-  studyGuidePublications,
-  studyGuidePublicationLessons,
-  studyGuidePublicationImages,
   learningEnrollments,
   learningOperations,
   learningNodes,
@@ -28,6 +24,7 @@ import { learningError } from '../learning.errors.js';
 import type { CreateGuideInput, PatchGuideInput } from '../schemas/learning-guides.schema.js';
 
 import { buildHierarchy, planPlacement, HierarchyError, MAX_NODES } from './learning-hierarchy.js';
+import { buildPublicCurriculum } from '../public/public-curriculum.js';
 import type { CreateNodeInput, MoveNodeInput, PatchNodeInput, ResumeInput } from '../schemas/learning-nodes.schema.js';
 import type { NodeCompletionInput, ReplaceNodeContentInput } from '../schemas/learning-blocks.schema.js';
 import { normalizeBlockPayload } from '../blocks/learning-block-payload.js';
@@ -281,7 +278,7 @@ export class LearningGuideMutationsRepository {
             const parentId = node.id === nodeId ? input.parentId : ids.get(node.parentId ?? '');
             if (!id || parentId === undefined) throw new Error('Missing copied node identity.');
             return { id, guideId, parentId, position: node.id === nodeId ? plan.index : node.position,
-              title: node.title, required: node.required, completionMode: node.completionMode };
+              title: node.title, required: node.required, completionMode: node.completionMode, draft: node.draft };
           });
           const shifted = new Set(plan.destination.slice(plan.index).map(node => node.id));
           buildHierarchy([
@@ -448,7 +445,7 @@ export class LearningGuideMutationsRepository {
   async patchNode(ownerId: string, guideId: string, nodeId: string, input: PatchNodeInput): Promise<Receipt> {
     return this.execute(ownerId, input.operationId, [
       'node.patch', guideId, nodeId, input.expectedStructureRevision,
-      input.title ?? null, input.required ?? null, input.completionMode ?? null,
+      input.title ?? null, input.required ?? null, input.completionMode ?? null, input.draft ?? null,
     ], async (tx, now) => {
       const guide = await this.lockGuide(tx, ownerId, guideId);
       if (guide.deletedAt) throw learningError(404, 'NOT_FOUND', 'Guide was not found.');
@@ -461,10 +458,11 @@ export class LearningGuideMutationsRepository {
       const title = input.title ?? node.title;
       const required = input.required ?? node.required;
       const completionMode = input.completionMode ?? node.completionMode;
+      const draft = input.draft ?? node.draft;
       const requirementChanged = required !== node.required || completionMode !== node.completionMode;
-      if (title === node.title && !requirementChanged) return nodeId;
+      if (title === node.title && draft === node.draft && !requirementChanged) return nodeId;
       await tx.update(learningNodes).set({
-        title, required, completionMode,
+        title, required, completionMode, draft,
         requirementRevision: node.requirementRevision + (requirementChanged ? 1n : 0n),
         updatedAt: now,
       }).where(scope);
@@ -549,27 +547,45 @@ export class LearningGuideMutationsRepository {
       let deletedAt = row.deletedAt;
       if (action === 'archive') archivedAt ??= now;
       if (action === 'unarchive') archivedAt = null;
-      if (action === 'delete') {
-        deletedAt = now;
-        await tx.update(learningOutlinePublications).set({ publishedAt: null })
-          .where(eq(learningOutlinePublications.guideId, id));
-        const [publication] = await tx.update(studyGuidePublications).set({ publishedAt: null })
-          .where(eq(studyGuidePublications.guideId, id)).returning({ id: studyGuidePublications.id });
-        if (publication) {
-          await tx.delete(studyGuidePublicationImages)
-            .where(eq(studyGuidePublicationImages.publicationId, publication.id));
-          await tx.delete(studyGuidePublicationLessons)
-            .where(eq(studyGuidePublicationLessons.publicationId, publication.id));
-        }
-      }
+      if (action === 'delete') deletedAt = now;
       if (action === 'restore') {
         if (!deletedAt || now.getTime() - deletedAt.getTime() >= 30 * DAY)
           throw learningError(409, 'LEARNING_LIFECYCLE_CONFLICT', 'Guide is not recoverable.');
         deletedAt = null;
       }
+      // Archiving or deleting withdraws public access. Restoring never
+      // republishes: the author must publish again explicitly.
+      const publishedAt = archivedAt || deletedAt ? null : row.publishedAt;
       if (archivedAt !== row.archivedAt || deletedAt !== row.deletedAt)
-        await tx.update(learningGuides).set({ archivedAt, deletedAt, metadataRevision: row.metadataRevision + 1n, updatedAt: now })
-          .where(and(eq(learningGuides.ownerId, ownerId), eq(learningGuides.id, id)));
+        await tx.update(learningGuides).set({
+          archivedAt, deletedAt, publishedAt, metadataRevision: row.metadataRevision + 1n, updatedAt: now,
+        }).where(and(eq(learningGuides.ownerId, ownerId), eq(learningGuides.id, id)));
+      return id;
+    });
+  }
+
+  /** Publishing is a visibility flag on the live guide; it is idempotent. */
+  async setPublished(ownerId: string, id: string, published: boolean, operationId: string): Promise<Receipt> {
+    return this.execute(ownerId, operationId, ['publication', id, published], async (tx, now) => {
+      const row = await this.lockGuide(tx, ownerId, id);
+      if (row.deletedAt) throw learningError(404, 'NOT_FOUND', 'Guide was not found.');
+      if (published && row.archivedAt)
+        throw learningError(409, 'LEARNING_LIFECYCLE_CONFLICT', 'Restore the archived guide before publishing.');
+      if (published === (row.publishedAt !== null)) return id;
+      if (published) {
+        const nodes = await tx.select({
+          id: learningNodes.id, parentId: learningNodes.parentId, position: learningNodes.position,
+          title: learningNodes.title, draft: learningNodes.draft, blockCount: count(learningBlocks.id),
+        }).from(learningNodes)
+          .leftJoin(learningBlocks, and(eq(learningBlocks.guideId, learningNodes.guideId), eq(learningBlocks.nodeId, learningNodes.id)))
+          .where(and(eq(learningNodes.guideId, id), isNull(learningNodes.deletedAt)))
+          .groupBy(learningNodes.id);
+        if (!buildPublicCurriculum(nodes).some((node) => node.hasContent))
+          throw learningError(409, 'LEARNING_NOTHING_TO_PUBLISH',
+            'Add content to at least one step that is not a draft before publishing.');
+      }
+      await tx.update(learningGuides).set({ publishedAt: published ? now : null })
+        .where(and(eq(learningGuides.ownerId, ownerId), eq(learningGuides.id, id)));
       return id;
     });
   }
@@ -836,7 +852,7 @@ export class LearningGuideMutationsRepository {
         await tx.insert(learningNodes).values({
           id, guideId: copiedGuideId, parentId,
           position, title: node.title,
-          required: node.required, completionMode: node.completionMode,
+          required: node.required, completionMode: node.completionMode, draft: node.draft,
         });
       }
       if (sourceBlocks.length) {

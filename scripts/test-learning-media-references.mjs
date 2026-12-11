@@ -96,19 +96,6 @@ try {
   await client.query('DELETE FROM learning_nodes WHERE id = $1', [nodeId]);
   verify(await getLinks() === 0, 'Hard deletion cascades remaining block media references');
 
-  const { rows: [publication] } = await client.query(
-    `INSERT INTO study_guide_publications
-      (guide_id, author_id, title, description, topic, curriculum, edition, fingerprint, published_at)
-      VALUES ($1, $2, 'Media test', '', 'testing', '[]', 1, 'fixture', now()) RETURNING id`,
-    [guideId, owner],
-  );
-  await client.query(
-    'INSERT INTO study_guide_publication_images (publication_id, block_id, media_id) VALUES ($1, $2, $3)',
-    [publication.id, blockA, mediaId],
-  );
-  await verifyMediaProtected('study_guide_publication_images', 'A publication keeps the image after private content is removed');
-  await client.query('DELETE FROM study_guide_publication_images WHERE publication_id = $1', [publication.id]);
-
   const result = await client.query(
     'DELETE FROM media WHERE id = $1 RETURNING id', [mediaId],
   );
@@ -137,10 +124,6 @@ try {
   await client.query(
     'INSERT INTO learning_media_links (block_id, guide_id, media_id) VALUES ($1, $2, $3)',
     [accountBlock, guideId, accountMedia],
-  );
-  await client.query(
-    'INSERT INTO study_guide_publication_images (publication_id, block_id, media_id) VALUES ($1, $2, $3)',
-    [publication.id, accountBlock, accountMedia],
   );
   await client.query('DELETE FROM learning_guides WHERE owner_id = $1', [owner]);
   await client.query('DELETE FROM users WHERE id = $1', [owner]);

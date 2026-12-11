@@ -8,7 +8,7 @@ import { learningImportSourceKind } from '../../../database/schema/learning/lear
 import { LearningPortabilityService } from '../portability/learning-portability.service.js';
 import { guideExportQuerySchema } from '../schemas/learning-portable.schema.js';
 import { z } from 'zod';
-import { guideListResponseSchema, guideResponseSchema, learningErrorSchema, listGuidesQuerySchema, type ListGuidesQuery, createGuideSchema, patchGuideSchema, guideLifecycleSchema, guideMutationReceiptSchema, type CreateGuideInput, type PatchGuideInput, type GuideLifecycleInput } from '../schemas/learning-guides.schema.js';
+import { guideListResponseSchema, guideResponseSchema, learningErrorSchema, listGuidesQuerySchema, type ListGuidesQuery, createGuideSchema, patchGuideSchema, guideLifecycleSchema, guideMutationReceiptSchema, guidePublicationSchema, type CreateGuideInput, type PatchGuideInput, type GuideLifecycleInput, type GuidePublicationInput } from '../schemas/learning-guides.schema.js';
 
 import { enrollmentResponseSchema, resumeSchema, type ResumeInput, recoveryQuerySchema, recoveryResponseSchema, type RecoveryQuery, createNodeSchema, moveNodeSchema, patchNodeSchema, treeResponseSchema, type CreateNodeInput, type MoveNodeInput, type PatchNodeInput } from '../schemas/learning-nodes.schema.js';
 import {
@@ -168,6 +168,12 @@ export class LearningGuidesController {
   @ApiResponse({ status: 200, standardSchema: guideMutationReceiptSchema })
   lifecycle(@Req() req: AuthenticatedRequest, @Param('guideId') id: string, @Body({ schema: guideLifecycleSchema }) body: GuideLifecycleInput) {
     return this.guides.lifecycle(req.auth.user.id, id, body);
+  }
+
+  @Put(':guideId/publication')
+  @ApiResponse({ status: 200, standardSchema: guideMutationReceiptSchema })
+  publication(@Req() req: AuthenticatedRequest, @Param('guideId') id: string, @Body({ schema: guidePublicationSchema }) body: GuidePublicationInput) {
+    return this.guides.setPublication(req.auth.user.id, id, body);
   }
 
   @Delete(':guideId')

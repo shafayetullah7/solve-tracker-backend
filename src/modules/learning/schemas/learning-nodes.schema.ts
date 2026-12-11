@@ -30,6 +30,7 @@ export const nodeResponseSchema = z.strictObject({
   title: z.string(),
   position: z.number().int().nonnegative(),
   required: z.boolean(),
+  draft: z.boolean(),
   completionMode: z.enum(LEARNING_NODE_COMPLETION_MODES),
   contentRevision: revisionSchema,
   requirementRevision: revisionSchema,
@@ -50,9 +51,11 @@ export const patchNodeSchema = z.strictObject({
   title: guideTitleSchema.optional(),
   required: z.boolean().optional(),
   completionMode: z.enum(WRITABLE_LEARNING_NODE_COMPLETION_MODES).optional(),
+  draft: z.boolean().optional(),
   expectedStructureRevision: revisionSchema,
   operationId: z.uuid(),
-}).refine(input => input.title !== undefined || input.required !== undefined || input.completionMode !== undefined, {
+}).refine(input => input.title !== undefined || input.required !== undefined
+  || input.completionMode !== undefined || input.draft !== undefined, {
   message: 'At least one metadata field is required.',
 });
 export type PatchNodeInput = z.infer<typeof patchNodeSchema>;

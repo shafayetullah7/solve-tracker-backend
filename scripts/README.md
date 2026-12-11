@@ -168,7 +168,13 @@ retain links, and that hard deletion releases the references.
 
 The ordinary Cloudinary delivery URL is public to anyone who knows it.
 This is the current intentional product tradeoff; it does not make the
-study guide's other data public.
+study guide's other data public. Public readers of a published guide never
+receive that URL: `GET /public/learning/guides/:id/images/:blockId` proxies
+the image only while the guide is published and the step is readable.
+
+`test-discover-public-integration.mjs` covers live guide publishing end to
+end: publish and unpublish, drafts, catalog search, lesson projection
+without private data, image access, and archive/delete withdrawal.
 
 ## Static / fast verifiers
 

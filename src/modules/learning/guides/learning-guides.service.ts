@@ -4,7 +4,7 @@ import type { LearningBlockType } from '../../../database/schema/learning/learni
 import { LearningGuideMutationsRepository } from './learning-guide-mutations.repository.js';
 import { LearningGuidesRepository } from './learning-guides.repository.js';
 import { learningError } from '../learning.errors.js';
-import { guideIdSchema, type GuideResponse, type ListGuidesQuery, type CreateGuideInput, type PatchGuideInput, type GuideLifecycleInput, revisionSchema } from '../schemas/learning-guides.schema.js';
+import { guideIdSchema, type GuideResponse, type ListGuidesQuery, type CreateGuideInput, type PatchGuideInput, type GuideLifecycleInput, type GuidePublicationInput, revisionSchema } from '../schemas/learning-guides.schema.js';
 
 export function toGuideResponse(row: LearningGuide): GuideResponse {
   return {
@@ -13,6 +13,7 @@ export function toGuideResponse(row: LearningGuide): GuideResponse {
     description: row.description,
     structureRevision: row.structureRevision.toString(),
     metadataRevision: row.metadataRevision.toString(),
+    publishedAt: row.publishedAt?.toISOString() ?? null,
     archivedAt: row.archivedAt?.toISOString() ?? null,
     deletedAt: row.deletedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
@@ -268,6 +269,10 @@ export class LearningGuidesService {
 
   lifecycle(ownerId: string, id: string, input: GuideLifecycleInput) {
     return this.mutations.lifecycle(ownerId, this.parseId(id), input.action, input.expectedMetadataRevision, input.operationId);
+  }
+
+  setPublication(ownerId: string, id: string, input: GuidePublicationInput) {
+    return this.mutations.setPublished(ownerId, this.parseId(id), input.published, input.operationId);
   }
 
   async remove(ownerId: string, id: string, rawRevision: unknown, rawOperation: unknown): Promise<void> {

@@ -9,7 +9,6 @@ const WINDOW_MS = 60_000;
 const limits = {
   search: RATE_LIMIT_SEARCH_PER_MIN,
   discover: RATE_LIMIT_FOR_YOU_PER_MIN,
-  publication: 30,
 } as const;
 
 export type DiscoverBucket = keyof typeof limits;
