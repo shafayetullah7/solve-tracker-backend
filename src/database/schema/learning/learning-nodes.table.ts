@@ -15,6 +15,8 @@ export const learningNodes = pgTable(
     title: text('title').notNull(),
     position: integer('position').notNull(),
     required: boolean('required').notNull().default(true),
+    /** Drafts and their descendants are hidden from public readers. */
+    draft: boolean('draft').notNull().default(false),
     completionMode: learningNodeCompletionModeEnum('completion_mode')
       .notNull()
       .default(learningNodeCompletionMode.Structural),

@@ -20,9 +20,10 @@ import { LearningPortabilityController } from './portability/learning-portabilit
 import { LearningPortabilityService } from './portability/learning-portability.service.js';
 import { LearningGatedCompletionService } from './progress/learning-gated-completion.service.js';
 import { LearningRateLimitModule } from './learning-rate-limit.module.js';
+import { PublicLearningModule } from './public/public-learning.module.js';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, AssessmentsModule, ProblemsModule, MediaModule, LearningRateLimitModule],
+  imports: [DatabaseModule, AuthModule, AssessmentsModule, ProblemsModule, MediaModule, LearningRateLimitModule, PublicLearningModule],
   exports: [LearningRateLimitModule],
   controllers: [LearningChecklistProgressController, LearningNotesController, LearningGuidesController, LearningPortabilityController, LearningActivityResponsesController, LearningImagesController],
   providers: [

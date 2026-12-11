@@ -37,6 +37,7 @@ export const guideResponseSchema = z.strictObject({
   description: z.string(),
   structureRevision: revisionSchema,
   metadataRevision: revisionSchema,
+  publishedAt: z.iso.datetime().nullable(),
   archivedAt: z.iso.datetime().nullable(),
   deletedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
@@ -77,3 +78,5 @@ export const guideMutationReceiptSchema = z.strictObject({
   replayed: z.boolean(),
 });
 export type GuideLifecycleInput = z.infer<typeof guideLifecycleSchema>;
+export const guidePublicationSchema = z.strictObject({ published: z.boolean(), operationId: z.uuid() });
+export type GuidePublicationInput = z.infer<typeof guidePublicationSchema>;

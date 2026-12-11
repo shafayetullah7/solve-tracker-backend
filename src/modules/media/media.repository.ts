@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service.js';
-import { learningMediaLinks, media, studyGuidePublicationImages } from '../../database/schema/index.js';
+import { learningMediaLinks, media } from '../../database/schema/index.js';
 import type { MediaRecord, NewMediaRecord } from '../../database/schema/media/media.table.js';
 
 @Injectable()
@@ -28,7 +28,7 @@ export class MediaRepository {
 
   /**
    * Read-only discovery for future orphan cleanup. A media row with
-   * usage_count=0 is NOT necessarily an orphan: study-guide references are
+   * usage_count=0 is NOT necessarily an orphan: learning image blocks are
    * tracked separately and do not increment the gallery/avatar slot count.
    *
    * The NOT EXISTS condition is evaluated by PostgreSQL; callers must
@@ -44,10 +44,6 @@ export class MediaRepository {
       sql`not exists (
         select 1 from ${learningMediaLinks}
         where ${learningMediaLinks.mediaId} = ${media.id}
-      )`,
-      sql`not exists (
-        select 1 from ${studyGuidePublicationImages}
-        where ${studyGuidePublicationImages.mediaId} = ${media.id}
       )`,
     )).orderBy(media.createdAt, media.id).limit(limit);
   }
