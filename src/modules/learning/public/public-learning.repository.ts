@@ -27,7 +27,9 @@ const guideCard = {
   author: {
     name: users.name,
     handle: users.handle,
-    profileVisible: sql<boolean>`${users.practiceVisibility} <> ${practiceVisibility.Private}`.mapWith(Boolean),
+    // Same rule as the public profile page (/public/people/:handle), so a
+    // reader is only offered a profile link that opens.
+    profileVisible: sql<boolean>`(${users.publicWeb} and ${users.practiceVisibility} <> ${practiceVisibility.Private})`.mapWith(Boolean),
   },
 };
 
