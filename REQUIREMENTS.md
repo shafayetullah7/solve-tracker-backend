@@ -187,6 +187,7 @@ Design and execution: [docs/PRACTICE_DISCOVERY_PHASED_PLAN.md](docs/PRACTICE_DIS
 - Readers see the **current saved content**: a saved edit is public on the next request. Responses are not cached, so unpublishing takes effect immediately (images: within one minute).
 - A step marked **draft** hides itself and its descendants from readers. Steps without content are left out unless they head readable steps. A guide can only be published while it has at least one readable step.
 - Archiving or deleting a guide unpublishes it, and restoring it never republishes it.
+- A guide shows its author's name. It links to the author's public profile only when that profile opens for guests: the author has turned on their public web profile and their practice visibility is not private.
 - Guests see block content only. **Never expose** answer keys or grading data, notes, attempts, progress, activity responses, the owner's problem solve status, media IDs or storage URLs. Images are served through the guide's own image route. An unpublished assessment or unavailable image affects only its own block.
 - Saving guides, tracking progress on someone else's guide, and copying a public guide are out of scope for now.
 

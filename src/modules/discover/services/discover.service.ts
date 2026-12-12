@@ -233,24 +233,25 @@ export class DiscoverService {
   private async loadYourTopics(viewer: DiscoverPersonSnapshot) {
     const names = viewer.topicStats.map((t) => t.normalizedName);
     if (names.length === 0) return [];
-    const rows = await this.db
-      .select({
-        normalizedName: topics.normalizedName,
-        name: topics.name,
-        listCount: count(),
-      })
-      .from(topics)
-      .where(and(eq(topics.isPublic, true), inArray(topics.normalizedName, names)))
-      .groupBy(topics.normalizedName, topics.name);
+    // The viewer's own spelling for the chip, and public lists counted per
+    // normalized name (not per exact spelling, which split "Arrays"/"arrays").
+    const [own, lists] = await Promise.all([
+      this.db
+        .select({ normalizedName: topics.normalizedName, name: topics.name })
+        .from(topics)
+        .where(and(eq(topics.userId, viewer.userId), inArray(topics.normalizedName, names))),
+      this.db
+        .select({ normalizedName: topics.normalizedName, listCount: count() })
+        .from(topics)
+        .where(and(eq(topics.isPublic, true), inArray(topics.normalizedName, names)))
+        .groupBy(topics.normalizedName),
+    ]);
 
-    return viewer.topicStats.map((t) => {
-      const row = rows.find((r) => r.normalizedName === t.normalizedName);
-      return {
-        name: row?.name ?? t.normalizedName,
-        normalizedName: t.normalizedName,
-        listCount: Number(row?.listCount ?? 0),
-      };
-    });
+    return viewer.topicStats.map((t) => ({
+      name: own.find((r) => r.normalizedName === t.normalizedName)?.name ?? t.normalizedName,
+      normalizedName: t.normalizedName,
+      listCount: Number(lists.find((r) => r.normalizedName === t.normalizedName)?.listCount ?? 0),
+    }));
   }
 
   private async loadStarterLists() {
