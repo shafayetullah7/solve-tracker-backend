@@ -188,6 +188,17 @@ export class LearningGuidesController {
     return this.guides.setPublication(req.auth.user.id, id, body);
   }
 
+  @Delete(':guideId/permanent')
+  @HttpCode(204)
+  @ApiHeader({ name: 'X-Expected-Revision', required: true })
+  @ApiHeader({ name: 'X-Operation-Id', required: true })
+  @ApiResponse({ status: 204, description: 'Guide permanently deleted; its media is orphaned, not deleted' })
+  async purge(@Req() req: AuthenticatedRequest, @Param('guideId') id: string,
+    @Headers('x-expected-revision') revision: string | undefined,
+    @Headers('x-operation-id') operation: string | undefined) {
+    await this.guides.purge(req.auth.user.id, id, revision, operation);
+  }
+
   @Delete(':guideId')
   @HttpCode(204)
   @ApiHeader({ name: 'X-Expected-Revision', required: true })

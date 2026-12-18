@@ -282,4 +282,13 @@ export class LearningGuidesService {
       throw learningError(400, 'VALIDATION_ERROR', 'Valid revision and operation headers are required.');
     await this.mutations.lifecycle(ownerId, this.parseId(id), 'delete', revision.data, operation.data);
   }
+
+  /** Hard delete of a guide already in Trash. Media is orphaned, never deleted. */
+  async purge(ownerId: string, id: string, rawRevision: unknown, rawOperation: unknown): Promise<void> {
+    const revision = revisionSchema.safeParse(rawRevision);
+    const operation = guideIdSchema.safeParse(rawOperation);
+    if (!revision.success || !operation.success)
+      throw learningError(400, 'VALIDATION_ERROR', 'Valid revision and operation headers are required.');
+    await this.mutations.purge(ownerId, this.parseId(id), revision.data, operation.data);
+  }
 }
