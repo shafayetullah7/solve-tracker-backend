@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { and, count, eq, lte, isNull, inArray, sql } from 'drizzle-orm';
 import { UserLockRepository, type DbTx } from '../../../database/user-lock.repository.js';
@@ -101,6 +101,8 @@ type Receipt = { resourceId: string; replayed: boolean };
 
 @Injectable()
 export class LearningGuideMutationsRepository {
+  private readonly logger = new Logger(LearningGuideMutationsRepository.name);
+
   constructor(private readonly accounts: UserLockRepository) {}
 
   private async execute(
@@ -108,7 +110,7 @@ export class LearningGuideMutationsRepository {
     operationId: string,
     payload: readonly unknown[],
     work: (tx: DbTx, now: Date) => Promise<string>,
-    replayGuideId?: string,
+    replayGuideId?: string | null,
   ): Promise<Receipt> {
     const hash = createHash('sha256').update(JSON.stringify(['v1', ...payload])).digest('hex');
     const result = await this.accounts.withLockedUser(actorId, async (tx) => {
@@ -120,7 +122,8 @@ export class LearningGuideMutationsRepository {
       if (receipt) {
         if (receipt.requestHash !== hash || receipt.expiresAt <= now)
           throw learningError(409, 'LEARNING_OPERATION_CONFLICT', 'Operation cannot be replayed.');
-        await this.lockGuide(tx, actorId, replayGuideId ?? receipt.resourceId);
+        // null: the guide no longer exists (purge), so there is nothing to lock.
+        if (replayGuideId !== null) await this.lockGuide(tx, actorId, replayGuideId ?? receipt.resourceId);
         return { resourceId: receipt.resourceId, replayed: true };
       }
       await tx.delete(learningOperations).where(and(
@@ -562,6 +565,39 @@ export class LearningGuideMutationsRepository {
         }).where(and(eq(learningGuides.ownerId, ownerId), eq(learningGuides.id, id)));
       return id;
     });
+  }
+
+  /**
+   * Permanently deletes a guide that is already in Trash (soft-deleted),
+   * including guides past the 30-day restore window.
+   *
+   * One DELETE on learning_guides cascades through every learning table.
+   * Media rows are intentionally kept: learning_media_links -> media is
+   * RESTRICT, so only the links go and the images become orphans
+   * (usage_count = 0, no links) for media garbage collection.
+   *
+   * Safe because enrollments belong to the owner only
+   * (learning_enrollments_owner_fk). If other learners can ever enroll,
+   * this would erase their progress and must be revisited.
+   */
+  async purge(ownerId: string, id: string, expected: string, operationId: string): Promise<Receipt> {
+    return this.execute(ownerId, operationId, ['purge', id, expected], async (tx) => {
+      const row = await this.lockGuide(tx, ownerId, id);
+      if (!row.deletedAt)
+        throw learningError(409, 'LEARNING_LIFECYCLE_CONFLICT', 'Move the guide to Trash before deleting it permanently.');
+      if (row.publishedAt)
+        throw learningError(409, 'LEARNING_LIFECYCLE_CONFLICT', 'Unpublish the guide before deleting it permanently.');
+      this.checkRevision(row, expected);
+      const [nodes] = await tx.select({ total: count() }).from(learningNodes).where(eq(learningNodes.guideId, id));
+      const [blocks] = await tx.select({ total: count() }).from(learningBlocks).where(eq(learningBlocks.guideId, id));
+      const [images] = await tx.select({ total: sql<number>`count(distinct ${learningMediaLinks.mediaId})::int` })
+        .from(learningMediaLinks).where(eq(learningMediaLinks.guideId, id));
+      await tx.delete(learningGuides).where(and(eq(learningGuides.ownerId, ownerId), eq(learningGuides.id, id)));
+      this.logger.log(`guide.purged ${JSON.stringify({
+        guideId: id, ownerId, nodes: nodes?.total ?? 0, blocks: blocks?.total ?? 0, unlinkedMedia: images?.total ?? 0,
+      })}`);
+      return id;
+    }, null);
   }
 
   /** Publishing is a visibility flag on the live guide; it is idempotent. */
