@@ -69,13 +69,27 @@ describe('AppController (e2e)', () => {
       .expect('Access-Control-Allow-Credentials', 'true')
       .expect('Vary', /Origin/);
     expect(response.headers['access-control-allow-headers'].toLowerCase())
-      .toBe('content-type,x-requested-with');
+      .toBe('content-type,x-requested-with,x-expected-revision,x-operation-id');
     await request(app.getHttpServer())
       .get('/auth/session')
       .set('Origin', origin)
       .expect(401)
       .expect('Access-Control-Allow-Origin', origin)
       .expect('Access-Control-Expose-Headers', /Retry-After/i);
+  });
+
+  it('allows the revision and operation headers on learning DELETE preflights', async () => {
+    const origin = authTestEnvironment.FRONTEND_ORIGIN;
+    const response = await request(app.getHttpServer())
+      .options('/learning/guides/22222222-2222-4222-8222-222222222222/permanent')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'DELETE')
+      .set('Access-Control-Request-Headers', 'x-expected-revision,x-operation-id,x-requested-with')
+      .expect(204)
+      .expect('Access-Control-Allow-Origin', origin);
+    const allowed = response.headers['access-control-allow-headers'].toLowerCase().split(',');
+    expect(allowed).toEqual(expect.arrayContaining(['x-expected-revision', 'x-operation-id']));
+    expect(response.headers['access-control-allow-methods']).toMatch(/DELETE/);
   });
 
   it('denies other origins and retains auth CSRF validation', async () => {

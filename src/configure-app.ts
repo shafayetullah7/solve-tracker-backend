@@ -42,7 +42,9 @@ export function configureApp(
     origin: [config.getOrThrow('FRONTEND_ORIGIN', { infer: true })],
     credentials: true,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-Requested-With'],
+    // Learning DELETEs carry their concurrency token and idempotency key in
+    // headers (no body); without these the browser preflight blocks them.
+    allowedHeaders: ['Content-Type', 'X-Requested-With', 'X-Expected-Revision', 'X-Operation-Id'],
     exposedHeaders: ['Retry-After'],
   });
 
